@@ -18,9 +18,16 @@ version: '3'
 # `tests/test_taskfile_boundary.py` fails if a workflow ever calls `task`.
 
 vars:
+  # Every Python task runs in a uv virtual environment, never in the system interpreter. PEP
+  # 668 stops `pip install` into a system Python on current distributions, and a suite that
+  # depends on whatever the host happens to have installed proves less than it appears to.
+  #
+  # Two environments, and the pair is the point: the engine suite needs spec-kit importable,
+  # and the other must run without it, so that the engine tests' skip guards are checked.
   VENV: .venv
-  # The engine suite needs spec-kit importable; the rest must run without it.
   VENV_PY: '{{.VENV}}/bin/python'
+  CORE_VENV: .venv-core
+  CORE_PY: '{{.CORE_VENV}}/bin/python'
   SPECKIT_VERSION: 1.0.6
   DIST: dist
 
@@ -35,8 +42,9 @@ tasks:
 
   test:
     desc: Run the suite without spec-kit (engine tests skip)
+    deps: [venv:core]
     cmds:
-      - python3 -m pytest tests/ -q
+      - '{{.CORE_PY}} -m pytest tests/ -q'
 
   test:engine:
     desc: Run the full suite against the real spec-kit engine
@@ -51,14 +59,27 @@ tasks:
       - task: test:engine
 
   venv:
-    desc: Create the engine venv with spec-kit and the validator dependencies
+    desc: Create the engine venv with spec-kit, Hypothesis and the validator dependencies
     status:
-      # Rebuild only when missing. `task venv --force` recreates it.
+      # Rebuild when missing, or when it lacks a dependency the suite needs, so a venv built
+      # before Hypothesis was added is replaced rather than trusted. `task venv --force`
+      # recreates it either way.
       - test -x {{.VENV_PY}}
+      - '{{.VENV_PY}} -c "import specify_cli, hypothesis, jsonschema, referencing, yaml"'
     cmds:
-      - uv venv {{.VENV}}
-      - uv pip install --python {{.VENV_PY}} specify-cli=={{.SPECKIT_VERSION}} pytest
+      - uv venv --clear {{.VENV}}
+      - uv pip install --python {{.VENV_PY}} specify-cli=={{.SPECKIT_VERSION}} pytest hypothesis
       - uv pip install --python {{.VENV_PY}} -r extensions/openup/requirements.txt
+
+  venv:core:
+    desc: Create the venv for the suite without spec-kit, with Hypothesis and the validator dependencies
+    status:
+      - test -x {{.CORE_PY}}
+      - '{{.CORE_PY}} -c "import hypothesis, jsonschema, referencing, yaml"'
+    cmds:
+      - uv venv --clear {{.CORE_VENV}}
+      - uv pip install --python {{.CORE_PY}} pytest hypothesis
+      - uv pip install --python {{.CORE_PY}} -r extensions/openup/requirements.txt
 
   # -- the bundle ----------------------------------------------------------
 
@@ -100,7 +121,7 @@ tasks:
     deps: [bundle:build]
     cmds:
       - mkdir -p {{.DIST}}
-      - python3 tools/build_archives.py --out {{.DIST}}
+      - '{{.VENV_PY}} tools/build_archives.py --out {{.DIST}}'
     sources:
       - bundles/specup/bundle.yml
       - extensions/openup/**/*
@@ -113,7 +134,7 @@ tasks:
     desc: Generate catalog/*.json from the manifests and the built digests
     deps: [release:archives]
     cmds:
-      - python3 tools/build_catalog.py --dist {{.DIST}} --out catalog
+      - '{{.VENV_PY}} tools/build_catalog.py --dist {{.DIST}} --out catalog'
     sources:
       - '{{.DIST}}/SHA256SUMS'
       - bundles/specup/bundle.yml
@@ -143,7 +164,7 @@ tasks:
       - find . -name __pycache__ -type d -prune -exec rm -rf {} +
 
   clean:all:
-    desc: clean, plus the engine venv
+    desc: clean, plus both venvs
     cmds:
       - task: clean
-      - rm -rf {{.VENV}}
+      - rm -rf {{.VENV}} {{.CORE_VENV}}

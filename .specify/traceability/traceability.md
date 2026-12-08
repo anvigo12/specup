@@ -4,9 +4,9 @@
 
 *Generated from `the configured traceability stores`. Edit the source, not this file.*
 
-Inverses are derived at load time and never stored, so each edge appears once, in active voice. 80 edge(s) across 2 store(s).
+Inverses are derived at load time and never stored, so each edge appears once, in active voice. 85 edge(s) across 2 store(s).
 
-## belongs-to (12)
+## belongs-to (14)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -22,6 +22,8 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `WBS-1.1.2.7` | `ITER-C-02` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.3` | `ITER-C-03` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.3.1` | `ITER-C-03` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.4` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.4.1` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 
 ## evidences (9)
 
@@ -98,10 +100,11 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 |---|---|---|---|---|
 | `UNIT-DRV-0001` | `extensions/openup/scripts/python/derivers.py` | derived (`test-file-naming-convention`) | active | `.specify/traceability/derived.yaml` |
 
-## verifies (18)
+## verifies (21)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
+| `INTG-CORE-0001` | `NON-FR-CORE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-APV-0001` | `REQ-APV-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0001` | `NON-FR-CORE-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0001` | `NON-FR-CORE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
@@ -116,6 +119,8 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `UNIT-CORE-0001` | `REQ-TRACE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0001` | `REQ-VIEW-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0001` | `REQ-WBS-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `UNIT-CORE-0002` | `NON-FR-CORE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `UNIT-CORE-0003` | `NON-FR-CORE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-DOC-0001` | `REQ-DOC-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-DRV-0001` | `REQ-TRACE-0003` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-INIT-0001` | `REQ-INIT-0001` | asserted | active | `.specify/traceability/traceability.yaml` |

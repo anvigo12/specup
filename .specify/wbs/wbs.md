@@ -28,6 +28,9 @@
       evidenced by `EVID-0008`, `EVID-0009`
       - **`WBS-1.1.3.1`** Make SpecUP's own test suite derivable — *L4 Capability / Feature* · risk-mitigation · maintainer · ITER-C-03 · planned<br>
         mitigates `RISK-0003`
+    - **`WBS-1.1.4`** ITER-C-04 — Verdicts you can trust — *L3 Iteration* · structural · maintainer · ITER-C-04 · in-progress
+      - **`WBS-1.1.4.1`** Make every run that cannot evaluate exit 2 — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `NON-FR-CORE-0002`
 
 ## Declared early termination (semantic policy)
 
@@ -40,3 +43,4 @@
 - `WBS-1.1.2.6` — The six steps are in docs/runbooks/publishing-to-spec-kit.md, which is executed rather than planned. A node per step would be a copy that goes stale.
 - `WBS-1.1.2.7` — One decision with one owner. Decomposing a licence change into steps would imply the steps could be taken separately, and a half-applied relicense is the failure mode.
 - `WBS-1.1.3.1` — One decision with two candidate implementations, neither chosen. Decomposing before the choice would bake in an answer that has not been argued.
+- `WBS-1.1.4.1` — The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them here would go stale.

@@ -25,7 +25,7 @@ import validate_done
 import validate_risk
 import validate_trace
 import validate_wbs
-from openup_model import GraphError, Verdict, base_parser, load_graph, write_out
+from openup_model import Verdict, base_parser, guarded, load_graph, write_out
 
 FAIL_CONDITIONS = {
     "broken_references": ("validate-trace", "TRC-002"),
@@ -258,19 +258,14 @@ def render(report: dict[str, Any]) -> str:
 def main() -> int:
     parser = base_parser("Filesystem-first compliance audit")
     args = parser.parse_args()
-    try:
+
+    def audit_and_report() -> int:
         report, code = audit(args)
-    except GraphError as exc:
-        payload = {"validator": "audit", "status": "ERROR", "error": str(exc)}
-        write_out(args.out, payload)
-        if args.json:
-            print(json.dumps(payload, indent=2))
-        else:
-            print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
-    write_out(args.out, report)
-    print(json.dumps(report, indent=2) if args.json else render(report))
-    return code
+        write_out(args.out, report)
+        print(json.dumps(report, indent=2) if args.json else render(report))
+        return code
+
+    return guarded(audit_and_report, args, "audit")
 
 
 if __name__ == "__main__":

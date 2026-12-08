@@ -434,6 +434,36 @@ artifacts:
     # by the same person making the next relicense, in the same sitting, which is how a check
     # becomes a formality.
 
+  # The exit-code contract, closed under ITER-C-04. Three artifacts for one requirement, because
+  # they check it three ways: named cases over real processes, generated damage in process, and
+  # the consequence a workflow draws from an exit code. Removing the catch-all in `guarded()`
+  # fails all three, and removing the shape checks in `_records()` fails the first.
+  - id: UNIT-CORE-0002
+    type: unit-test
+    title: "Exit-code contract: a failure to evaluate exits 2, for every command (25 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_exit_contract.py
+
+  - id: UNIT-CORE-0003
+    type: unit-test
+    title: "Exit-code contract over generated damage to the good fixture (7 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_exit_contract_properties.py
+    # Hypothesis is a required development dependency, so this module never skips. A skip
+    # here would be a property that did not run, which is not the same as one that held.
+
+  - id: INTG-CORE-0001
+    type: integration-test
+    title: "What a gate verdict does to a run under the Spec Kit engine (4 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_engine_scenarios.py
+    # Skipped when Spec Kit is not installed, as the engine checks in tests/test_workflows.py
+    # are. It runs a stand-in workflow built from the shipped gate steps, so the steps under
+    # test are the shipped text.
+
   # -- evidence --------------------------------------------------------------------------
   #
   # What a WBS node marked `done` points at. DOD-001 checks that each reference resolves; it
@@ -707,3 +737,13 @@ artifacts:
     # DRAFT rather than REVIEW, and the difference is not cosmetic: 0.1.2's scope was argued
     # and written down, 0.1.3's has one scheduled node and a plan file. Registering it at the
     # same state as the iteration that is being delivered would say they are equally decided.
+
+  - id: ITER-C-04
+    type: iteration
+    title: "Construction iteration 4 — verdicts you can trust"
+    status: DRAFT
+    owner: "maintainer"
+    phase: CONSTRUCTION
+    # DRAFT for the reason ITER-C-03 is: the scope is a plan, and one node is scheduled so far.
+    # The title names the scope and not a version, because the release that carries this work
+    # is not decided.

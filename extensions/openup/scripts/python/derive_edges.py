@@ -19,7 +19,7 @@ import pathlib
 import sys
 
 import derivers
-from openup_model import SKIP, GraphError, Verdict, base_parser, load_graph, run
+from openup_model import SKIP, Verdict, base_parser, guarded, load_graph, run
 
 DEFAULT_STORE = ".specify/traceability/derived.yaml"
 
@@ -129,11 +129,7 @@ def main() -> int:
                         help="regenerate the machine-owned derived store instead of reporting")
     if "--write" in sys.argv[1:]:
         args = parser.parse_args()
-        try:
-            return write_store(args)
-        except GraphError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 2
+        return guarded(lambda: write_store(args), args, parser.prog)
     return run(validate, parser)
 
 

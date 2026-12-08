@@ -132,6 +132,25 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    # openup_model is imported here and not at module level, for the reason `_render` gives:
+    # it prints an error and raises SystemExit(2) at import time when PyYAML is missing, and
+    # `--no-render` has to work on a machine that has no PyYAML. So PyYAML is probed first.
+    # Without it there is no guard, and the scaffold runs bare. That is the one environment
+    # where a crash can still exit 1.
+    try:
+        import yaml  # noqa: F401 - a probe only; the scaffold itself does not use it
+    except ImportError:
+        return scaffold(args)
+    from openup_model import guarded
+    return guarded(lambda: scaffold(args), args, "openup-init")
+
+
+def scaffold(args: argparse.Namespace) -> int:
+    """Create the governance tree under `args.root`, render its documents, and return the exit code.
+
+    Does NOT overwrite a file that exists, and does NOT guard itself. `main` runs it under
+    `guarded`, except on a machine that has no PyYAML, where it runs bare.
+    """
     root = pathlib.Path(args.root).resolve()
     if not root.is_dir():
         payload = {"validator": "openup-init", "status": "ERROR",

@@ -17,7 +17,7 @@ import json
 import sys
 from typing import Any
 
-from openup_model import Verdict, base_parser, load_graph, run, wbs_level
+from openup_model import Verdict, base_parser, guarded, load_graph, run, wbs_level, write_out
 
 EXECUTABLE_STATUSES = {"planned", "ready"}
 DONE_STATUSES = {"done", "cancelled"}
@@ -166,14 +166,18 @@ def main() -> int:
         return run(select, parser)
 
     # --ids-only must print a JSON ARRAY and nothing else: a fan-out's `items` passes
-    # stdout through `from_json`, which has to yield a list rather than an object.
-    try:
-        verdict = select(args)
-    except Exception as exc:  # noqa: BLE001
-        print("[]")
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
-    from openup_model import write_out
+    # stdout through `from_json`, which has to yield a list rather than an object. On a
+    # failure to evaluate, the guard prints an empty array in place of the JSON verdict.
+    return guarded(lambda: select_ids(args), args, parser.prog, stdout_on_error="[]")
+
+
+def select_ids(args: Any) -> int:
+    """Print the ready task ids as one bare JSON array, the form a workflow fan-out reads.
+
+    Does NOT print anything else on stdout, because the fan-out parses all of it. A failure to
+    evaluate is the guard's to report, and it prints an empty array in place of this one.
+    """
+    verdict = select(args)
     write_out(args.out, verdict.to_dict())
     print(json.dumps(verdict.metrics["ready"]))
     return 0

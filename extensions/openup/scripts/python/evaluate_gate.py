@@ -27,7 +27,7 @@ import validate_done
 import validate_risk
 import validate_trace
 import validate_wbs
-from openup_model import GraphError, Verdict, base_parser, emit, load_graph, write_out
+from openup_model import Verdict, base_parser, emit, guarded, load_graph
 
 CONDITIONS: dict[str, Callable[["GateContext"], tuple[bool, str, list[str]]]] = {}
 
@@ -417,7 +417,7 @@ def main() -> int:
     parser.add_argument("--gate", required=True, help="gate id, e.g. GATE-LIFECYCLE_ARCHITECTURE")
     args = parser.parse_args()
 
-    try:
+    def evaluate_and_report() -> int:
         graph, config = load_graph(args.root)
         sub = _Args(root=args.root)
         ctx = GateContext(
@@ -430,14 +430,9 @@ def main() -> int:
             done=validate_done.validate(sub),
             approvals=validate_approvals.validate(sub),
         )
-    except GraphError as exc:
-        payload = {"validator": f"gate:{args.gate}", "status": "ERROR", "error": str(exc)}
-        write_out(args.out, payload)
-        print(json.dumps(payload, indent=2) if args.json else f"ERROR: {exc}",
-              file=sys.stdout if args.json else sys.stderr)
-        return 2
+        return emit(evaluate(args.gate, ctx), args.json, args.out)
 
-    return emit(evaluate(args.gate, ctx), args.json, args.out)
+    return guarded(evaluate_and_report, args, f"gate:{args.gate}")
 
 
 if __name__ == "__main__":

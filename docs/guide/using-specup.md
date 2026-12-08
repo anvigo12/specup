@@ -73,16 +73,26 @@ questions: an aggregate report, a traversal, and a write confirmation.
 |---|---|---|
 | `0` | PASS | Nothing |
 | `1` | FAIL | A governance invariant is violated. Fix the graph. |
-| `2` | ERROR | The graph could not be loaded or parsed. Fix the setup. |
+| `2` | ERROR | The run could not be evaluated. Fix the setup. When the verdict says `internal: true`, report a defect. |
 
 Keeping `2` separate from `1` is deliberate and worth understanding, because it changes what
 a failing workflow means. A missing Python package, a malformed YAML file, an unreadable
-schema, or a store declaring one id twice is an **operator error**, not a governance failure.
-Collapsing the two would tell someone their project failed its architecture milestone when the
-truth is that `risk-register.yaml` has a tab character in it. Every phase workflow branches on
-`2` separately and says so.
+schema, a store of the wrong shape, or a store declaring one id twice is an **operator error**,
+not a governance failure. Collapsing the two would tell someone their project failed its
+architecture milestone when the truth is that `risk-register.yaml` has a tab character in it.
+Every phase workflow branches on `2` separately and says so.
 
-In code this is one rule: a `GraphError` never becomes a `FAIL` verdict.
+No command ends with an uncaught exception, because Python reports one as exit `1`, and exit
+`1` would look like a failed gate. Two kinds of failure end as exit `2`:
+
+| Kind | The verdict says | Whose problem |
+|---|---|---|
+| A refusal the command has a message for — invalid YAML, a store of the wrong shape, a duplicate id | `error`, naming the file, and the key and index where there are any | Yours. Fix the file |
+| Anything else | `error` with the exception type, `where` with the file and line that raised it, and `"internal": true`. There is no traceback | SpecUP's. Report it |
+
+In code this is one function, `guarded()` in `openup_model.py`: a `GraphError` or any other
+exception becomes exit `2` and never a `FAIL` verdict. It does not catch `SystemExit` or
+`KeyboardInterrupt`, so a wrong argument and Ctrl-C keep their usual meaning.
 
 ### Flags every script accepts
 
@@ -1864,7 +1874,8 @@ next to it:
 | Symptom | Cause | Fix |
 |---|---|---|
 | Every validator exits `2` | `PyYAML` / `jsonschema` / `referencing` missing | `pip install -r .specify/extensions/openup/requirements.txt` |
-| A workflow halts immediately at exit `2` | The graph will not load — malformed YAML, or a duplicated id | Run the validator directly; the error names the file |
+| A workflow halts immediately at exit `2` | The graph will not load — malformed YAML, a store of the wrong shape, or a duplicated id | Run the validator directly; the error names the file |
+| A verdict at exit `2` carries `"internal": true` | A command failed in a way it has no message for. This is a defect in SpecUP, not in your files | Report it with the `error` and `where` values. They name the exception and the line |
 | `duplicate artifact/risk/WBS node <id>` at exit `2` | Two entries share an id — often two features reaching for the same number | Renumber one. Never reuse a retired id; the domain tag exists to keep teams out of each other's number space |
 | `<kind> with no id ('<title>')` at exit `2` | A typo'd `id:` key | Fix the key. The entry was being dropped from the graph entirely |
 | `WBS-000` fails with schema errors | A field is misspelled, missing, or of the wrong type | The error path points at the node and key |

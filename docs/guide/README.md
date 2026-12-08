@@ -163,7 +163,7 @@ keeps the failure consequential **and** legible.
 |---|---|
 | `0` | PASS |
 | `1` | FAIL — a governance failure. The project does not meet the gate. |
-| `2` | ERROR — could not evaluate. Malformed YAML, missing dependency, unreadable graph. |
+| `2` | ERROR — could not evaluate. Malformed YAML, a store of the wrong shape, missing dependency, unreadable graph, or an unexpected failure inside the command (the verdict says `"internal": true`). |
 
 Collapsing `2` into `1` would tell someone their project failed its milestone when the truth
 is a broken file. A `2` halts the run on a separate branch that says so.

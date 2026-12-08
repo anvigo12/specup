@@ -27,7 +27,7 @@ import pathlib
 import re
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 try:
     import yaml
@@ -182,20 +182,74 @@ def base_parser(description: str) -> argparse.ArgumentParser:
     return parser
 
 
-def run(main_fn, parser: argparse.ArgumentParser) -> int:
-    """Wrap a validator main so load failures become exit 2, not a misleading FAIL."""
-    args = parser.parse_args()
+def _fail_to_evaluate(args: Any, validator: str, message: str, *, internal: bool,
+                      where: str | None, stdout_on_error: str | None) -> int:
+    """Report that a run could not be evaluated, and return exit code 2.
+
+    The ERROR record goes to `--out` first, so the file a workflow step reads afterwards
+    describes THIS run and not an earlier one. Failing to write it is reported on stderr and
+    never raised: a reporter that can crash would turn the one path that must exit 2 into an
+    uncaught exception, which exits 1.
+    """
+    payload: dict[str, Any] = {"validator": validator, "status": "ERROR", "error": message}
+    if internal:
+        payload["internal"] = True
+        if where:
+            payload["where"] = where
     try:
-        verdict = main_fn(args)
-    except GraphError as exc:
-        payload = {"validator": parser.prog, "status": "ERROR", "error": str(exc)}
         write_out(getattr(args, "out", None), payload)
-        if args.json:
-            print(json.dumps(payload, indent=2))
-        else:
-            print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
-    return emit(verdict, args.json, getattr(args, "out", None))
+    except OSError as exc:
+        print(f"ERROR: could not write the verdict to --out: {exc}", file=sys.stderr)
+    if stdout_on_error is not None:
+        print(stdout_on_error)
+        print(f"ERROR: {message}", file=sys.stderr)
+    elif getattr(args, "json", False):
+        print(json.dumps(payload, indent=2))
+    else:
+        print(f"ERROR: {message}", file=sys.stderr)
+    return 2
+
+
+def guarded(work: Callable[[], int], args: Any, validator: str, *,
+            stdout_on_error: str | None = None) -> int:
+    """Run `work` and return its exit code. Turn every failure to evaluate into exit code 2.
+
+    Implements NON-FR-CORE-0002. Exit 1 means a governance FAIL and nothing else, so this
+    function never lets a crash leave the process as an uncaught exception, which Python
+    reports as exit 1. A `GraphError` is a deliberate refusal and keeps its own message. Any
+    other exception is a defect or an input nobody anticipated, and is reported as
+    `internal: true`, with the exception type and the one line that raised it.
+
+    Does NOT print a traceback: a stack trace in a verdict that is committed as evidence leaks
+    local paths and says nothing a person can act on. Does NOT catch `SystemExit` or
+    `KeyboardInterrupt`, so an argument error and an interrupt keep their normal meaning.
+
+    `stdout_on_error` replaces the JSON on stdout for a caller whose stdout must stay
+    parseable as something else, such as the bare array `select_work.py --ids-only` prints.
+    """
+    try:
+        return work()
+    except GraphError as exc:
+        return _fail_to_evaluate(args, validator, str(exc), internal=False, where=None,
+                                 stdout_on_error=stdout_on_error)
+    # openup: escape — exit 1 must mean a governance FAIL (NON-FR-CORE-0002). An uncaught
+    # exception exits 1, so the catch is as wide as the contract; the exception type and the
+    # raising line reach the verdict, and nothing is discarded.
+    except Exception as exc:
+        raised = exc.__traceback__
+        while raised is not None and raised.tb_next is not None:
+            raised = raised.tb_next
+        where = (f"{pathlib.Path(raised.tb_frame.f_code.co_filename).name}:{raised.tb_lineno}"
+                 if raised is not None else None)
+        return _fail_to_evaluate(args, validator, f"{type(exc).__name__}: {exc}", internal=True,
+                                 where=where, stdout_on_error=stdout_on_error)
+
+
+def run(main_fn, parser: argparse.ArgumentParser) -> int:
+    """Run a validator main so any failure to evaluate becomes exit 2, never a misleading FAIL."""
+    args = parser.parse_args()
+    return guarded(lambda: emit(main_fn(args), args.json, getattr(args, "out", None)),
+                   args, parser.prog)
 
 
 # --------------------------------------------------------------------------
@@ -341,8 +395,7 @@ def load_config(root: pathlib.Path) -> dict[str, Any]:
             root / "extensions" / "openup" / name,
         ):
             if candidate.is_file():
-                loaded = yaml.safe_load(candidate.read_text()) or {}
-                config = _deep_merge(config, loaded)
+                config = _deep_merge(config, _load_yaml(candidate))
                 break
     return config
 
@@ -384,15 +437,44 @@ class Edge:
 
 
 def _load_yaml(path: pathlib.Path) -> dict[str, Any]:
+    """Read one YAML file as a mapping, or raise a GraphError that names the file.
+
+    Used for every store and for the configuration, so an unreadable file, invalid YAML and a
+    document that is not a mapping all end as exit 2 with the same kind of message.
+    """
     try:
         data = yaml.safe_load(path.read_text())
     except yaml.YAMLError as exc:
         raise GraphError(f"{path}: invalid YAML: {exc}") from exc
+    except (OSError, UnicodeDecodeError) as exc:
+        raise GraphError(f"{path}: cannot read: {exc}") from exc
     if data is None:
         return {}
     if not isinstance(data, dict):
         raise GraphError(f"{path}: expected a mapping at the top level")
     return data
+
+
+def _records(document: dict[str, Any], key: str, rel: str, kind: str) -> list[dict[str, Any]]:
+    """Return the list of mappings under `key`, or raise a GraphError that names the offender.
+
+    A missing or empty key is an empty list. Anything else that is not a list of mappings is
+    refused here, with the file, the key and the index, because every loader below calls
+    `.get()` on each entry and a string or a number would crash with no useful message.
+    """
+    items = document.get(key)
+    if items is None:
+        return []
+    if not isinstance(items, list):
+        raise GraphError(
+            f"{rel}: `{key}` must be a list of {kind} mappings, found {type(items).__name__}"
+        )
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise GraphError(
+                f"{rel}: `{key}[{index}]` must be a {kind} mapping, found {type(item).__name__}"
+            )
+    return items
 
 
 def expand_paths(root: pathlib.Path, patterns: Iterable[str]) -> Iterator[pathlib.Path]:
@@ -480,7 +562,7 @@ class Graph:
         rel = self._rel(path)
         self.loaded_files.append(rel)
         declared_in: dict[str, str] = {}
-        for node in self.wbs_doc.get("nodes", []) or []:
+        for node in _records(self.wbs_doc, "nodes", rel, "WBS node"):
             self._register(self.wbs, declared_in, node.get("id"), node, "WBS node", rel)
 
     def _load_risks(self) -> None:
@@ -490,7 +572,7 @@ class Graph:
         rel = self._rel(path)
         self.loaded_files.append(rel)
         declared_in: dict[str, str] = {}
-        for risk in _load_yaml(path).get("risks", []) or []:
+        for risk in _records(_load_yaml(path), "risks", rel, "risk"):
             self._register(self.risks, declared_in, risk.get("id"), risk, "risk", rel)
 
     def _load_artifacts(self) -> None:
@@ -504,7 +586,7 @@ class Graph:
             rel = self._rel(path)
             self.loaded_files.append(rel)
             doc = _load_yaml(path)
-            for artifact in doc.get("artifacts", []) or []:
+            for artifact in _records(doc, "artifacts", rel, "artifact"):
                 artifact.setdefault("source", rel)
                 self._register(self.artifacts, declared_in, artifact.get("id"), artifact,
                                "artifact", rel)
@@ -516,7 +598,7 @@ class Graph:
             self.loaded_files.append(rel)
             doc = _load_yaml(path)
             self.raw_stores[rel] = doc
-            for raw in doc.get("edges", []) or []:
+            for raw in _records(doc, "edges", rel, "edge"):
                 edge = Edge(
                     from_id=raw.get("from", ""),
                     relation=raw.get("relation", ""),

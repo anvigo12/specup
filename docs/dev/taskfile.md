@@ -31,24 +31,38 @@ task            # list everything
 
 | Task | What it runs |
 |---|---|
-| `task test` | `python3 -m pytest tests/ -q` — 399 passed, 8 skipped |
-| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 407 passed |
+| `task test` | the suite under `.venv-core`, with no spec-kit — 431 passed, 12 skipped |
+| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 443 passed |
 | `task test:both` | both, in order |
 
-The two suites are not redundant, and `test:both` is the one to run before pushing. Eight
-tests exercise Spec Kit's real engine and validators; without spec-kit installed they
-**skip rather than fake**, because a green test that never ran the engine is worse than an
-honest skip. Running only `task test` therefore proves less than it appears to, and running
-only `task test:engine` never checks that the skip guards work. The pair is the check.
+The two suites are not redundant, and `test:both` is the one to run before pushing. Twelve
+tests exercise Spec Kit's real engine, its validators and the gate scenarios; without spec-kit
+installed they **skip rather than fake**, because a green test that never ran the engine is
+worse than an honest skip. Running only `task test` therefore proves less than it appears to,
+and running only `task test:engine` never checks that the skip guards work. The pair is the
+check.
 
-`task venv` builds the engine environment (spec-kit 1.0.6, pytest, and the validator
-dependencies). Every task that needs it depends on it, so you rarely call it directly. It is
-idempotent — a `status:` guard skips the rebuild when `.venv/bin/python` already exists. To
-force a rebuild:
+Neither suite runs in the system interpreter. A current distribution refuses `pip install`
+into it ([PEP 668](https://peps.python.org/pep-0668/)), and a result that depends on what the
+host happens to have installed proves less than it appears to. Both suites run in uv virtual
+environments, and Hypothesis is a required dependency of both. It is not optional: a property
+test that skipped when Hypothesis was missing would look like a property that held.
+
+`task venv` builds the engine environment, `.venv` (spec-kit 1.0.6, pytest, Hypothesis, and the
+validator dependencies). `task venv:core` builds `.venv-core`, which has the same packages and no
+spec-kit. Every task that needs one depends on it, so you rarely call either directly. Each is
+idempotent: a `status:` guard skips the rebuild when the environment exists **and** can import
+what the suite needs, so an environment built before a dependency was added is replaced and not
+trusted. To force a rebuild:
 
 ```bash
 task venv --force
+task venv:core --force
 ```
+
+The release tooling (`tools/build_archives.py`, `tools/build_catalog.py`) runs in `.venv` too.
+`task install` is the exception, on purpose: it installs into somebody else's project with the
+`specify` on your `PATH`, which is the one that project uses.
 
 ### The bundle
 
@@ -119,7 +133,7 @@ From here, follow [the publishing runbook](../runbooks/publishing-to-spec-kit.md
 | Task | Effect |
 |---|---|
 | `task clean` | removes `dist/`, `.pytest_cache`, `__pycache__` |
-| `task clean:all` | the above plus `.venv` |
+| `task clean:all` | the above plus `.venv` and `.venv-core` |
 
 `dist/` and `.venv/` are gitignored.
 

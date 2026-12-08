@@ -488,7 +488,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             407 tests + fixtures
+tests/                             443 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -531,18 +531,29 @@ every audit.
 
 ## Development
 
-```bash
-python3 -m pip install pyyaml jsonschema referencing pytest
-python3 -m pytest tests/ -q          # 399 passed, 8 skipped
-```
-
-The 8 skips are the engine-validation tests. To run them, install spec-kit:
+Every development command runs in a [uv](https://docs.astral.sh/uv/) virtual environment, never
+in the system interpreter. A current distribution refuses `pip install` into its own Python
+([PEP 668](https://peps.python.org/pep-0668/)), and a suite that depends on what the host
+happens to have installed proves less than it appears to.
 
 ```bash
-uv venv .venv && uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest
-uv pip install --python .venv/bin/python -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q  # 407 passed
+uv venv .venv-core
+uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
+.venv-core/bin/python -m pytest tests/ -q   # 431 passed, 12 skipped
 ```
+
+The 12 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
+them, use a second environment that has spec-kit:
+
+```bash
+uv venv .venv
+uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
+.venv/bin/python -m pytest tests/ -q        # 443 passed
+```
+
+Hypothesis is a development dependency and never a runtime one. It is required: without it the
+property tests fail to import, because a run that quietly skipped them would look like a run in
+which the property held.
 
 Or with [Taskfile](docs/dev/taskfile.md), which wraps both suites and the release pipeline:
 
@@ -567,6 +578,9 @@ engine would be worse than an honest skip.
 | `test_preset.py` | Preset schema, wrap contract, frontmatter preservation |
 | `test_bundle.py` | Manifest schema, version-pin drift, the preset→extension pairing |
 | `test_taskfile_boundary.py` | No workflow, command or manifest may reach the task runner |
+| `test_exit_contract.py` | A run that cannot evaluate exits 2, for every command, and never as a failed gate |
+| `test_exit_contract_properties.py` | The same contract over generated damage to the good fixture (needs Hypothesis) |
+| `test_engine_scenarios.py` | What the engine does with exit 0, 1 and 2: the run goes on, pauses, or fails |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
 `TRC-012`, the fail-closed path, the shell-injection rule, the wrap frontmatter rule, a
