@@ -6,13 +6,18 @@
 # so hand-editing this file does not make a claim true — it only makes the graph fail.
 
 schema_version: "1.0"
-generated_at: "2026-12-08T14:06:11Z"
+generated_at: "2026-12-08T15:49:32Z"
 
 edges:
   # test-file-naming-convention
   - from: UNIT-DRV-0001
     relation: tests
     to: extensions/openup/scripts/python/derivers.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0001
+    relation: tests
+    to: extensions/openup/scripts/python/record_override.py
     provenance: derived
     derived_by: test-file-naming-convention
   # wbs-iteration-field

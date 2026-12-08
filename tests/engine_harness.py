@@ -23,10 +23,13 @@ import importlib.util
 import json
 import os
 import pathlib
+import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
+import time
 from typing import Any, NamedTuple
 
 import yaml
@@ -142,16 +145,60 @@ def engine_project(base: pathlib.Path) -> pathlib.Path:
     return project
 
 
+def read_state(project: pathlib.Path, run_id: str) -> dict[str, Any]:
+    """The engine's own record of a run: its status, and the result of every step it reached."""
+    state_file = project / ".specify" / "workflows" / "runs" / run_id / "state.json"
+    return json.loads(state_file.read_text())
+
+
 def run_workflow(project: pathlib.Path, workflow_id: str = WORKFLOW_ID) -> EngineRun:
     """Run a workflow to its end, or to the point where it pauses, and read its recorded state."""
     process = specify(project, "workflow", "run", workflow_id)
     found = re.search(r"Run ID:\s*(\S+)", process.stdout)
     run_id = found.group(1) if found else None
-    state: dict[str, Any] = {}
-    if run_id:
-        state_file = project / ".specify" / "workflows" / "runs" / run_id / "state.json"
-        state = json.loads(state_file.read_text())
-    return EngineRun(process, run_id, state)
+    return EngineRun(process, run_id, read_state(project, run_id) if run_id else {})
+
+
+def resume_with_answer(project: pathlib.Path, run_id: str, answer: str,
+                       timeout: float = RUN_TIMEOUT) -> EngineRun:
+    """Resume a paused run and answer the gate it is paused at.
+
+    The engine asks a person only on a terminal, so the command runs on a pseudo-terminal and
+    the answer is typed into it. This is what a person at a keyboard does, and it is the only
+    way to take the `override` branch of a gate under test.
+    """
+    master, slave = pty.openpty()
+    process = subprocess.Popen(
+        [*ENGINE_COMMAND, "workflow", "resume", run_id], cwd=project,
+        env=engine_env(project.parent / "home"), stdin=slave, stdout=slave, stderr=slave,
+        close_fds=True,
+    )
+    os.close(slave)
+    output = bytearray()
+    try:
+        os.write(master, f"{answer}\n".encode())
+        deadline = time.monotonic() + timeout
+        while True:
+            if time.monotonic() > deadline:
+                process.kill()
+                raise TimeoutError(f"resuming {run_id} did not finish in {timeout} seconds")
+            ready, _, _ = select.select([master], [], [], 0.2)
+            if ready:
+                try:
+                    chunk = os.read(master, 4096)
+                except OSError:  # the child closed its end, which is how the run ends
+                    break
+                if not chunk:
+                    break
+                output += chunk
+            elif process.poll() is not None:
+                break
+    finally:
+        os.close(master)
+        process.wait()
+    completed = subprocess.CompletedProcess(process.args, process.returncode,
+                                            output.decode(errors="replace"), "")
+    return EngineRun(completed, run_id, read_state(project, run_id))
 
 
 def edit_yaml(path: pathlib.Path, change) -> None:

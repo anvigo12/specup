@@ -318,7 +318,8 @@ threshold. If you find yourself editing `openup-config.yml` to make a run pass, 
 the exact failure mode this project exists to prevent, and it is invisible six months later.
 
 **Override deliberately, not habitually.** An override is a legitimate, logged human decision
-and it writes the failing verdict to `.specify/evidence/overrides/<run_id>.json`. An
+and it records the verdict you were shown, the run and the time in
+`.specify/evidence/overrides/<run_id>.json`. If the record cannot be written, the run stops. An
 undocumented override is indistinguishable from a gate that never ran. Two overrides in a row
 on the same condition means the condition is wrong or the work is — decide which, and fix that.
 

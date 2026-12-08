@@ -37,7 +37,7 @@ against that fixture, not an illustration.
 
 ### Everything is a script you can run yourself
 
-There are **15 command-line entry points** under
+There are **16 command-line entry points** under
 `.specify/extensions/openup/scripts/python/`. Nothing is agent-only. Whatever an agent or a
 workflow tells you about the state of the project, you can reproduce by typing the same
 command.
@@ -62,10 +62,12 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `audit.py` | Aggregates every validator plus the current phase's gate | `0` `1` `2` |
 | `impact.py` | What a change to one artifact reaches, in both directions | `0` `2` |
 | `approve_edge.py` | Records a human approval on one edge | `0` `1` `2` |
+| `record_override.py` | Records a human override of a failed gate, from the verdict the gate step wrote | `0` `2` |
 
 Twelve of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
-`audit.py`, `impact.py` and `approve_edge.py` emit their own, because they answer different
-questions: an aggregate report, a traversal, and a write confirmation.
+`audit.py`, `impact.py`, `approve_edge.py` and `record_override.py` emit their own, because they
+answer different questions: an aggregate report, a traversal, a write confirmation, and an
+override record.
 
 ### Three exit codes, not two
 
@@ -107,9 +109,15 @@ stdout through `tee` without destroying the exit code the branch below depends o
 persisting the verdict has to be the validator's job. It is also how a gate verdict becomes
 durable evidence rather than terminal scrollback.
 
+The file always describes the run that wrote it. A run that ends with exit `2` replaces the
+file with an ERROR record, whatever the cause was, so a stale `PASS` from an earlier run never
+survives a run that could not be evaluated. That includes a wrong argument and a missing
+PyYAML. If the file cannot be written, the command says so on stderr and still exits `2`.
+
 Script-specific flags: `--write` (`derive_edges`, `render_views`), `--gate`
 (`evaluate_gate`), `--of` (`impact`), `--iteration` and `--ids-only` (`select_work`),
-`--program` (`init_openup`), and the `--from/--relation/--to/--by` set on `approve_edge`.
+`--program` (`init_openup`), the `--from/--relation/--to/--by` set on `approve_edge`, and the
+`--gate/--verdict/--run-id` set on `record_override`, which also requires `--out`.
 
 ### One path, not two
 
@@ -1548,9 +1556,9 @@ model exists to prevent.
       options: [reject, override]
       on_reject: abort
 
-    - id: record-override
+    - id: record-override          # no continue_on_error: a failure to record stops the run
       type: shell
-      run: "... --out .specify/evidence/overrides/{{ context.run_id }}.json"
+      run: "... record_override.py --gate <GATE> --verdict <evidence path> --run-id {{ context.run_id }} --out .specify/evidence/overrides/{{ context.run_id }}.json"
 ```
 
 **`continue_on_error: true` looks like a weakening and is the opposite.** A non-zero shell step
@@ -1558,10 +1566,20 @@ halts the whole run by default — which enforces, but makes the human branch un
 leaves the operator with no verdict to read. Recording the exit code and branching on it
 explicitly keeps the failure consequential *and* legible.
 
-An `override` is a legitimate, logged human act, not a bypass. It writes the failing verdict to
-`.specify/evidence/overrides/<run_id>.json`, because an undocumented override is
-indistinguishable from a gate that never ran. Two overrides in a row on the same condition
-means the condition is wrong or the work is — decide which.
+An `override` is a legitimate, logged human act, not a bypass. The `record-override` step runs
+`record_override.py`, which writes `.specify/evidence/overrides/<run_id>.json`, because an
+undocumented override is indistinguishable from a gate that never ran. The record holds three
+things: the verdict the gate step wrote, which is the one you were shown, the run id, and the
+time of the override. It does not evaluate the gate again, so it cannot describe a different
+moment from the one you decided at.
+
+The step has no `continue_on_error`. An override that cannot be recorded stops the run, because
+a step that hid its own failure would let the run go on with no record. The command refuses,
+with exit `2` and never `1`, when the verdict is missing, belongs to a different gate, or did
+not fail. The record has no top-level `status`, so nobody can read it as a verdict that passed.
+
+Two overrides in a row on the same condition means the condition is wrong or the work is —
+decide which.
 
 ### One security rule these files obey
 
@@ -1583,6 +1601,8 @@ Run against spec-kit 1.0.6 with the real engine:
 | Healthy | `Status: completed` — runs to the final step |
 | High-exposure risk stripped of its mitigation | `Status: paused` at `[gate-failed]` — **final step never reached** |
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
+| The same failing gate, then `override` | `Status: completed`; `record-override` exit `0`; the record holds the verdict, the run id and the time |
+| The same, but the override cannot be written | `Status: failed`, `exited with code 2` — **final step never reached** |
 
 ---
 

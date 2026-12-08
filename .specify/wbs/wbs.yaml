@@ -365,8 +365,12 @@ nodes:
     terminal_reason: >-
       The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them
       here would go stale.
-    # A defect against a requirement that is already registered, so no requirement is added.
-    # NON-FR-CORE-0002 says what must hold, and this node is the work to make it hold for
-    # every command and every input.
+    # Items 1 and 2 of PR-01 are a defect against a requirement that is already registered,
+    # NON-FR-CORE-0002. Item 3 adds NON-FR-CORE-0003, and item 4 adds REQ-GATE-0002 to 0004.
+    # The maintainer approved the wording of all four before it was registered.
     requirements:
       - NON-FR-CORE-0002
+      - NON-FR-CORE-0003
+      - REQ-GATE-0002
+      - REQ-GATE-0003
+      - REQ-GATE-0004

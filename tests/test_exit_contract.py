@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -187,6 +188,134 @@ def test_init_exits_2_when_the_scaffold_itself_fails(tmp_path):
     assert payload["status"] == "ERROR"
     assert payload["internal"] is True
     assert payload["error"].startswith("FileExistsError")
+
+
+# --------------------------------------------------------------------------
+# The --out file never describes an earlier run (NON-FR-CORE-0003)
+# --------------------------------------------------------------------------
+
+# A verdict from an earlier run that passed. It is the worst thing a crashed gate can leave
+# behind, because the prompt that follows points a person at the file.
+STALE = {"validator": "gate:GATE-LIFECYCLE_OBJECTIVES", "status": "PASS", "checks": [],
+         "metrics": {"planted": True}}
+
+
+def plant_stale(path: pathlib.Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(STALE))
+
+
+def error_record(path: pathlib.Path) -> dict:
+    """Read the `--out` file and assert that it is an ERROR record and not the stale verdict."""
+    record = json.loads(path.read_text())
+    assert record != STALE, "the stale verdict survived a run that could not be evaluated"
+    assert record["status"] == "ERROR", record
+    assert isinstance(record["error"], str) and record["error"], record
+    return record
+
+
+def break_the_yaml(project) -> None:
+    with (project.root / CONFIG).open("a") as handle:
+        handle.write("traceability: [unclosed\n")
+
+
+def empty_a_section(project) -> None:
+    """The file parses and no message was written for it, so it ends as an internal failure."""
+    import yaml
+
+    path = project.root / CONFIG
+    document = yaml.safe_load(path.read_text())
+    document["artifacts"] = None
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+
+
+def wrong_shape(project) -> None:
+    (project.root / ".specify/risks/risk-register.yaml").write_text('risks: "not a list"\n')
+
+
+@pytest.mark.parametrize("damage", [break_the_yaml, empty_a_section, wrong_shape],
+                         ids=["invalid-yaml", "internal-failure", "wrong-shape"])
+@pytest.mark.parametrize("flags", [("--json",), ()], ids=["json", "text"])
+def test_a_run_that_cannot_evaluate_replaces_the_stale_out_file(project, tmp_path, damage, flags):
+    damage(project)
+    out = tmp_path / "verdict.json"
+    plant_stale(out)
+
+    result = run(project.root, "evaluate_gate.py", *GATE, *flags, "--out", str(out))
+
+    assert result.returncode == 2, result.stdout + result.stderr
+    record = error_record(out)
+    if "--json" in flags:
+        assert json.loads(result.stdout) == record, "stdout and the file describe different runs"
+
+
+def test_a_failing_gate_replaces_the_stale_out_file_too(project, tmp_path):
+    """Exit 1 always did. It is here so the two exit codes that matter are held together."""
+    wrong_a_risk = project.root / ".specify/risks/risk-register.yaml"
+    import yaml
+
+    document = yaml.safe_load(wrong_a_risk.read_text())
+    for risk in document["risks"]:
+        if risk["probability"] * risk["impact"] >= 0.40:
+            risk["mitigation"] = []
+    wrong_a_risk.write_text(yaml.safe_dump(document, sort_keys=False))
+    out = tmp_path / "verdict.json"
+    plant_stale(out)
+
+    # The Elaboration gate is the one that checks that a high risk has a mitigation.
+    result = run(project.root, "evaluate_gate.py", "--gate", "GATE-LIFECYCLE_ARCHITECTURE",
+                 "--json", "--out", str(out))
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    record = json.loads(out.read_text())
+    assert record["status"] == "FAIL" and record != STALE
+
+
+@pytest.mark.parametrize("argv", [
+    ["--out", "{out}"],
+    ["--out={out}"],
+    ["--out", "{out}", "--gate", "GATE-LIFECYCLE_OBJECTIVES", "--no-such-flag"],
+], ids=["missing-required", "equals-form", "unknown-flag"])
+def test_an_argument_error_replaces_the_stale_out_file(project, tmp_path, argv):
+    """argparse ends a run it cannot parse with exit 2, which is a run that could not evaluate."""
+    out = tmp_path / "verdict.json"
+    plant_stale(out)
+
+    result = run(project.root, "evaluate_gate.py", *[item.format(out=out) for item in argv])
+
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "usage:" in result.stderr, "argparse's own message is still printed"
+    record = error_record(out)
+    assert record["validator"] == "evaluate_gate.py"
+
+
+def test_a_missing_pyyaml_replaces_the_stale_out_file(project, tmp_path):
+    """The commonest setup fault, and the one that ends the run at import time."""
+    blocked = tmp_path / "blocked"
+    blocked.mkdir()
+    (blocked / "yaml.py").write_text('raise ImportError("blocked for test")\n')
+    out = tmp_path / "verdict.json"
+    plant_stale(out)
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPTS / "evaluate_gate.py"), "--root", str(project.root),
+         *GATE, "--json", "--out", str(out)],
+        capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(blocked)},
+    )
+
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "PyYAML is required" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert "PyYAML is required" in error_record(out)["error"]
+
+
+def test_a_run_with_no_out_argument_writes_no_file(project, tmp_path):
+    wrong_shape(project)
+
+    result = run(project.root, "evaluate_gate.py", *GATE, "--json")
+
+    assert result.returncode == 2
+    assert not list(tmp_path.glob("*.json"))
 
 
 # --------------------------------------------------------------------------

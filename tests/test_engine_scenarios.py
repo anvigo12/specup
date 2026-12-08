@@ -8,11 +8,14 @@ The consequences that must hold:
 
   * exit 0   the run goes on, and the last step runs;
   * exit 1   the run pauses at the gate step, and the last step does not run;
-  * exit 2   the run fails on the setup-fault branch, and the last step does not run.
+  * exit 2   the run fails on the setup-fault branch, and the last step does not run;
+  * override a person who answers `override` at the gate leaves a record of the verdict they
+             were shown, and a run that cannot leave that record stops.
 
 Before the exit-code contract was closed, a malformed configuration exited 1. The run paused at
-the gate with an empty verdict on screen, and a person was offered `override`. These tests are
-the scenario that showed it, kept as a regression.
+the gate with an empty verdict on screen, and a person was offered `override`. The verdict file
+it pointed at was the one from an earlier run, and that run had passed. These tests are the
+scenario that showed it, kept as a regression.
 
 The module skips, and says so, when Spec Kit is not installed. A green test that did not run the
 engine would be worse than a skip. `test_workflows.py` follows the same rule.
@@ -24,18 +27,22 @@ about the engine, and it changes when the engine changes.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import pathlib
+import re
 
 import pytest
 from engine_harness import (
     CONFIG_FILE,
     ENGINE_AVAILABLE,
+    GATE,
     VERDICT_FILE,
     EngineRun,
     edit_yaml,
     engine_project,
     remove_every_high_risk_mitigation,
+    resume_with_answer,
     run_workflow,
 )
 
@@ -45,6 +52,10 @@ pytestmark = pytest.mark.skipif(not ENGINE_AVAILABLE, reason="specify-cli is not
 @pytest.fixture
 def project(tmp_path: pathlib.Path) -> pathlib.Path:
     return engine_project(tmp_path)
+
+
+STALE_PASS = {"validator": "gate:GATE-LIFECYCLE_ARCHITECTURE", "status": "PASS", "checks": [],
+              "metrics": {"planted": True}}
 
 
 def stopped_before_advancing(run: EngineRun) -> None:
@@ -100,6 +111,10 @@ def test_a_gate_that_cannot_be_evaluated_fails_the_run_and_never_offers_override
     into exit 2. Both have to take the same branch.
     """
     damage(project)
+    # The verdict of an earlier run that passed. The scenario in the plan planted exactly this.
+    verdict_file = project / VERDICT_FILE
+    verdict_file.parent.mkdir(parents=True, exist_ok=True)
+    verdict_file.write_text(json.dumps(STALE_PASS))
 
     run = run_workflow(project)
 
@@ -112,3 +127,80 @@ def test_a_gate_that_cannot_be_evaluated_fails_the_run_and_never_offers_override
 
     verdict = json.loads(run.stdout("evaluate-gate"))
     assert verdict["status"] == "ERROR"
+    # The file the failed run points a person at describes this run, not the earlier one.
+    assert json.loads(verdict_file.read_text()) == verdict
+
+
+# --------------------------------------------------------------------------
+# An override is recorded from the verdict the person was shown (REQ-GATE-0002 to 0004)
+# --------------------------------------------------------------------------
+
+OVERRIDES = ".specify/evidence/overrides"
+
+
+def pause_at_a_failed_gate(project: pathlib.Path) -> EngineRun:
+    """Run to the gate prompt, where the engine stops and waits for a person."""
+    remove_every_high_risk_mitigation(project)
+    paused = run_workflow(project)
+    assert paused.status == "paused", paused.process.stdout + paused.process.stderr
+    assert paused.run_id and paused.steps["gate-failed"]["status"] == "paused"
+    return paused
+
+
+def test_an_override_is_recorded_from_the_verdict_the_person_was_shown(project):
+    """The record holds the verdict the gate step wrote. It does not evaluate the gate again."""
+    paused = pause_at_a_failed_gate(project)
+    shown = (project / VERDICT_FILE).read_bytes()
+
+    run = resume_with_answer(project, paused.run_id, "override")
+
+    assert run.status == "completed", run.process.stdout
+    assert run.exit_code("record-override") == 0
+    order = list(run.steps)
+    assert order.index("record-override") < order.index("advance-phase")
+
+    record = json.loads((project / OVERRIDES / f"{paused.run_id}.json").read_text())
+    assert record["verdict"] == json.loads(shown)
+    assert record["verdict_sha256"] == hashlib.sha256(shown).hexdigest()
+    assert record["run_id"] == paused.run_id
+    assert record["gate"] == GATE
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", record["overridden_at"])
+    assert "status" not in record, "an override record must never read as a verdict that passed"
+
+
+def test_an_override_that_cannot_be_recorded_stops_the_run(project):
+    """It used to carry `continue_on_error`, so the run completed with no record at all."""
+    paused = pause_at_a_failed_gate(project)
+    blocker = project / OVERRIDES
+    blocker.parent.mkdir(parents=True, exist_ok=True)
+    blocker.write_text("a file stands where the directory of records belongs\n")
+
+    run = resume_with_answer(project, paused.run_id, "override")
+
+    assert run.status == "failed", run.process.stdout
+    assert run.exit_code("record-override") == 2
+    stopped_before_advancing(run)
+
+
+def test_an_override_of_a_verdict_that_is_no_longer_a_failure_stops_the_run(project):
+    """The person was shown a FAIL. A file that now says PASS is not what they were shown."""
+    paused = pause_at_a_failed_gate(project)
+    (project / VERDICT_FILE).write_text(json.dumps(STALE_PASS))
+
+    run = resume_with_answer(project, paused.run_id, "override")
+
+    assert run.status == "failed", run.process.stdout
+    assert run.exit_code("record-override") == 2
+    stopped_before_advancing(run)
+    record = json.loads((project / OVERRIDES / f"{paused.run_id}.json").read_text())
+    assert record["status"] == "ERROR", "no override was recorded, and the file says so"
+
+
+def test_a_rejection_records_no_override(project):
+    paused = pause_at_a_failed_gate(project)
+
+    run = resume_with_answer(project, paused.run_id, "reject")
+
+    assert "record-override" not in run.steps
+    stopped_before_advancing(run)
+    assert not (project / OVERRIDES).exists()

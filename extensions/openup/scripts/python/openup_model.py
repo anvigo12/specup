@@ -8,12 +8,16 @@ single source of truth (specup.md s4: the filesystem is the authority).
 Every validator built on this module obeys the same CLI contract:
 
     stdout   a JSON verdict (with --json) or a human-readable report
+    --out    the same verdict, written to a file, whatever the exit code is
     exit 0   PASS
     exit 1   FAIL - a governance invariant was violated
-    exit 2   ERROR - the graph could not be loaded or parsed
+    exit 2   ERROR - the run could not be evaluated
 
 The dual contract is what lets one script serve both an AI agent (which reads the
 JSON) and a workflow ``shell`` step (which branches on the exit code).
+
+A run that ends with exit 2 replaces the `--out` file with an ERROR record, so a file read
+after the run never describes an earlier run (NON-FR-CORE-0003).
 """
 
 from __future__ import annotations
@@ -27,12 +31,66 @@ import pathlib
 import re
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator, NoReturn
+
+# --------------------------------------------------------------------------
+# Reporting that needs nothing but the standard library
+# --------------------------------------------------------------------------
+#
+# These sit above the PyYAML import on purpose. A missing PyYAML is the commonest reason a run
+# cannot be evaluated, and it ends the run at import time, before anything below this block
+# exists. A run that ends that way must still replace the file named by `--out`.
+
+
+def write_out(path: str | None, payload: dict[str, Any]) -> None:
+    """Persist a verdict to disk as durable evidence.
+
+    A workflow cannot capture stdout with `tee` without destroying the exit code the
+    pipeline depends on, so writing the file is the validator's job, not the shell's.
+    """
+    if not path:
+        return
+    target = pathlib.Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, indent=2) + "\n")
+
+
+def write_error_record(path: str | None, payload: dict[str, Any]) -> None:
+    """Replace the `--out` file with an ERROR record. Report a failed write, and never raise.
+
+    Implements NON-FR-CORE-0003. A reporter that can crash would turn the one path that must
+    exit 2 into an uncaught exception, which exits 1. Does NOT retry or choose another path:
+    when the file cannot be written, the operator is told on stderr and the exit code stands.
+    """
+    try:
+        write_out(path, payload)
+    except OSError as exc:
+        print(f"ERROR: could not write the verdict to --out: {exc}", file=sys.stderr)
+
+
+def _out_argument(argv: list[str]) -> str | None:
+    """Find the `--out` value in an argument list, without argparse.
+
+    Used when argparse itself has failed, so its own result is not there to read. Matches
+    `--out PATH` and `--out=PATH` only, and returns None for anything else.
+    """
+    for index, item in enumerate(argv):
+        if item == "--out" and index + 1 < len(argv):
+            return argv[index + 1]
+        if item.startswith("--out="):
+            return item[len("--out="):]
+    return None
+
 
 try:
     import yaml
-except ImportError:  # pragma: no cover
-    print("ERROR: PyYAML is required (pip install pyyaml)", file=sys.stderr)
+except ImportError:
+    _MISSING = "PyYAML is required (pip install pyyaml)"
+    print(f"ERROR: {_MISSING}", file=sys.stderr)
+    write_error_record(_out_argument(sys.argv[1:]), {
+        "validator": pathlib.Path(sys.argv[0]).name or "openup", "status": "ERROR",
+        "error": _MISSING,
+    })
     raise SystemExit(2)
 
 SCHEMA_DIR = pathlib.Path(__file__).resolve().parent.parent.parent / "schemas"
@@ -152,19 +210,6 @@ def record_warning(verdict: Verdict, check_id: str, problems: list[str], ok_mess
         verdict.ok(check_id, ok_message)
 
 
-def write_out(path: str | None, payload: dict[str, Any]) -> None:
-    """Persist a verdict to disk as durable evidence.
-
-    A workflow cannot capture stdout with `tee` without destroying the exit code the
-    pipeline depends on, so writing the file is the validator's job, not the shell's.
-    """
-    if not path:
-        return
-    target = pathlib.Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(payload, indent=2) + "\n")
-
-
 def emit(verdict: Verdict, as_json: bool, out: str | None = None) -> int:
     """Print a verdict in the requested form and return the process exit code."""
     payload = verdict.to_dict()
@@ -173,8 +218,23 @@ def emit(verdict: Verdict, as_json: bool, out: str | None = None) -> int:
     return verdict.exit_code
 
 
+class _Parser(argparse.ArgumentParser):
+    """An argument parser that records its own failure in the `--out` file before it exits.
+
+    argparse ends a run it cannot parse with exit 2, which is a run that could not be
+    evaluated, so the rule that covers every other exit 2 covers this one (NON-FR-CORE-0003).
+    Does NOT change what argparse prints or the exit code.
+    """
+
+    def error(self, message: str) -> NoReturn:
+        write_error_record(_out_argument(sys.argv[1:]), {
+            "validator": self.prog, "status": "ERROR", "error": message,
+        })
+        super().error(message)
+
+
 def base_parser(description: str) -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=description)
+    parser = _Parser(description=description)
     parser.add_argument("--root", default=".", help="project root (default: cwd)")
     parser.add_argument("--json", action="store_true", help="emit a JSON verdict on stdout")
     parser.add_argument("--out", default=None, metavar="PATH",
@@ -187,19 +247,14 @@ def _fail_to_evaluate(args: Any, validator: str, message: str, *, internal: bool
     """Report that a run could not be evaluated, and return exit code 2.
 
     The ERROR record goes to `--out` first, so the file a workflow step reads afterwards
-    describes THIS run and not an earlier one. Failing to write it is reported on stderr and
-    never raised: a reporter that can crash would turn the one path that must exit 2 into an
-    uncaught exception, which exits 1.
+    describes THIS run and not an earlier one (NON-FR-CORE-0003).
     """
     payload: dict[str, Any] = {"validator": validator, "status": "ERROR", "error": message}
     if internal:
         payload["internal"] = True
         if where:
             payload["where"] = where
-    try:
-        write_out(getattr(args, "out", None), payload)
-    except OSError as exc:
-        print(f"ERROR: could not write the verdict to --out: {exc}", file=sys.stderr)
+    write_error_record(getattr(args, "out", None), payload)
     if stdout_on_error is not None:
         print(stdout_on_error)
         print(f"ERROR: {message}", file=sys.stderr)
@@ -214,11 +269,12 @@ def guarded(work: Callable[[], int], args: Any, validator: str, *,
             stdout_on_error: str | None = None) -> int:
     """Run `work` and return its exit code. Turn every failure to evaluate into exit code 2.
 
-    Implements NON-FR-CORE-0002. Exit 1 means a governance FAIL and nothing else, so this
-    function never lets a crash leave the process as an uncaught exception, which Python
-    reports as exit 1. A `GraphError` is a deliberate refusal and keeps its own message. Any
-    other exception is a defect or an input nobody anticipated, and is reported as
-    `internal: true`, with the exception type and the one line that raised it.
+    Implements NON-FR-CORE-0002 and NON-FR-CORE-0003. Exit 1 means a governance FAIL and
+    nothing else, so this function never lets a crash leave the process as an uncaught
+    exception, which Python reports as exit 1. A `GraphError` is a deliberate refusal and keeps
+    its own message. Any other exception is a defect or an input nobody anticipated, and is
+    reported as `internal: true`, with the exception type and the one line that raised it.
+    Every one of them ends by replacing the `--out` file with an ERROR record.
 
     Does NOT print a traceback: a stack trace in a verdict that is committed as evidence leaks
     local paths and says nothing a person can act on. Does NOT catch `SystemExit` or

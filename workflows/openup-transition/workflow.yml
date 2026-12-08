@@ -98,11 +98,12 @@ steps:
         options: [reject, override]
         on_reject: abort
 
+      # See the note in openup-inception/workflow.yml: no `continue_on_error`, so an override
+      # that cannot be recorded stops the run.
       - id: record-override
         type: shell
-        run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate GATE-PRODUCT_RELEASE --json --out .specify/evidence/overrides/{{ context.run_id }}.json"
-        continue_on_error: true
-        timeout: 1800
+        run: "python3 .specify/extensions/openup/scripts/python/record_override.py --gate GATE-PRODUCT_RELEASE --verdict .specify/evidence/gates/product-release.json --run-id {{ context.run_id }} --out .specify/evidence/overrides/{{ context.run_id }}.json"
+        timeout: 60
 
   # -- human release approval ---------------------------------------------
   - id: release-approval

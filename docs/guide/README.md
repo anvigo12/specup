@@ -125,8 +125,10 @@ python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
 │  if steps       ─→  branch on the real exit code                      │
 │                                                                       │
 │  gate step      ─→  a human decides: reject (abort) or override       │
-│                     an override writes the failing verdict to         │
+│                     an override records the verdict they were shown,  │
+│                     the run and the time, in                          │
 │                     .specify/evidence/overrides/<run_id>.json         │
+│                     and the run stops if it cannot record it          │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -177,6 +179,8 @@ Run against spec-kit 1.0.6 with the real engine:
 | Healthy | `Status: completed` — runs to the final step |
 | High-exposure risk stripped of its mitigation | `Status: paused` at `[gate-failed]` — final step never reached |
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
+| The same failing gate, then `override` | `Status: completed`; the override record holds the verdict, the run id and the time |
+| The same, but the override cannot be written | `Status: failed`, `exited with code 2` — final step never reached |
 
 ---
 

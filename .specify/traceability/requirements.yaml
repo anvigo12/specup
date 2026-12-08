@@ -193,6 +193,51 @@ artifacts:
     # GATE-000 rather than passing silently, which is the difference between a gate and a
     # heading.
 
+  - id: REQ-GATE-0002
+    type: requirement
+    title: "An override record must contain the verdict that the gate step wrote"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§8, the block every workflow ends with"
+        value: "an undocumented override is indistinguishable from a gate that never ran"
+    # Three requirements, REQ-GATE-0002 to 0004, added together by PR-01 item 4 of
+    # .claude/plans/production-readiness.md. The maintainer approved the wording of all three
+    # before it was registered. specup.md says nothing about an override. The manual says what
+    # the record is for and not what it must hold.
+    #
+    # Measured before they existed: the `record-override` step ran the gate again, so the
+    # record held a verdict from the moment of the override and not the one the person had
+    # been shown. The step also carried `continue_on_error`, so an override that could not be
+    # recorded went on to complete, and left no record at all.
+
+  - id: REQ-GATE-0003
+    type: requirement
+    title: "An override record must name the run and the time of the override"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§8, the block every workflow ends with"
+        value: "an undocumented override is indistinguishable from a gate that never ran"
+
+  - id: REQ-GATE-0004
+    type: requirement
+    title: "A workflow must stop when it cannot record an override"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§8, the block every workflow ends with"
+        value: "an undocumented override is indistinguishable from a gate that never ran"
+
   - id: REQ-AUDIT-0001
     type: requirement
     title: "The governance state of a repository must be observable in one report rather than inferred from several"
@@ -318,6 +363,23 @@ artifacts:
     # draws is the one a CI branch depends on: a missing dependency reported as a FAIL tells
     # a team its governance is broken when its environment is.
 
+  - id: NON-FR-CORE-0003
+    type: non-functional-requirement
+    title: "A run that cannot be evaluated must replace the file named by --out with an ERROR record"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # An addition, as NON-FR-CORE-0002 is. The manual says what `--out` is for and never what
+    # it holds after a run that failed to evaluate. Before this requirement it held the verdict
+    # of an earlier run: a PASS planted before a crashed gate was still there afterwards, and
+    # the prompt pointed the person at it. The wording was approved by the maintainer before
+    # it was registered, from PR-01 item 3 of .claude/plans/production-readiness.md.
+
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
     title: "Every check named in the operating manual must exist in the code, and every check in the code must be named in the manual"
@@ -434,13 +496,13 @@ artifacts:
     # by the same person making the next relicense, in the same sitting, which is how a check
     # becomes a formality.
 
-  # The exit-code contract, closed under ITER-C-04. Three artifacts for one requirement, because
-  # they check it three ways: named cases over real processes, generated damage in process, and
+  # The exit-code contract, closed under ITER-C-04. Three artifacts for two requirements, because
+  # they check them three ways: named cases over real processes, generated damage in process, and
   # the consequence a workflow draws from an exit code. Removing the catch-all in `guarded()`
   # fails all three, and removing the shape checks in `_records()` fails the first.
   - id: UNIT-CORE-0002
     type: unit-test
-    title: "Exit-code contract: a failure to evaluate exits 2, for every command (25 tests)"
+    title: "Exit-code contract: a failure to evaluate exits 2, for every command (37 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_exit_contract.py
@@ -456,13 +518,21 @@ artifacts:
 
   - id: INTG-CORE-0001
     type: integration-test
-    title: "What a gate verdict does to a run under the Spec Kit engine (4 tests)"
+    title: "What a gate verdict and an override do to a run under the Spec Kit engine (8 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_engine_scenarios.py
     # Skipped when Spec Kit is not installed, as the engine checks in tests/test_workflows.py
     # are. It runs a stand-in workflow built from the shipped gate steps, so the steps under
-    # test are the shipped text.
+    # test are the shipped text. The override scenarios answer the gate on a pseudo-terminal,
+    # because the engine asks a person only on a terminal.
+
+  - id: UNIT-GATE-0001
+    type: unit-test
+    title: "The override record, and the override step of the four workflows (24 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_record_override.py
 
   # -- evidence --------------------------------------------------------------------------
   #

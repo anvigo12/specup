@@ -191,6 +191,11 @@ provides:
       description: "Record a human approval on one edge, binding it to the content approved"
       runtimes: [python]
 
+    - name: record-override
+      file: scripts/python/record_override.py
+      description: "Record a human override of a failed gate, from the verdict the gate step wrote"
+      runtimes: [python]
+
     - name: render-views
       file: scripts/python/render_views.py
       description: "Generate wbs.md, risk-register.md, traceability.md, coverage.md and the governance documents from the canonical YAML"

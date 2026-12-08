@@ -11,11 +11,13 @@ The contract, for a command that reports a verdict:
   * under `--json`, stdout is one JSON document;
   * exit 0 means the status is PASS;
   * exit 1 means the status is FAIL, and some check failed;
-  * exit 2 means the status is ERROR.
+  * exit 2 means the status is ERROR;
+  * the file named by `--out` holds the verdict that stdout holds, whatever the exit code is.
+    A stale PASS is planted there first, so a command that wrote nothing is caught.
 
-For the commands that write files or take no verdict, only the first two clauses and, for
-`--ids-only`, the shape of stdout are checked. Exit 1 there means the command refused, not that
-a check failed.
+For the commands that write files or take no verdict, only the first two clauses, the shape of
+stdout for `--ids-only`, and one more are checked: when such a command exits 2, the `--out` file
+holds an ERROR record. Exit 1 there means the command refused, not that a check failed.
 
 Hypothesis is a required development dependency, installed by `task venv` and `task venv:core`.
 The module does not skip without it. A run that quietly did not run the property would look
@@ -306,6 +308,11 @@ OTHER_COMMANDS = [
 ]
 
 
+# A verdict from an earlier run that passed. Planted before every run, so a run that leaves the
+# `--out` file alone is a run whose file still says PASS.
+STALE = {"validator": "planted", "status": "PASS", "checks": [], "metrics": {"planted": True}}
+
+
 def has_failed_check(payload: dict[str, Any]) -> bool:
     """A verdict names what failed. The audit does so in `reasons`, the rest in `checks`."""
     if "checks" in payload:
@@ -319,7 +326,11 @@ def test_a_verdict_command_keeps_the_exit_code_contract_whatever_the_damage(comm
     script, extra = command
     workdir, root = damaged_copy(changes)
     with workdir:
-        result = run_cli(script, "--root", str(root), "--json", *extra)
+        # Outside the project, so that planting the file cannot change what a command reads.
+        out = pathlib.Path(workdir.name) / "verdict.json"
+        out.write_text(json.dumps(STALE))
+        result = run_cli(script, "--root", str(root), "--json", "--out", str(out), *extra)
+        written = out.read_text()
 
     where = f"{script} {' '.join(extra)}".strip()
     assert result.code in (0, 1, 2), f"{where}: exit {result.code}\n{result.stderr}"
@@ -328,6 +339,10 @@ def test_a_verdict_command_keeps_the_exit_code_contract_whatever_the_damage(comm
         payload = json.loads(result.stdout)
     except ValueError:
         pytest.fail(f"{where}: stdout is not one JSON document\n{result.stdout!r}\n{result.stderr}")
+    assert json.loads(written) == payload, (
+        f"{where}: exit {result.code}, and the --out file does not hold the verdict on stdout\n"
+        f"{written}"
+    )
 
     if result.code == 0:
         assert payload["status"] == "PASS", f"{where}: exit 0 with status {payload['status']}"
@@ -343,15 +358,25 @@ def test_a_verdict_command_keeps_the_exit_code_contract_whatever_the_damage(comm
 @PROPERTY
 def test_a_writing_command_never_crashes_whatever_the_damage(command, changes):
     script, extra = command
+    takes_out = script != "init_openup.py"
     workdir, root = damaged_copy(changes)
     with workdir:
-        result = run_cli(script, "--root", str(root), *extra)
+        out = pathlib.Path(workdir.name) / "verdict.json"
+        out.write_text(json.dumps(STALE))
+        argv = ["--root", str(root), *(["--out", str(out)] if takes_out else []), *extra]
+        result = run_cli(script, *argv)
+        written = out.read_text()
 
     where = f"{script} {' '.join(extra)}".strip()
     assert result.code in (0, 1, 2), f"{where}: exit {result.code}\n{result.stderr}"
     assert "Traceback" not in result.stderr, f"{where}: crashed\n{result.stderr}"
     if "--ids-only" in extra:
         assert isinstance(json.loads(result.stdout), list), f"{where}: stdout is not an array"
+    if takes_out and result.code == 2:
+        record = json.loads(written)
+        assert record != STALE and record["status"] == "ERROR", (
+            f"{where}: exit 2, and the --out file does not hold an ERROR record\n{written}"
+        )
 
 
 # --------------------------------------------------------------------------

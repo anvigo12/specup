@@ -128,11 +128,13 @@ steps:
         options: [reject, override]
         on_reject: abort
 
+      # Copies the verdict that evaluate-gate wrote, with the run id and the time. It does not
+      # evaluate again. It has no `continue_on_error`, on purpose: an override that cannot be
+      # recorded must stop the run, and a step that hid its own failure would let the run go on.
       - id: record-override
         type: shell
-        run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate GATE-LIFECYCLE_OBJECTIVES --json --out .specify/evidence/overrides/{{ context.run_id }}.json"
-        continue_on_error: true
-        timeout: 900
+        run: "python3 .specify/extensions/openup/scripts/python/record_override.py --gate GATE-LIFECYCLE_OBJECTIVES --verdict .specify/evidence/gates/lifecycle-objectives.json --run-id {{ context.run_id }} --out .specify/evidence/overrides/{{ context.run_id }}.json"
+        timeout: 60
 
   # -- advance -------------------------------------------------------------
   - id: advance-phase

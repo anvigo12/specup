@@ -31,11 +31,11 @@ task            # list everything
 
 | Task | What it runs |
 |---|---|
-| `task test` | the suite under `.venv-core`, with no spec-kit — 431 passed, 12 skipped |
-| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 443 passed |
+| `task test` | the suite under `.venv-core`, with no spec-kit — 467 passed, 16 skipped |
+| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 483 passed |
 | `task test:both` | both, in order |
 
-The two suites are not redundant, and `test:both` is the one to run before pushing. Twelve
+The two suites are not redundant, and `test:both` is the one to run before pushing. Sixteen
 tests exercise Spec Kit's real engine, its validators and the gate scenarios; without spec-kit
 installed they **skip rather than fake**, because a green test that never ran the engine is
 worse than an honest skip. Running only `task test` therefore proves less than it appears to,

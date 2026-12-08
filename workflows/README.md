@@ -68,9 +68,16 @@ no human choice to offer, because nothing was actually evaluated.
 
 **Why the human gate exists at all.** A machine check establishes whether the evidence is
 there. It does not decide whether to proceed — that is a human authority (s59). `reject`
-stops; `override` proceeds and writes the failing verdict to
+stops; `override` proceeds and records the decision in
 `.specify/evidence/overrides/<run_id>.json`, because an undocumented override is
 indistinguishable from a gate that never ran.
+
+**What the override step is.** `record-override` runs `record_override.py`. The record holds
+the verdict that `evaluate-gate` wrote, which is the verdict the person was shown, the run id,
+and the time. The step does not evaluate the gate again. It has **no** `continue_on_error`: an
+override that cannot be recorded stops the run, because a step that hid its own failure would
+let the run go on with no record. The command refuses, with exit 2, when the verdict is
+missing, belongs to another gate, or did not fail.
 
 ## Security: never interpolate input into `run:`
 
@@ -89,7 +96,10 @@ Two records accumulate, and neither depends on the agent choosing to write it:
 
 - **Gate verdicts** — `.specify/evidence/gates/<gate>.json`, written by `--out` on the
   validator itself. (Capturing stdout with `tee` would destroy the exit code the branch
-  depends on, so persisting the verdict is the validator's job, not the shell's.)
+  depends on, so persisting the verdict is the validator's job, not the shell's.) A run that
+  cannot evaluate replaces the file with an ERROR record, so it never describes an earlier run.
+- **Override records** — `.specify/evidence/overrides/<run_id>.json`, written by
+  `record_override.py` when a person overrides a failed gate.
 - **The engine's run log** — `.specify/workflows/runs/<run_id>/log.jsonl`, an append-only
   record of every step, its status, and where the run paused.
 
@@ -102,6 +112,8 @@ Against spec-kit 1.0.6, using the `tests/fixtures/good` project:
 | healthy | `Status: completed` — runs through to the end |
 | high-exposure risk stripped of its mitigation | `Status: paused` at `[gate-failed]`; the final step is never reached |
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `Shell command exited with code 2` |
+| the same failing gate, then `override` | `Status: completed`; `record-override` exit 0; the record holds the verdict, the run id and the time |
+| the same, but the override cannot be written | `Status: failed`, `Shell command exited with code 2`; the final step is never reached |
 
 ## Portability note
 

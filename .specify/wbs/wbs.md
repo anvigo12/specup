@@ -30,7 +30,7 @@
         mitigates `RISK-0003`
     - **`WBS-1.1.4`** ITER-C-04 — Verdicts you can trust — *L3 Iteration* · structural · maintainer · ITER-C-04 · in-progress
       - **`WBS-1.1.4.1`** Make every run that cannot evaluate exit 2 — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
-        implements `NON-FR-CORE-0002`
+        implements `NON-FR-CORE-0002`, `NON-FR-CORE-0003`, `REQ-GATE-0002`, `REQ-GATE-0003`, `REQ-GATE-0004`
 
 ## Declared early termination (semantic policy)
 

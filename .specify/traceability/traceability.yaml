@@ -78,6 +78,18 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-GATE-0002
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0003
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0004
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-AUDIT-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -111,6 +123,10 @@ edges:
     to: BUS-OBJ-0001
     provenance: asserted
   - from: NON-FR-CORE-0002
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0003
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
@@ -172,6 +188,23 @@ edges:
     to: REQ-GATE-0001
     provenance: asserted
 
+  # record_override.py is the one module that implements the override requirements. The step in
+  # each workflow that calls it is what makes REQ-GATE-0004 hold, and a workflow is outside the
+  # perimeter, so the requirement is implemented here and verified by UNIT-GATE-0001, which
+  # reads the four workflow files.
+  - from: extensions/openup/scripts/python/record_override.py
+    relation: implements
+    to: REQ-GATE-0002
+    provenance: asserted
+  - from: extensions/openup/scripts/python/record_override.py
+    relation: implements
+    to: REQ-GATE-0003
+    provenance: asserted
+  - from: extensions/openup/scripts/python/record_override.py
+    relation: implements
+    to: REQ-GATE-0004
+    provenance: asserted
+
   - from: extensions/openup/scripts/python/audit.py
     relation: implements
     to: REQ-AUDIT-0001
@@ -221,6 +254,10 @@ edges:
   - from: extensions/openup/scripts/python/openup_model.py
     relation: implements
     to: NON-FR-CORE-0002
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0003
     provenance: asserted
 
   # The only obligation implemented by work rather than by code. There is no module that
@@ -393,9 +430,9 @@ edges:
   # -- the exit-code contract, under ITER-C-04 ---------------------------------------------
   #
   # UNIT-CORE-0001 already verifies NON-FR-CORE-0002 for a store that will not load. These
-  # three verify it for every command and every input. The implementing edge,
-  # openup_model.py -> NON-FR-CORE-0002, is above: the guard lives in that module, so no new
-  # implementing edge is needed.
+  # three verify it for every command and every input, and verify NON-FR-CORE-0003 beside it.
+  # The implementing edges, openup_model.py -> NON-FR-CORE-0002 and -0003, are above: the guard
+  # lives in that module, so no new implementing edge is needed.
 
   - from: UNIT-CORE-0002
     relation: verifies
@@ -408,4 +445,46 @@ edges:
   - from: INTG-CORE-0001
     relation: verifies
     to: NON-FR-CORE-0002
+    provenance: asserted
+  - from: UNIT-CORE-0002
+    relation: verifies
+    to: NON-FR-CORE-0003
+    provenance: asserted
+  - from: UNIT-CORE-0003
+    relation: verifies
+    to: NON-FR-CORE-0003
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: NON-FR-CORE-0003
+    provenance: asserted
+
+  # -- the override record, under ITER-C-04 -----------------------------------------------
+  #
+  # UNIT-GATE-0001 tests the command and reads the four workflow files. INTG-CORE-0001 takes
+  # the override branch under the engine, which is the only place REQ-GATE-0004 is observable.
+
+  - from: UNIT-GATE-0001
+    relation: verifies
+    to: REQ-GATE-0002
+    provenance: asserted
+  - from: UNIT-GATE-0001
+    relation: verifies
+    to: REQ-GATE-0003
+    provenance: asserted
+  - from: UNIT-GATE-0001
+    relation: verifies
+    to: REQ-GATE-0004
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0002
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0003
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0004
     provenance: asserted

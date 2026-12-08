@@ -400,8 +400,10 @@ halts the whole run *by default* — which enforces, but makes the human branch 
 leaves the operator with no verdict to read. Recording the exit code and branching explicitly
 keeps the failure consequential **and** legible.
 
-An `override` writes the failing verdict to `.specify/evidence/overrides/<run_id>.json`,
-because an undocumented override is indistinguishable from a gate that never ran.
+An `override` records the verdict you were shown, the run and the time in
+`.specify/evidence/overrides/<run_id>.json`, because an undocumented override is
+indistinguishable from a gate that never ran. The step that records it has no
+`continue_on_error`, so an override that cannot be recorded stops the run.
 
 ### Verified behavior
 
@@ -412,6 +414,8 @@ Run against spec-kit 1.0.6 with the real engine, using `tests/fixtures/good`:
 | Healthy | `Status: completed` — runs to the final step |
 | High-exposure risk stripped of its mitigation | `Status: paused` at `[gate-failed]` — **final step never reached** |
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
+| The same failing gate, then `override` | `Status: completed`; the override record holds the verdict, the run id and the time |
+| The same, but the override cannot be written | `Status: failed`, `exited with code 2` — **final step never reached** |
 
 And the bundle, into a clean `specify init` project.
 
@@ -475,7 +479,7 @@ an unwrapped command, and `specify preset remove` left nothing behind.
 ```
 specup.md                          the original design document (unchanged)
 extensions/openup/
-  extension.yml                    manifest: 9 commands, 18 templates, 17 scripts
+  extension.yml                    manifest: 9 commands, 18 templates, 18 scripts
   schemas/                         ID-GRAMMAR.md + 4 JSON Schemas
   scripts/python/                  the validators (~4,800 lines)
   templates/                       starter WBS, risk, traceability, vision, index,
@@ -488,7 +492,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             443 tests + fixtures
+tests/                             483 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -539,16 +543,16 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 431 passed, 12 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 467 passed, 16 skipped
 ```
 
-The 12 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
+The 16 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
 them, use a second environment that has spec-kit:
 
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 443 passed
+.venv/bin/python -m pytest tests/ -q        # 483 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -580,7 +584,8 @@ engine would be worse than an honest skip.
 | `test_taskfile_boundary.py` | No workflow, command or manifest may reach the task runner |
 | `test_exit_contract.py` | A run that cannot evaluate exits 2, for every command, and never as a failed gate |
 | `test_exit_contract_properties.py` | The same contract over generated damage to the good fixture (needs Hypothesis) |
-| `test_engine_scenarios.py` | What the engine does with exit 0, 1 and 2: the run goes on, pauses, or fails |
+| `test_engine_scenarios.py` | What the engine does with exit 0, 1 and 2, and with an override: the run goes on, pauses, fails, or leaves a record |
+| `test_record_override.py` | The override record, and the override step in each of the four workflows |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
 `TRC-012`, the fail-closed path, the shell-injection rule, the wrap frontmatter rule, a
