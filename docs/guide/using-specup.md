@@ -985,8 +985,8 @@ It refuses three things, each with a reason:
 
 **The honest limit.** This binds an approval to content. It does **not** prove a human was
 involved — an agent can run the command and pass `--by product-owner` exactly as a person can.
-The only real anchor available is `--commit` pointing at a signed commit, and verifying that
-against git is not implemented. Read `approved` as *"someone took accountability under this
+The only real anchor available is `--commit` pointing at a signed commit. `APV-002` verifies that
+signature against the project's `allowed-signers`; with no key listed there, nothing verifies. Read `approved` as *"someone took accountability under this
 name"*, never as *"a human checked this"*.
 
 ### What the numbers actually say
@@ -1615,7 +1615,7 @@ problems hides what was actually checked — and what was checked is half of wha
 
 ### `audit.py` puts it together
 
-`audit.py` runs all five validators plus the gate matching your current `lifecycle.phase`, and
+`audit.py` runs seven validators (WBS, risk, traceability, done, approvals, context and docstrings) plus the gate matching your current `lifecycle.phase`, and
 fails on the conditions listed under `audit.fail_on`. Real output from the fixture:
 
 ```
@@ -2230,7 +2230,8 @@ thing it was built to prevent.
   `evidence-manifest-scan` are declared and reported as `derived_unverified`, never counted as
   evidence.
 - **An approval binds content, not a human.** See [§5](#5-provenance-the-part-that-makes-the-rest-mean-anything).
-  The only real anchor is a signed commit, and verifying one is not implemented.
+  The only real anchor is a signed commit. `APV-002` verifies one, and it needs a key in `allowed-signers`
+  that this project does not yet hold.
 - **A workflow cannot protect itself.** An overlay, or an edit to an installed workflow, can remove
   the steps that stop a failed gate. `enforcement_intact` fails the gate and names the file, and
   that is all it does. Deleting the installed workflow leaves nothing to check, and the condition
