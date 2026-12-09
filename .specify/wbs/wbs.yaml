@@ -413,3 +413,28 @@ nodes:
     requirements:
       - REQ-GATE-0006
       - NON-FR-CORE-0004
+
+  - id: WBS-1.1.4.4
+    name: "Bind evidence and every verdict to the commit they describe"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-03. A copy of them here
+      would go stale.
+    # Steps 1, 2 and 4 of the plan's M1 list: the schema, the freshness check and the envelope.
+    # The envelope is also step 4 of PR-17. Not here: step 3, EVD-002, which has no approved
+    # wording, step 5, ingest_results.py, which the plan places outside M1, and the attestation
+    # steps of M3.
+    requirements:
+      - REQ-GATE-0007
+      - REQ-GATE-0008
+      - NON-FR-CORE-0005
+      - NON-FR-CORE-0006
+      - NON-FR-CORE-0007
+      - NON-FR-CORE-0008
+      - NON-FR-CORE-0009

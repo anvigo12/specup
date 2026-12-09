@@ -226,6 +226,11 @@ provides:
       description: "Check that an installed OpenUP workflow still stops on a failed gate, and report its overlays"
       runtimes: [python]
 
+    - name: validate-evidence
+      file: scripts/python/validate_evidence.py
+      description: "Check that each evidence record a gate scores conforms to its schema and is current for its commit"
+      runtimes: [python]
+
     - name: validate-done
       file: scripts/python/validate_done.py
       description: "Check the Definition of Done against the graph for every node claiming done"

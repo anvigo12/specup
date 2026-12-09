@@ -202,7 +202,7 @@ anti-bloat rule; the default `semantic` policy lets a leaf terminate early when 
 
 ## Validators
 
-Seventeen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
+Eighteen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
 could-not-evaluate. That dual contract is what lets one script serve both an agent and a
 workflow step.
 
@@ -222,6 +222,7 @@ workflow step.
 | `impact.py` | — | what a change to one artifact reaches, in both directions (§52) |
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
 | `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and **what its overlays change** |
+| `validate_evidence.py` | 2 | each evidence record a gate scores conforms to its schema, and **names a commit that is current for the perimeter** |
 | `record_override.py` | — | records an override from the verdict the gate step wrote, and refuses when that verdict is not a failure of that gate |
 | `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate §33 report |
@@ -372,6 +373,13 @@ Three rules the implementation holds to:
   that raises, fails. It is never skipped.
 - **A gate with no conditions fails.** A gate that checks nothing would otherwise pass.
 
+Three conditions score a JSON record: `security_review_complete`, `security_validation_passed` and
+`acceptance_scenarios_passing`. A record must carry an envelope that names the commit it
+describes, and it must be current for the perimeter. `{"total": 1}` used to pass the Construction
+gate, and does not now. Every JSON verdict also states the commit it evaluated, whether the tree
+was dirty, the configuration it read and a digest of it, the version, and the time. See the
+[operating manual](docs/guide/using-specup.md#the-evidence-records).
+
 ---
 
 ## Enforcement
@@ -491,8 +499,8 @@ an unwrapped command, and `specify preset remove` left nothing behind.
 ```
 specup.md                          the original design document (unchanged)
 extensions/openup/
-  extension.yml                    manifest: 9 commands, 18 templates, 19 scripts
-  schemas/                         ID-GRAMMAR.md + 4 JSON Schemas
+  extension.yml                    manifest: 9 commands, 18 templates, 20 scripts
+  schemas/                         ID-GRAMMAR.md + 5 JSON Schemas
   scripts/python/                  the validators (~4,800 lines)
   templates/                       starter WBS, risk, traceability, vision, index,
                                    architecture + MADR ADR, the three binding standards,
@@ -504,7 +512,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             614 tests + fixtures
+tests/                             745 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -555,7 +563,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 595 passed, 19 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 726 passed, 19 skipped
 ```
 
 The 19 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
@@ -564,7 +572,7 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 614 passed
+.venv/bin/python -m pytest tests/ -q        # 745 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -601,6 +609,8 @@ engine would be worse than an honest skip.
 | `test_validate_workflows.py` | The enforcement check: the protected steps, each overlay operation, and the installed workflow, with the gate reporting the file |
 | `test_evaluate_gate.py` | A gate with no conditions fails, however it was emptied, through the command, the release gate and the audit |
 | `test_openup_model.py` | No machine-local file changes the configuration or a verdict, and the one file that is read still wins over the defaults |
+| `test_validate_evidence.py` | The evidence schema, the freshness check against HEAD and the perimeter, exit 2 without git, and the three conditions that read a record |
+| `test_verdict_envelope.py` | The seven fields every verdict states, with and without git, and in the ERROR record |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
 `TRC-012`, the fail-closed path, the shell-injection rule, the wrap frontmatter rule, a
@@ -643,6 +653,11 @@ evidence fails two.
   is the ratchet that makes it fail. Two further limits stand: the trust root is only as good
   as the keys listed in it, and `approved_endpoints_hash` still proves only that an edge
   matches what was signed off (`TRC-013`), not that the signer read it.
+- **An evidence record is checked for its shape and its commit, and not for its truth.** A
+  person can write a record that conforms, names `HEAD` and says `passed`, and nothing can tell
+  it from a real one. `EVD-002`, that every registered scenario is among the passed ones, is in
+  the plan and has no approved wording, so it is not built. `ingest_results.py`, which would
+  turn a JUnit or Cucumber result into a record, is not built either.
 - **A workflow cannot protect itself.** Spec Kit lets a project change an installed workflow,
   by editing the file or by adding an overlay, and either can remove the steps that stop a
   failed gate. Every gate carries `enforcement_intact`, which fails and names the file. It
@@ -672,9 +687,9 @@ evidence fails two.
   existence proof that the process terminates, and nothing more. The figures are in
   `.specify/traceability/index.md`.
 - **SpecUP's own audit fails, and the numbers are not flattering.** Backward coverage is 100%
-  over a perimeter its author chose, and **82% of its graph is `asserted`** — one person's
+  over a perimeter its author chose, and **84% of its graph is `asserted`** — one person's
   judgement, which no check can confirm. Its own `test-file-naming-convention` rule reproduces
-  five of its edges and reports eight test files it cannot match, because SpecUP names most
+  six of its edges and reports nine test files it cannot match, because SpecUP names most
   test files after the behaviour under test rather than after the module. `RISK-0003` records
   that; the Construction gate fails on `acceptance_scenarios_passing`, and it is not being
   repaired by hand.

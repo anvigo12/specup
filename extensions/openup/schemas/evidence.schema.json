@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specup.dev/schemas/evidence.schema.json",
+  "title": "SpecUP evidence record",
+  "description": "The records a gate scores as fact: .specify/evidence/acceptance-results.json, security-review.json and security-validation.json. Every record carries an envelope that names the commit it describes. A record with no envelope is rejected by the condition that reads it (REQ-GATE-0007), and one whose commit is not current for the perimeter is rejected by EVD-001 (REQ-GATE-0008). The schema checks the shape of a record. It cannot check that the record is true.",
+
+  "$defs": {
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+      "description": "A full git object id, 40 hexadecimal digits, or 64 in a repository that uses SHA-256. An abbreviation is rejected, because it can name two commits."
+    },
+
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "UTC, to the second, in the form 2026-12-09T10:00:00Z."
+    },
+
+    "envelope": {
+      "type": "object",
+      "required": ["schema_version", "producer", "subject", "generated_at"],
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "description": "The version of this envelope."
+        },
+        "producer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The tool or the continuous-integration job that wrote the record. A name a reader can look up. Nothing here proves that the named producer wrote it."
+        },
+        "subject": {
+          "type": "object",
+          "required": ["git_commit"],
+          "additionalProperties": false,
+          "properties": {
+            "git_commit": {
+              "$ref": "#/$defs/commit",
+              "description": "The commit that was tested. EVD-001 compares it with HEAD."
+            }
+          }
+        },
+        "generated_at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+
+    "acceptanceResults": {
+      "title": "acceptance-results.json",
+      "description": "The result of running the acceptance scenarios. The three counts are required, because a missing `failed` read as zero is how a record with no failure count used to pass.",
+      "allOf": [{ "$ref": "#/$defs/envelope" }],
+      "type": "object",
+      "required": ["total", "passed", "failed"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "failures": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "securityReview": {
+      "title": "security-review.json",
+      "description": "The outcome of the security review. The condition passes only when `status` is exactly `passed`.",
+      "allOf": [{ "$ref": "#/$defs/envelope" }],
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "minLength": 1 },
+        "reviewer": { "type": "string", "minLength": 1 },
+        "at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+
+    "securityValidation": {
+      "title": "security-validation.json",
+      "description": "The outcome of security validation. `critical_findings` is required, because a missing count read as zero is how a record with no count used to pass.",
+      "allOf": [{ "$ref": "#/$defs/envelope" }],
+      "type": "object",
+      "required": ["status", "critical_findings"],
+      "properties": {
+        "status": { "type": "string", "minLength": 1 },
+        "critical_findings": { "type": "integer", "minimum": 0 },
+        "at": { "$ref": "#/$defs/timestamp" }
+      }
+    }
+  }
+}

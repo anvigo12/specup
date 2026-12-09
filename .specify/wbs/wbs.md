@@ -35,6 +35,8 @@
         implements `REQ-GATE-0005`
       - **`WBS-1.1.4.3`** Stop a file nobody reviews from emptying a gate — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
         implements `REQ-GATE-0006`, `NON-FR-CORE-0004`
+      - **`WBS-1.1.4.4`** Bind evidence and every verdict to the commit they describe — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-GATE-0007`, `REQ-GATE-0008`, `NON-FR-CORE-0005`, `NON-FR-CORE-0006`, `NON-FR-CORE-0007`, `NON-FR-CORE-0008`, `NON-FR-CORE-0009`
 
 ## Declared early termination (semantic policy)
 
@@ -50,3 +52,4 @@
 - `WBS-1.1.4.1` — The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them here would go stale.
 - `WBS-1.1.4.2` — The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here would go stale.
 - `WBS-1.1.4.3` — The steps are in .claude/plans/production-readiness.md under PR-17. A copy of them here would go stale.
+- `WBS-1.1.4.4` — The steps are in .claude/plans/production-readiness.md under PR-03. A copy of them here would go stale.

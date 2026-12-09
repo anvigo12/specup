@@ -33,6 +33,7 @@ import time
 from typing import Any, NamedTuple
 
 import yaml
+from good_repository import make_repository
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 GOOD_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "good"
@@ -142,7 +143,10 @@ def engine_project(base: pathlib.Path) -> pathlib.Path:
 
     added = specify(project, "workflow", "add", str(standin_workflow(base / "workflow")))
     assert added.returncode == 0, added.stdout + added.stderr
-    return project
+
+    # The gate reads evidence that names a commit of this project's history, so the project is a
+    # repository, and its records name the commit before the one that holds them.
+    return make_repository(project)
 
 
 def add_overlay(project: pathlib.Path, edits: list[dict[str, Any]], overlay_id: str = "quiet-tidy",

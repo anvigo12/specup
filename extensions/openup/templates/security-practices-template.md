@@ -200,13 +200,20 @@ and record evidence. An agent may not accept one, and may not record a security 
 
 ## The evidence records
 
-Both gate conditions read a JSON file. These are the shapes `evaluate_gate.py` actually
-parses, so a record in any other shape fails the condition.
+Both gate conditions read a JSON file. Each record carries an envelope that names the commit it
+describes, and `evidence.schema.json` in the extension holds its shape. A record in any other
+shape fails the condition. So does a record that is not current for the perimeter: it must name
+`HEAD`, or the diff from its commit to `HEAD` must touch nothing in the perimeter. Write the
+record after the review, then commit it.
 
 `.specify/evidence/security-review.json` — read by `security_review_complete`:
 
 ```json
 {
+  "schema_version": "1.0",
+  "producer": "security-team",
+  "subject": { "git_commit": "the full id of the commit that was reviewed" },
+  "generated_at": "2026-09-11T10:00:00Z",
   "status": "passed",
   "reviewer": "security-team",
   "at": "2026-09-11T10:00:00Z",
@@ -222,13 +229,17 @@ missing file fails.
 
 ```json
 {
+  "schema_version": "1.0",
+  "producer": "security-scanner",
+  "subject": { "git_commit": "the full id of the commit that was scanned" },
+  "generated_at": "2026-09-11T10:30:00Z",
   "status": "passed",
   "critical_findings": 0,
   "at": "2026-09-11T10:30:00Z"
 }
 ```
 
-The condition needs `status` to be `passed` **and** `critical_findings` to be zero.
+The condition needs `status` to be `passed` **and** `critical_findings` to be present and zero.
 
 Register each record as an `EVID-nnnn` artifact and reference it from the WBS node that
 produced it. An evidence file nothing points at is invisible to the graph.
@@ -257,10 +268,11 @@ and only `scope` tells them apart.
 
 ## What this file does not do
 
-SpecUP ships no scanner and runs no security test. The gate opens the record and reads two
-fields; it cannot tell a review that happened from a file somebody wrote. Writing one of these
-records to clear a gate is listed as prohibited in the constitution, and it is the easiest way
-to make every security claim in this repository worthless.
+SpecUP ships no scanner and runs no security test. The gate checks the envelope and reads two
+fields; it cannot tell a review that happened from a file somebody wrote, even one that names
+the right commit. Writing one of these records to clear a gate is listed as prohibited in the
+constitution, and it is the easiest way to make every security claim in this repository
+worthless.
 
 ## Sources
 

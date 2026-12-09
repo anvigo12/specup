@@ -13,7 +13,8 @@
 > iteration, two nodes, four requirements, four test artifacts, one module and 23 edges.
 > Re-run on 2026-12-09 after PR-02, which added one requirement, one node, one test artifact,
 > one module and seven edges. Re-run on 2026-12-09 after PR-17, which added two requirements,
-> one node, two test artifacts and nine edges.
+> one node, two test artifacts and nine edges. Re-run on 2026-12-09 after PR-03, which added
+> seven requirements, one node, one module, two test artifacts and 25 edges.
 >
 > **Checked by** — `CTX-002` fails an id here that resolves to nothing. **Nothing checks what
 > this map leaves out**, and nothing checks that the commentary matches the run.
@@ -36,35 +37,35 @@ python3 extensions/openup/scripts/python/audit.py
 
 | Metric | Value | What it means here |
 |---|---|---|
-| `edges` | 119 | 25 `refines`, 29 `implements`, 34 `verifies`, 1 `mitigates`, 9 `evidences`, 5 `tests`, 16 `belongs-to` |
-| `perimeter_files` | 19 | the Python modules under `extensions/openup/scripts/python/` |
+| `edges` | 144 | 32 `refines`, 38 `implements`, 41 `verifies`, 1 `mitigates`, 9 `evidences`, 6 `tests`, 17 `belongs-to` |
+| `perimeter_files` | 20 | the Python modules under `extensions/openup/scripts/python/` |
 | `forward_coverage` | 100% | every requirement reaches an implementer |
 | `backward_coverage` | 100% | every in-perimeter file reaches a requirement |
-| `verification_coverage` | **96%** | 25 of 26 — `NON-FR-DOCS-0001` has no verifier |
+| `verification_coverage` | **97%** | 32 of 33 — `NON-FR-DOCS-0001` has no verifier |
 | `orphans` | 0 | |
-| `derived_verified` | 21 | reproduced from the filesystem this run |
-| `asserted_share` | **82%** | one person's judgement, unchecked |
+| `derived_verified` | 23 | reproduced from the filesystem this run |
+| `asserted_share` | **84%** | one person's judgement, unchecked |
 | `approved_verified` | 0 | nothing is signed; see `RISK-0001` |
 
 ## The number that matters, and it is not the coverage
 
-**82% of this graph is `asserted`, and 18% is machine-reproducible.** Backward coverage of
-100% over 19 files is a true statement about a perimeter chosen by the same person who wrote
+**84% of this graph is `asserted`, and 16% is machine-reproducible.** Backward coverage of
+100% over 20 files is a true statement about a perimeter chosen by the same person who wrote
 the edges. `existing-project.md` says an existing project reporting 100% on day one "has not
 been governed; it has been decorated" — the defence against that reading is not a lower
 number, it is this one printed beside it.
 
-Twenty-one derived edges come from two rules:
+Twenty-three derived edges come from two rules:
 
-- `wbs-iteration-field` — 16 `belongs-to` edges, one per WBS node carrying an `iteration:`.
+- `wbs-iteration-field` — 17 `belongs-to` edges, one per WBS node carrying an `iteration:`.
   A restatement of a field, which is exactly why it is derivable.
-- `test-file-naming-convention` — **5** edges. `UNIT-DRV-0001 --tests--> derivers.py` exists
+- `test-file-naming-convention` — **6** edges. `UNIT-DRV-0001 --tests--> derivers.py` exists
   by coincidence: `tests/test_derivers.py` was named after its module. `UNIT-GATE-0001
   --tests--> record_override.py`, `UNIT-GATE-0002 --tests--> validate_workflows.py`,
-  `UNIT-GATE-0003 --tests--> evaluate_gate.py` and `UNIT-CORE-0004 --tests--> openup_model.py`
-  exist because their test files were named after the module on purpose. Those are the only
-  five test files here whose names match the module they exercise. The rule reports the other
-  eight by name:
+  `UNIT-GATE-0003 --tests--> evaluate_gate.py`, `UNIT-GATE-0004 --tests--> validate_evidence.py`
+  and `UNIT-CORE-0004 --tests--> openup_model.py` exist because their test files were named
+  after the module on purpose. Those are the only six test files here whose names match the
+  module they exercise. The rule reports the other nine by name:
 
   ```
   INTG-CORE-0001: no in-perimeter file named 'engine_scenarios.py'            for tests/test_engine_scenarios.py
@@ -72,6 +73,7 @@ Twenty-one derived edges come from two rules:
   UNIT-CORE-0001: no in-perimeter file named 'validators.py'                  for tests/test_validators.py
   UNIT-CORE-0002: no in-perimeter file named 'exit_contract.py'               for tests/test_exit_contract.py
   UNIT-CORE-0003: no in-perimeter file named 'exit_contract_properties.py'    for tests/test_exit_contract_properties.py
+  UNIT-CORE-0005: no in-perimeter file named 'verdict_envelope.py'             for tests/test_verdict_envelope.py
   UNIT-DOC-0001:  no in-perimeter file named 'docs.py'                        for tests/test_docs.py
   UNIT-INIT-0001: no in-perimeter file named 'init.py'                        for tests/test_init.py
   UNIT-LIC-0001:  no in-perimeter file named 'license.py'                     for tests/test_license.py
@@ -140,12 +142,13 @@ output of 74 edges, 18 requirements, 13 WBS nodes and 4 risks** over a 17-file p
 says plainly that one project measured by its own author is not a measurement.
 
 **The graph is larger than that now, and the difference is not part of the measurement.** It
-stands at 119 edges, 26 requirements, 18 WBS nodes and 6 risks — of which 98 edges are
+stands at 144 edges, 33 requirements, 19 WBS nodes and 6 risks — of which 121 edges are
 assertions no check can confirm. Six of the extra edges came from the relicence
 (`NON-FR-DIST-0001`, `WBS-1.1.2.7`, `RISK-0005`, `RISK-0006`) and from the two 0.1.3 research
-artifacts, `EVID-0008` and `EVID-0009`. The last 39 came from ITER-C-04: seven `refines`,
-eight `implements` and sixteen `verifies` edges for seven new requirements and seven new test
-artifacts, four derived `belongs-to` edges from its four nodes, and four derived `tests` edges.
+artifacts, `EVID-0008` and `EVID-0009`. The last 64 came from ITER-C-04: fourteen `refines`,
+seventeen `implements` and twenty-three `verifies` edges for fourteen new requirements and nine
+new test artifacts, five derived `belongs-to` edges from its five nodes, and five derived
+`tests` edges.
 Quoting the current total as the cost of the sitting would inflate the one number this project
 has about its own overhead, which is the direction that flatters it.
 
@@ -162,12 +165,14 @@ it buys no verification at all.
   `REQ-TRACE-0003`, `REQ-DONE-0001`, `REQ-READY-0001`, `REQ-GATE-0001`, `REQ-AUDIT-0001`,
   `REQ-VIEW-0001`, `REQ-CTX-0001`, `REQ-APV-0001`, `REQ-IMPACT-0001`, `REQ-INIT-0001`,
   `REQ-DOC-0001`, `REQ-GATE-0002`, `REQ-GATE-0003`, `REQ-GATE-0004`, `REQ-GATE-0005`,
-  `REQ-GATE-0006`
+  `REQ-GATE-0006`, `REQ-GATE-0007`, `REQ-GATE-0008`
 - Quality attributes: `NON-FR-CORE-0001`, `NON-FR-CORE-0002`, `NON-FR-CORE-0003`,
-  `NON-FR-CORE-0004`, `NON-FR-DOCS-0001`, `NON-FR-DIST-0001`
+  `NON-FR-CORE-0004`, `NON-FR-CORE-0005`, `NON-FR-CORE-0006`, `NON-FR-CORE-0007`,
+  `NON-FR-CORE-0008`, `NON-FR-CORE-0009`, `NON-FR-DOCS-0001`, `NON-FR-DIST-0001`
 - Test artifacts: `UNIT-CORE-0001`, `UNIT-DRV-0001`, `UNIT-APV-0001`, `UNIT-DOC-0001`,
   `UNIT-INIT-0001`, `UNIT-LIC-0001`, `UNIT-CORE-0002`, `UNIT-CORE-0003`, `INTG-CORE-0001`,
-  `UNIT-GATE-0001`, `UNIT-GATE-0002`, `UNIT-GATE-0003`, `UNIT-CORE-0004`
+  `UNIT-GATE-0001`, `UNIT-GATE-0002`, `UNIT-GATE-0003`, `UNIT-CORE-0004`, `UNIT-GATE-0004`,
+  `UNIT-CORE-0005`
 - Evidence: `EVID-0001` to `EVID-0009` — the last two are the 0.1.3 research documents,
   `EVID-0008` the component reading and `EVID-0009` the runtime shape synthesised from it
 - Iterations: `ITER-C-01`, `ITER-C-02`, `ITER-C-03`, `ITER-C-04`

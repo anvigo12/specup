@@ -25,7 +25,7 @@ import validate_done
 import validate_risk
 import validate_trace
 import validate_wbs
-from openup_model import Verdict, base_parser, guarded, load_graph, write_out
+from openup_model import Verdict, base_parser, envelope, guarded, load_graph, write_out
 
 FAIL_CONDITIONS = {
     "broken_references": ("validate-trace", "TRC-002"),
@@ -261,6 +261,7 @@ def main() -> int:
 
     def audit_and_report() -> int:
         report, code = audit(args)
+        report.update(envelope(args.root))
         write_out(args.out, report)
         print(json.dumps(report, indent=2) if args.json else render(report))
         return code

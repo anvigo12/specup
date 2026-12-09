@@ -121,6 +121,21 @@ def _render(root: pathlib.Path, json_mode: bool) -> tuple[str, str]:
     return "PASS", "generated governance and view documents written"
 
 
+def _envelope(root: pathlib.Path) -> dict:
+    """The envelope every verdict carries (NON-FR-CORE-0005 to NON-FR-CORE-0009), or nothing.
+
+    Returns an empty dict on a machine that has no PyYAML, because the scaffold has to run there
+    and `openup_model` needs it. Probes PyYAML first so that the import does not print its own
+    error. Does NOT raise.
+    """
+    try:
+        import yaml  # noqa: F401 - a probe only
+        from openup_model import envelope
+    except ImportError:
+        return {}
+    return envelope(root)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Scaffold the OpenUP governance tree")
     parser.add_argument("--root", default=".", help="project root (default: cwd)")
@@ -154,7 +169,7 @@ def scaffold(args: argparse.Namespace) -> int:
     root = pathlib.Path(args.root).resolve()
     if not root.is_dir():
         payload = {"validator": "openup-init", "status": "ERROR",
-                   "error": f"project root does not exist: {root}"}
+                   "error": f"project root does not exist: {root}", **_envelope(root)}
         print(json.dumps(payload, indent=2) if args.json else f"ERROR: {payload['error']}",
               file=sys.stdout if args.json else sys.stderr)
         return 2
@@ -248,6 +263,7 @@ def scaffold(args: argparse.Namespace) -> int:
             {"id": "INIT-003", "status": render_status, "message": render_message},
         ],
         "metrics": {"created": len(created), "skipped": len(skipped)},
+        **_envelope(root),
     }
 
     if args.json:

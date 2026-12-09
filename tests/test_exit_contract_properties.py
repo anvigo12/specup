@@ -43,6 +43,7 @@ from typing import Any, NamedTuple
 
 import pytest
 import yaml
+from good_repository import copy_good_repository
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -266,8 +267,7 @@ def _read_from(target: pathlib.Path) -> Any:
 
 def damaged_copy(changes: list[Damage]) -> tuple[tempfile.TemporaryDirectory, pathlib.Path]:
     workdir = tempfile.TemporaryDirectory()
-    root = pathlib.Path(workdir.name) / "project"
-    shutil.copytree(GOOD, root)
+    root = copy_good_repository(pathlib.Path(workdir.name) / "project")
     for change in changes:
         apply(root, change)
     return workdir, root

@@ -271,10 +271,12 @@ def test_a_missing_trust_root_fails_rather_than_passing_silently(signing_project
 def test_a_declared_commit_outside_a_git_repository_exits_2(project):
     """Could not evaluate, not "the approvals are bad".
 
-    The fixture is copied to a temp directory with no `.git`. An approval declaring a commit
-    there cannot be checked, and reporting that as a governance failure would send someone
-    looking for a defect in their data rather than in their environment.
+    The shared project is a git repository, so the test removes the repository first. An
+    approval declaring a commit in a directory with no `.git` cannot be checked, and reporting
+    that as a governance failure would send someone looking for a defect in their data rather
+    than in their environment.
     """
+    shutil.rmtree(project.root / ".git")
     project.artifact("TC-AUTH-0031")(
         lambda a: a["approvals"].__setitem__(0, {
             "by": "qa-lead", "at": "2026-09-10T09:00:00Z",
@@ -285,5 +287,9 @@ def test_a_declared_commit_outside_a_git_repository_exits_2(project):
 
 
 def test_claimed_approvals_need_no_git_at_all(project):
-    """A project that never declares a commit never invokes git, so it cannot exit 2."""
+    """A project that never declares a commit never invokes git, so it cannot exit 2.
+
+    The repository is removed, so that the test checks the claim and not only that git was there.
+    """
+    shutil.rmtree(project.root / ".git")
     assert project.script_rc("validate_approvals.py", "--json") == 0

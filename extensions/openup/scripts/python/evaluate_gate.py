@@ -24,11 +24,12 @@ from typing import Any, Callable
 
 import validate_approvals
 import validate_done
+import validate_evidence
 import validate_risk
 import validate_trace
 import validate_wbs
 import validate_workflows
-from openup_model import Verdict, base_parser, emit, guarded, load_graph
+from openup_model import GitUnavailable, Verdict, base_parser, emit, guarded, load_graph
 
 CONDITIONS: dict[str, Callable[["GateContext"], tuple[bool, str, list[str]]]] = {}
 
@@ -81,14 +82,9 @@ class GateContext:
                     return match
         return None
 
-    def evidence_json(self, name: str) -> dict[str, Any] | None:
-        path = self.root / ".specify" / "evidence" / name
-        if not path.is_file():
-            return None
-        try:
-            return json.loads(path.read_text())
-        except json.JSONDecodeError:
-            return None
+    def evidence(self, name: str) -> validate_evidence.Record:
+        """One evidence record, read and judged. Raises GitUnavailable when git must answer."""
+        return validate_evidence.read_record(self.graph, name)
 
 
 # -- document presence -----------------------------------------------------
@@ -201,45 +197,73 @@ def _release_evidence(ctx: GateContext):
 # -- evidence-backed -------------------------------------------------------
 
 
+def _rejected(record: validate_evidence.Record, subject: str) -> tuple[bool, str, list[str]] | None:
+    """The condition's answer when its record cannot be scored, or None when it can be.
+
+    A record that does not conform, or that is not current, FAILS the condition at once
+    (REQ-GATE-0007, REQ-GATE-0008). Its own fields are not read. Does NOT cover a missing
+    record, which each condition words for itself.
+    """
+    if record.conformity:
+        return False, f"{subject} does not conform to evidence.schema.json", record.conformity
+    if record.freshness:
+        return False, f"{subject} is not current for the perimeter", record.freshness
+    return None
+
+
 @condition("security_review_complete",
-           "A security review record exists and its status is 'passed'. A missing record FAILS.")
+           "A security review record exists, conforms to the evidence schema, is current for the "
+           "perimeter, and its status is 'passed'. A missing record FAILS.")
 def _security_review(ctx: GateContext):
-    report = ctx.evidence_json("security-review.json")
-    if report is None:
+    record = ctx.evidence("security-review.json")
+    if not record.present:
         return False, "no security review evidence", [
             "expected .specify/evidence/security-review.json — absence of evidence is not evidence"
         ]
+    rejected = _rejected(record, "security review evidence")
+    if rejected:
+        return rejected
+    report = record.document
     ok = report.get("status") == "passed"
     return ok, f"security review status: {report.get('status', 'unknown')}", \
         [] if ok else [json.dumps(report)[:200]]
 
 
 @condition("security_validation_passed",
-           'A security validation record exists, passed, with zero critical findings.')
+           "A security validation record exists, conforms to the evidence schema, is current for "
+           "the perimeter, passed, with zero critical findings.")
 def _security_validation(ctx: GateContext):
-    report = ctx.evidence_json("security-validation.json")
-    if report is None:
+    record = ctx.evidence("security-validation.json")
+    if not record.present:
         return False, "no security validation evidence", [
             "expected .specify/evidence/security-validation.json"
         ]
-    findings = report.get("critical_findings", report.get("findings", 0))
+    rejected = _rejected(record, "security validation evidence")
+    if rejected:
+        return rejected
+    report = record.document
+    findings = report["critical_findings"]
     ok = report.get("status") == "passed" and not findings
     return ok, f"security validation: {report.get('status')}, {findings} critical finding(s)", \
         [] if ok else [json.dumps(report)[:200]]
 
 
 @condition("acceptance_scenarios_passing",
-           'An acceptance test record exists with at least one scenario and zero failures.')
+           "An acceptance test record exists, conforms to the evidence schema, is current for the "
+           "perimeter, and has at least one scenario and zero failures.")
 def _acceptance(ctx: GateContext):
-    report = ctx.evidence_json("acceptance-results.json")
-    if report is None:
+    record = ctx.evidence("acceptance-results.json")
+    if not record.present:
         return False, "no acceptance test evidence", [
             "expected .specify/evidence/acceptance-results.json"
         ]
-    failed = report.get("failed", 0)
-    total = report.get("total", 0)
+    rejected = _rejected(record, "acceptance test evidence")
+    if rejected:
+        return rejected
+    report = record.document
+    failed, total = report["failed"], report["total"]
     return failed == 0 and total > 0, \
-        f"{report.get('passed', 0)}/{total} acceptance scenarios passing", \
+        f"{report['passed']}/{total} acceptance scenarios passing", \
         [] if failed == 0 else [f"{failed} failing scenario(s)"] + list(report.get("failures", []))[:10]
 
 
@@ -425,6 +449,10 @@ def evaluate(gate_name: str, ctx: GateContext, depth: int = 0) -> Verdict:
             continue
         try:
             ok, message, evidence = implementation(ctx)
+        except GitUnavailable:
+            # A condition that needs git and cannot have it has not evaluated, which is exit 2
+            # (NON-FR-CORE-0002). Failing it instead would call a missing binary a failed gate.
+            raise
         except Exception as exc:  # noqa: BLE001 — a broken check must fail closed, never pass
             verdict.fail(name, f"condition raised {type(exc).__name__}: {exc}")
             continue
@@ -457,7 +485,7 @@ def main() -> int:
             done=validate_done.validate(sub),
             approvals=validate_approvals.validate(sub),
         )
-        return emit(evaluate(args.gate, ctx), args.json, args.out)
+        return emit(evaluate(args.gate, ctx), args.json, args.out, args.root)
 
     return guarded(evaluate_and_report, args, f"gate:{args.gate}")
 

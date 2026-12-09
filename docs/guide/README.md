@@ -316,8 +316,9 @@ scenario, `Rule:` tags reach the scenarios under that rule. `TRC-012` then enfor
 §24 directly: an acceptance criterion no scenario executes fails the graph.
 
 What Gherkin here does **not** do is run. `acceptance_scenarios_passing` reads
-`.specify/evidence/acceptance-results.json` and trusts whatever produced it; SpecUP binds
-scenarios into the graph, it does not execute them. Wire your own runner to write that file.
+`.specify/evidence/acceptance-results.json`. The record must have an envelope that names a
+current commit, and then the gate trusts whatever produced it; SpecUP binds scenarios into the
+graph, it does not execute them. Wire your own runner to write that file.
 
 The contract layer is a different story: **nothing validates a contract document at all.**
 `MICROCKS-TEST-*` ids and the `validates` relation are reserved in the grammar so nothing has
@@ -387,6 +388,7 @@ Every one is backed by a validator you can run yourself. Nothing is agent-only:
 | `derive_edges.py` | 4 | what the derivation rules recover; `--write` regenerates the derived store |
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
 | `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and what its overlays change |
+| `validate_evidence.py` | 2 | each evidence record a gate scores conforms to its schema and is current for its commit |
 | `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate report |
 

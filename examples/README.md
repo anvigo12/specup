@@ -43,7 +43,7 @@ python3 extensions/openup/scripts/python/audit.py --root examples/my-program
 | `all_high_risks_have_mitigation` | `RISK-0001` has mitigation work and no verification reference | add a `verification:` entry naming a test nobody has designed. The gate goes green and the register becomes false |
 | `requirements_traceable` | nothing `implements` either requirement | assert an `implements` edge from the task that writes the vision. It resolves, it type-checks, forward coverage reads 100%, and **no check in this repository can detect that it is false** |
 | `critical_contracts_defined` | no `CONTRACT-*` registered | register one pointing at an empty file. The condition checks the `source` exists; it never opens it |
-| `security_review_complete` | `.specify/evidence/` is empty | write `security-review.json` containing `"status": "passed"`. Nothing knows whether a review happened |
+| `security_review_complete` | `.specify/evidence/` is empty | write `security-review.json` with the evidence envelope, naming the commit at `HEAD`, and `"status": "passed"`. It takes a little longer than it did. Nothing knows whether a review happened |
 
 Every repair in the right-hand column takes under a minute and every one of them is available
 right now. That is not a gap in the tooling — it is the boundary of what any filesystem check

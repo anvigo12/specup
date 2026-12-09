@@ -1,1 +1,1 @@
-{"status":"passed","critical_findings":0,"at":"2026-09-11T10:30:00Z"}
+{"schema_version":"1.0","producer":"security-scanner","subject":{"git_commit":"0000000000000000000000000000000000000000"},"generated_at":"2026-09-11T10:30:00Z","status":"passed","critical_findings":0,"at":"2026-09-11T10:30:00Z"}

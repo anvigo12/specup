@@ -98,6 +98,14 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-GATE-0007
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0008
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-AUDIT-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -139,6 +147,26 @@ edges:
     to: BUS-OBJ-0001
     provenance: asserted
   - from: NON-FR-CORE-0004
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0005
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0006
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0007
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0008
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0009
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
@@ -202,6 +230,26 @@ edges:
   - from: extensions/openup/scripts/python/evaluate_gate.py
     relation: implements
     to: REQ-GATE-0006
+    provenance: asserted
+
+  # Two modules, one obligation, as REQ-GATE-0005 has two. validate_evidence.py reads a record,
+  # checks its schema and its commit. evaluate_gate.py is what makes a record that fails either
+  # check fail the condition that reads it, and is what lets a missing git end the run.
+  - from: extensions/openup/scripts/python/validate_evidence.py
+    relation: implements
+    to: REQ-GATE-0007
+    provenance: asserted
+  - from: extensions/openup/scripts/python/validate_evidence.py
+    relation: implements
+    to: REQ-GATE-0008
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0007
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0008
     provenance: asserted
 
   # Two modules, one obligation, as REQ-TRACE-0003 has two. validate_workflows.py reads the
@@ -290,6 +338,26 @@ edges:
   - from: extensions/openup/scripts/python/openup_model.py
     relation: implements
     to: NON-FR-CORE-0004
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0005
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0006
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0007
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0008
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0009
     provenance: asserted
 
   # The only obligation implemented by work rather than by code. There is no module that
@@ -548,4 +616,40 @@ edges:
   - from: UNIT-CORE-0004
     relation: verifies
     to: NON-FR-CORE-0004
+    provenance: asserted
+
+  # -- evidence bound to a commit, and the verdict envelope, under ITER-C-04 ---------------
+  #
+  # UNIT-GATE-0004 covers the two evidence requirements, and UNIT-CORE-0005 covers the five
+  # envelope statements. The first is named after validate_evidence.py, so its `tests` edge is
+  # derived. The second is named after the behaviour, because the code it covers is in
+  # openup_model.py and a `test_openup_model.py` already exists for another requirement.
+
+  - from: UNIT-GATE-0004
+    relation: verifies
+    to: REQ-GATE-0007
+    provenance: asserted
+  - from: UNIT-GATE-0004
+    relation: verifies
+    to: REQ-GATE-0008
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0005
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0006
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0007
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0008
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0009
     provenance: asserted

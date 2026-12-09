@@ -37,9 +37,10 @@ import sys
 from typing import Any, Iterable
 
 from openup_model import (
-    GraphError,
+    GitUnavailable,
     Verdict,
     base_parser,
+    git,
     load_graph,
     record,
     record_warning,
@@ -68,25 +69,13 @@ _NOT_A_NAME = re.compile(
 )
 
 
-class GitUnavailable(GraphError):
-    """git is needed to verify an approval and is not usable here.
-
-    A GraphError subclass on purpose: `run()` turns it into exit 2. A project whose approvals
-    declare commits, evaluated where git cannot answer, has produced no verdict — and saying
-    so is different from saying the approvals are bad.
-    """
-
-
 def _git(root, *args: str) -> subprocess.CompletedProcess:
-    try:
-        return subprocess.run(
-            ["git", "-C", str(root), *args],
-            capture_output=True, text=True, timeout=30,
-        )
-    except FileNotFoundError as exc:
-        raise GitUnavailable("git is not on PATH, and an approval declares a commit") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise GitUnavailable(f"git did not answer within 30s: {' '.join(args)}") from exc
+    """Run git for an approval that declares a commit. A missing git is `GitUnavailable`, exit 2.
+
+    A project whose approvals declare commits, evaluated where git cannot answer, has produced
+    no verdict, and saying so is different from saying the approvals are bad.
+    """
+    return git(root, *args, needed_for="an approval declares a commit")
 
 
 def _cells(line: str) -> list[str] | None:

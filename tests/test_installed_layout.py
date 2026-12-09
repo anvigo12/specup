@@ -18,10 +18,10 @@ import shutil
 import subprocess
 
 import pytest
+from good_repository import copy_good_repository
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXTENSION_SRC = REPO_ROOT / "extensions" / "openup"
-GOOD_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "good"
 
 SCRIPT_DIR = ".specify/extensions/openup/scripts/python"
 
@@ -51,8 +51,7 @@ def empty_project(tmp_path: pathlib.Path) -> pathlib.Path:
 
 @pytest.fixture
 def governed_project(tmp_path: pathlib.Path) -> pathlib.Path:
-    root = tmp_path / "project"
-    shutil.copytree(GOOD_FIXTURE, root)
+    root = copy_good_repository(tmp_path / "project")
     install(root)
     return root
 

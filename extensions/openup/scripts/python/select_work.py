@@ -17,7 +17,16 @@ import json
 import sys
 from typing import Any
 
-from openup_model import Verdict, base_parser, guarded, load_graph, run, wbs_level, write_out
+from openup_model import (
+    Verdict,
+    base_parser,
+    envelope,
+    guarded,
+    load_graph,
+    run,
+    wbs_level,
+    write_out,
+)
 
 EXECUTABLE_STATUSES = {"planned", "ready"}
 DONE_STATUSES = {"done", "cancelled"}
@@ -178,7 +187,7 @@ def select_ids(args: Any) -> int:
     evaluate is the guard's to report, and it prints an empty array in place of this one.
     """
     verdict = select(args)
-    write_out(args.out, verdict.to_dict())
+    write_out(args.out, {**verdict.to_dict(), **envelope(args.root)})
     print(json.dumps(verdict.metrics["ready"]))
     return 0
 

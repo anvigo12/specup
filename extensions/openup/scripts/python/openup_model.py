@@ -18,17 +18,23 @@ JSON) and a workflow ``shell`` step (which branches on the exit code).
 
 A run that ends with exit 2 replaces the `--out` file with an ERROR record, so a file read
 after the run never describes an earlier run (NON-FR-CORE-0003).
+
+Every verdict carries an envelope that says which commit, which configuration and which version
+of SpecUP produced it, and when (NON-FR-CORE-0005 to NON-FR-CORE-0009). Two records are written
+before a project root or a YAML reader exists, and they carry none.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import fnmatch
 import glob
 import hashlib
 import json
 import pathlib
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, NoReturn
@@ -210,9 +216,15 @@ def record_warning(verdict: Verdict, check_id: str, problems: list[str], ok_mess
         verdict.ok(check_id, ok_message)
 
 
-def emit(verdict: Verdict, as_json: bool, out: str | None = None) -> int:
-    """Print a verdict in the requested form and return the process exit code."""
+def emit(verdict: Verdict, as_json: bool, out: str | None = None, root: str | None = None) -> int:
+    """Print a verdict in the requested form and return the process exit code.
+
+    With a `root`, the JSON verdict carries the envelope of that project. The text report does
+    not: it is for a person at a terminal, and the file named by `--out` is the evidence.
+    """
     payload = verdict.to_dict()
+    if root is not None:
+        payload.update(envelope(root))
     write_out(out, payload)
     print(json.dumps(payload, indent=2) if as_json else verdict.render())
     return verdict.exit_code
@@ -250,6 +262,8 @@ def _fail_to_evaluate(args: Any, validator: str, message: str, *, internal: bool
     describes THIS run and not an earlier one (NON-FR-CORE-0003).
     """
     payload: dict[str, Any] = {"validator": validator, "status": "ERROR", "error": message}
+    if getattr(args, "root", None) is not None:
+        payload.update(envelope(args.root))
     if internal:
         payload["internal"] = True
         if where:
@@ -304,8 +318,10 @@ def guarded(work: Callable[[], int], args: Any, validator: str, *,
 def run(main_fn, parser: argparse.ArgumentParser) -> int:
     """Run a validator main so any failure to evaluate becomes exit 2, never a misleading FAIL."""
     args = parser.parse_args()
-    return guarded(lambda: emit(main_fn(args), args.json, getattr(args, "out", None)),
-                   args, parser.prog)
+    return guarded(
+        lambda: emit(main_fn(args), args.json, getattr(args, "out", None),
+                     getattr(args, "root", None)),
+        args, parser.prog)
 
 
 # --------------------------------------------------------------------------
@@ -442,26 +458,133 @@ def _deep_merge(base: dict, overlay: dict) -> dict:
     return out
 
 
+def config_file(root: pathlib.Path) -> pathlib.Path | None:
+    """The one configuration file a project is read with, or None when it has none.
+
+    The project copy under `.specify/extensions/openup/` wins over the product copy under
+    `extensions/openup/`. Does NOT look for any other file. `load_config` and the envelope of
+    a verdict both ask here, so the file that decided a verdict is the file the verdict names.
+    """
+    for candidate in (
+        root / ".specify" / "extensions" / "openup" / "openup-config.yml",
+        root / "extensions" / "openup" / "openup-config.yml",
+    ):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def load_config(root: pathlib.Path) -> dict[str, Any]:
     """Merge the defaults with ONE configuration file. Read no other layer.
 
-    Implements NON-FR-CORE-0004. The file is `.specify/extensions/openup/openup-config.yml`,
-    or the product copy under `extensions/openup/` when the project has none. A machine-local
+    Implements NON-FR-CORE-0004. The file is the one `config_file` names. A machine-local
     file such as `openup-config.local.yml` is not read, whatever it holds. Before this, such a
     file could replace the conditions of a gate with an empty list, and the gate passed. Nobody
     reviewed the file, because it was not tracked, and a continuous-integration run never saw it.
 
     Does NOT warn about a stray local file. Nothing reads it, so it changes nothing.
     """
-    config = DEFAULT_CONFIG
-    for candidate in (
-        root / ".specify" / "extensions" / "openup" / "openup-config.yml",
-        root / "extensions" / "openup" / "openup-config.yml",
-    ):
-        if candidate.is_file():
-            config = _deep_merge(config, load_yaml(candidate))
-            break
-    return config
+    found = config_file(root)
+    return _deep_merge(DEFAULT_CONFIG, load_yaml(found)) if found else DEFAULT_CONFIG
+
+
+# --------------------------------------------------------------------------
+# git, and the envelope every verdict carries
+# --------------------------------------------------------------------------
+
+VERDICT_SCHEMA_VERSION = "1.0"
+
+
+class GitUnavailable(GraphError):
+    """git is needed to answer a question and is not usable here.
+
+    A GraphError subclass on purpose: `guarded()` turns it into exit 2. A run that needs git and
+    cannot have it has produced no verdict, and saying so is different from saying that the
+    project failed. A gate lets this one end the run, where it fails the one condition for any
+    other GraphError.
+    """
+
+
+def git(root: pathlib.Path | str, *args: str, needed_for: str) -> subprocess.CompletedProcess:
+    """Run git in `root`. Raise GitUnavailable when the binary is missing or does not answer.
+
+    `needed_for` ends the message, as in "git is not on PATH, and an approval declares a commit".
+    Does NOT judge the return code: a caller decides what a failing command means, because "this
+    is not a repository" is an answer for one caller and a fault for another.
+    """
+    try:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+                              timeout=30)
+    except FileNotFoundError as exc:
+        raise GitUnavailable(f"git is not on PATH, and {needed_for}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GitUnavailable(f"git did not answer within 30s: {' '.join(args)}") from exc
+    except OSError as exc:
+        raise GitUnavailable(f"git could not run: {exc}") from exc
+
+
+def git_state(root: pathlib.Path | str) -> tuple[str | None, bool | None]:
+    """The commit at HEAD, and whether `root` holds changes that were not committed.
+
+    Returns (None, None) when git cannot say: no binary, not a repository, or no commit yet.
+    A change counts when it is staged, unstaged or untracked, because an overlay that was never
+    committed changes a run while no tracked file changes. Ignored files do not count.
+    Does NOT raise: a verdict states what it could not learn, and the run goes on.
+    """
+    try:
+        head = git(root, "rev-parse", "HEAD", needed_for="a verdict names a commit")
+        if head.returncode != 0:
+            return None, None
+        status = git(root, "status", "--porcelain", "--", ".", needed_for="a verdict names a commit")
+    except GitUnavailable:
+        return None, None
+    if status.returncode != 0:
+        return None, None
+    return head.stdout.strip(), bool(status.stdout.strip())
+
+
+def specup_version() -> str:
+    """The version in `extension.yml`, or \"unknown\" when that file cannot be read."""
+    try:
+        manifest = yaml.safe_load((SCHEMA_DIR.parent / "extension.yml").read_text())
+        return str(manifest["extension"]["version"])
+    except (OSError, yaml.YAMLError, KeyError, TypeError):
+        return "unknown"
+
+
+def envelope(root: pathlib.Path | str) -> dict[str, Any]:
+    """What every verdict states about the run that produced it.
+
+    Implements NON-FR-CORE-0005 to NON-FR-CORE-0009: the commit, whether the working tree held
+    uncommitted changes, the configuration files that were read, one digest of them, the
+    SpecUP version, the schema version of this envelope, and the time of the run. The digest is
+    the SHA-256 of the bytes of those files joined in the order listed, so with one file it is the
+    digest `sha256sum` prints for it. With none, it is the digest of no bytes.
+
+    Does NOT raise, and does NOT run anything but git. A field it cannot learn is `None`.
+    """
+    base = pathlib.Path(root).resolve()
+    commit, dirty = git_state(base)
+    found = config_file(base)
+    files: list[str] = []
+    content = b""
+    digest: str | None = None
+    try:
+        if found is not None:
+            content = found.read_bytes()
+            files = [found.relative_to(base).as_posix()]
+        digest = hashlib.sha256(content).hexdigest()
+    except OSError:
+        digest = None
+    return {
+        "schema_version": VERDICT_SCHEMA_VERSION,
+        "specup_version": specup_version(),
+        "git_commit": commit,
+        "git_dirty": dirty,
+        "config_files": files,
+        "config_sha256": digest,
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
 
 
 # --------------------------------------------------------------------------
@@ -827,11 +950,14 @@ def approval_hash(graph: "Graph", edge: Edge) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SCHEMA_DIR) -> list[str]:
+def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SCHEMA_DIR,
+                  definition: str | None = None) -> list[str]:
     """Validate an instance against one of the SpecUP schemas.
 
     Cross-file ``$ref``s are resolved by registering every schema in the directory under
-    both its ``$id`` and its bare filename, which is the form the relative refs use.
+    both its ``$id`` and its bare filename, which is the form the relative refs use. With a
+    `definition`, the instance is checked against that entry of the schema's `$defs`, which is
+    how one file holds several record shapes.
     """
     try:
         from jsonschema import Draft202012Validator
@@ -848,6 +974,8 @@ def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SC
 
     registry = Registry().with_resources(resources.items())
     schema = json.loads((schema_dir / schema_name).read_text())
+    if definition is not None:
+        schema = {"$ref": f"{schema['$id']}#/$defs/{definition}"}
     validator = Draft202012Validator(schema, registry=registry)
 
     messages = []

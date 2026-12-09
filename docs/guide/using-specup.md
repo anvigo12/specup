@@ -37,7 +37,7 @@ against that fixture, not an illustration.
 
 ### Everything is a script you can run yourself
 
-There are **17 command-line entry points** under
+There are **18 command-line entry points** under
 `.specify/extensions/openup/scripts/python/`. Nothing is agent-only. Whatever an agent or a
 workflow tells you about the state of the project, you can reproduce by typing the same
 command.
@@ -56,6 +56,7 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `validate_approvals.py` | 6 checks tying an approval to a person git can verify | `0` `1` `2` |
 | `validate_docs.py` | 7 checks on docstrings as the working context for one unit | `0` `1` `2` |
 | `validate_workflows.py` | 4 checks — an installed workflow still stops on a failed gate, and what its overlays change | `0` `1` `2` |
+| `validate_evidence.py` | 2 checks — each evidence record a gate scores conforms to its schema and is current for its commit | `0` `1` `2` |
 | `derive_edges.py` | Reports (or with `--write`, regenerates) the mechanically-derivable edges | `0` `1` `2` |
 | `render_views.py` | Reports (or with `--write`, regenerates) the seven generated documents | `0` `1` `2` |
 | `select_work.py` | Applies the Definition of Ready; returns ready and blocked work | `0` `1` `2` |
@@ -65,7 +66,7 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `approve_edge.py` | Records a human approval on one edge | `0` `1` `2` |
 | `record_override.py` | Records a human override of a failed gate, from the verdict the gate step wrote | `0` `2` |
 
-Thirteen of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
+Fourteen of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
 `audit.py`, `impact.py`, `approve_edge.py` and `record_override.py` emit their own, because they
 answer different questions: an aggregate report, a traversal, a write confirmation, and an
 override record.
@@ -119,6 +120,27 @@ Script-specific flags: `--write` (`derive_edges`, `render_views`), `--gate`
 (`evaluate_gate`), `--of` (`impact`), `--iteration` and `--ids-only` (`select_work`),
 `--program` (`init_openup`), the `--from/--relation/--to/--by` set on `approve_edge`, and the
 `--gate/--verdict/--run-id` set on `record_override`, which also requires `--out`.
+
+### What every verdict states
+
+A JSON verdict, on stdout and in the `--out` file, ends with seven fields that say which run
+produced it. Compare two verdicts by these fields before you compare their checks.
+
+| Field | Holds |
+|---|---|
+| `git_commit` | The commit at `HEAD`. `null` when git cannot say |
+| `git_dirty` | `true` when the working tree held changes that were not committed: staged, unstaged or untracked. An ignored file does not count. `null` when git cannot say |
+| `config_files` | The configuration files the run read, relative to the project root. One file, or none |
+| `config_sha256` | One digest of those files: the SHA-256 of their bytes, joined in the order listed. With one file it is the digest `sha256sum` prints for it |
+| `specup_version` | The version in the extension manifest |
+| `schema_version` | The version of this envelope, `1.0` |
+| `generated_at` | The time of the run, in UTC, to the second |
+
+A project that is not a git repository still runs: both git fields are `null`, and the verdict
+says so by stating nothing. The ERROR record of a run that could not be evaluated carries the
+fields as well. Two records do not: the one for an argument error and the one for a missing
+PyYAML. Both are written before the project root, or a YAML reader, exists. The text report does
+not print the fields.
 
 ### One path, not two
 
@@ -436,7 +458,9 @@ Or, through the agent: `/speckit.openup.audit`, `/speckit.openup.gate`,
 ## 4. The data model, store by store
 
 Everything is a version-controlled file under `.specify/`. There is no database and no hidden
-state. Four JSON Schemas in `.specify/extensions/openup/schemas/` enforce the shapes;
+state. Four JSON Schemas in `.specify/extensions/openup/schemas/` enforce the shapes of the
+stores, and a fifth, `evidence.schema.json`, enforces the shape of an evidence record
+([§7](#the-evidence-records));
 [`ID-GRAMMAR.md`](../../extensions/openup/schemas/ID-GRAMMAR.md) beside them is the normative
 statement of identifiers, relations and provenance.
 
@@ -1000,7 +1024,7 @@ computing coverage over nothing.
 
 ## 6. Check reference
 
-73 named checks across twelve validators, plus `GATE-000`. Every one is listed here with what
+75 named checks across thirteen validators, plus `GATE-000`. Every one is listed here with what
 it checks, why it exists, and what to do when it fires.
 
 Severity is not uniform, and where it varies it is deliberate. The governing principle:
@@ -1264,6 +1288,24 @@ This records a change. It does not prevent one.
 
 Metrics: `workflows` (the installed ids) and `overlays` (how many were read).
 
+### `validate_evidence.py` — 2 checks
+
+Reads the three records a gate scores, in `.specify/evidence/`, against
+`evidence.schema.json`, and compares the commit each one names with `HEAD` and with the
+traceability perimeter. Three gate conditions go through it ([§7](#the-evidence-records)). A
+record that is absent is not judged here: the condition that reads it fails for the absence.
+
+| Id | Sev | Checks | Why, and what to do |
+|---|---|---|---|
+| `EVD-000` | FAIL | Every record that is present conforms to the schema: the envelope, and the fields its condition reads | A record with no commit cannot be tied to anything. Write the record in the shape the schema holds |
+| `EVD-001` | FAIL | Every record names `HEAD`, or a commit with no change to the perimeter since | A test result for other code says nothing about this code. Run the work again at `HEAD` |
+
+Exit `2` when git is needed and cannot answer. A record that fails `EVD-000` is rejected before
+git is asked. This does not check that a record is true. `EVD-002` has no approved wording and is
+not built.
+
+Metrics: `present` and `absent`, the names of the records.
+
 ### `select_work.py` — 3 checks and 9 readiness rules
 
 | Id | Sev | Meaning |
@@ -1410,7 +1452,7 @@ no checks would pass. `GATE-000` fails it and names the gate.
 | `all_high_risks_have_mitigation` | `RISK-004` **and** `RISK-005` pass |
 | `requirements_traceable` | `TRC-005` **and** `TRC-006` pass |
 | `critical_contracts_defined` | ≥1 `CONTRACT-*` is registered and its declared `source` file exists. **The OpenAPI/AsyncAPI document itself is never parsed** |
-| `security_review_complete` | `.specify/evidence/security-review.json` exists and its `status` is `passed` |
+| `security_review_complete` | `.specify/evidence/security-review.json` exists, conforms to the evidence schema, is current for the perimeter, and its `status` is `passed` |
 | `wbs_valid` | `validate_wbs.py` reports no FAIL |
 | `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
@@ -1423,7 +1465,7 @@ no checks would pass. `GATE-000` fails it and names the gate.
 | `wbs_valid` | `validate_wbs.py` reports no FAIL |
 | `forward_coverage_met` | `TRC-005` passes |
 | `backward_coverage_met` | `TRC-007` passes |
-| `acceptance_scenarios_passing` | `.specify/evidence/acceptance-results.json` exists, has ≥1 scenario and zero failures |
+| `acceptance_scenarios_passing` | `.specify/evidence/acceptance-results.json` exists, conforms to the evidence schema, is current for the perimeter, has ≥1 scenario and zero failures |
 | `definition_of_done_met` | Every node claiming `done` survives `validate_done.py` |
 | `no_open_critical_risks` | No risk at or above `critical_exposure_threshold` is still open |
 | `no_orphans` | `TRC-008` passes |
@@ -1439,7 +1481,7 @@ no checks would pass. `GATE-000` fails it and names the gate.
 | `release_evidence_complete` | All four of `release-readiness.md`, `deployment-plan.md`, `operations.md`, `acceptance-report.md` exist |
 | `no_open_high_risks` | No risk at or above the high threshold is still open |
 | `traceability_final` | `validate_trace.py` reports no FAIL **and** ≥50% of edges are independently verifiable |
-| `security_validation_passed` | `.specify/evidence/security-validation.json` exists, passed, with zero critical findings |
+| `security_validation_passed` | `.specify/evidence/security-validation.json` exists, conforms to the evidence schema, is current for the perimeter, passed, with zero critical findings |
 | `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `traceability_final` deserves its own paragraph
@@ -1470,6 +1512,48 @@ project, so the condition passes there and says nothing about any workflow.
 **Add it by hand to an older config.** A gate's `conditions` list in a project config
 **replaces** the shipped list. It is not merged. A config written before this condition existed
 does not run it, and nothing reports that. Add `- enforcement_intact` to each of the four gates.
+
+### The evidence records
+
+Three conditions score a JSON record: `security_review_complete`, `security_validation_passed`
+and `acceptance_scenarios_passing`. A record is no longer any file with the right key. With
+`acceptance-results.json` set to `{"total": 1}`, the Construction gate used to pass. Every record
+carries an envelope that names the commit it describes, and
+`.specify/extensions/openup/schemas/evidence.schema.json` holds its shape:
+
+```json
+{
+  "schema_version": "1.0",
+  "producer": "pytest in the ci job",
+  "subject": { "git_commit": "the full commit id, 40 hexadecimal digits" },
+  "generated_at": "2026-12-09T10:00:00Z",
+  "total": 12, "passed": 12, "failed": 0, "failures": []
+}
+```
+
+`producer` is a name a reader can look up. Nothing proves that the named producer wrote the
+record. The three counts of the acceptance record are required, and so are `status` in the two
+security records and `critical_findings` in `security-validation.json`: a count that is missing
+used to read as zero. `.specify/governance/security-practices.md` shows the two security records
+in full.
+
+`validate_evidence.py` ([§6](#6-check-reference)) reads each record, and a condition fails the
+moment a record fails either check:
+
+- **A record that does not conform** fails its condition. The evidence names each field at fault.
+- **A record that is not current** fails its condition. A record is current when it names
+  `HEAD`, or when the diff from its commit to `HEAD` touches nothing in the traceability
+  perimeter. A commit that this repository does not hold is not current. So write the record,
+  then commit it: `HEAD` is then one commit past the one the record names, and the only change
+  between them is the record.
+
+**When git cannot answer, the gate does not run.** A missing git binary, a project that is not a
+repository, and a repository with no commit all end the run at exit `2`, and only when a record
+that conforms has to be compared. A record that is missing, or does not conform, never asks git.
+
+**This checks the shape and the commit. It does not check the truth.** The check reads committed
+files, so a change that is not yet committed does not make a record stale. The verdict states
+whether the tree was dirty (§1).
 
 ### A real gate result
 
@@ -2056,6 +2140,10 @@ next to it:
 | `WFL-004` warns | An overlay changes an OpenUP workflow in a way the check allows | Read the file it names. Nothing else is needed if you meant the change |
 | `enforcement_intact` is missing from a gate's report | The project config lists its own `conditions`, and a list replaces the shipped one | Add `- enforcement_intact` to each gate. Nothing else reports the omission |
 | `security_review_complete` fails with nothing to see | Absence of evidence is not evidence — the record is missing | Do the review, then record it |
+| An evidence condition fails with "does not conform to evidence.schema.json" | The record has no envelope, or a field is missing or of the wrong type | Write the record in the shape [§7](#the-evidence-records) shows. The evidence of the check lists each field at fault |
+| An evidence condition fails with "is not current for the perimeter" | The record names a commit, and a file in the perimeter has changed since, or this repository does not hold the commit | Run the work again at `HEAD` and write a new record that names it. Do not edit the commit by hand |
+| A gate or `validate_evidence.py` exits `2` and names git | A record names a commit, and git is missing, or the project is not a repository, or it has no commit | Install git, or run in a repository. It is exit `2` because nothing could be evaluated |
+| A verdict states `git_commit: null` | git could not answer: no binary, no repository, or no commit yet | Nothing is wrong with the verdict. It states that git could not say, and the run went on |
 | `traceability_final` fails on a clean graph | Fewer than 50% of edges are independently verifiable | Land derived edges and real approvals. Relabelling will not move it |
 | The audit is ~100% `asserted` | The graph was generated rather than recovered | Treat it as unverified; re-derive what is derivable |
 
@@ -2074,8 +2162,13 @@ thing it was built to prevent.
   feature to configure.
 - **Gherkin binds but does not run.** `.feature` files are parsed, tags are read, and
   `executes` edges are derived. `acceptance_scenarios_passing` reads
-  `.specify/evidence/acceptance-results.json` and trusts whatever produced it. Wire your own
+  `.specify/evidence/acceptance-results.json`. The record must conform to the evidence schema
+  and name a current commit, and then the gate trusts whatever produced it. Wire your own
   runner to write that file.
+- **An evidence record is checked for its shape and its commit, and not for its truth.** A person
+  can still write a record that conforms, names `HEAD` and says `passed`, and nothing can tell it
+  from a real one. `EVD-002`, that every registered scenario is among the passed ones, is not
+  built.
 - **Two of five derivation rules are unimplemented.** `openapi-operation-scan` and
   `evidence-manifest-scan` are declared and reported as `derived_unverified`, never counted as
   evidence.

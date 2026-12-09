@@ -8,8 +8,8 @@ twenty, and each test states exactly which invariant it is breaking.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
-import shutil
 import subprocess
 import sys
 from typing import Any, Callable
@@ -22,13 +22,50 @@ SCRIPTS = REPO_ROOT / "extensions" / "openup" / "scripts" / "python"
 GOOD_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "good"
 
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(REPO_ROOT / "tests"))
+
+# Git reads none of the developer's own configuration during a test run. A `status.showUntrackedFiles`
+# of `no`, or a signing key, would change what a validator or a fixture sees, and a test that
+# depends on who ran it proves less than it appears to. A test that needs a setting sets it in
+# the repository it builds.
+os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+
+from good_repository import copy_good_repository  # noqa: E402
+from good_repository import git as run_git  # noqa: E402
+from good_repository import head as git_head  # noqa: E402
 
 
 class Project:
-    """A mutable copy of the good fixture."""
+    """A mutable copy of the good fixture, as a git repository whose evidence is current."""
 
     def __init__(self, root: pathlib.Path):
         self.root = root
+
+    # -- git and evidence -------------------------------------------------
+
+    def git(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+        return run_git(self.root, *args, check=check)
+
+    def head(self) -> str:
+        return git_head(self.root)
+
+    def commit(self, message: str = "a change") -> str:
+        """Commit whatever has changed, and return the new HEAD."""
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+        return self.head()
+
+    def evidence(self, name: str) -> dict[str, Any]:
+        return json.loads((self.root / ".specify" / "evidence" / name).read_text())
+
+    def write_evidence(self, name: str, document: Any) -> None:
+        (self.root / ".specify" / "evidence" / name).write_text(json.dumps(document))
+
+    def edit_evidence(self, name: str, mutate: Callable[[dict], None]) -> None:
+        document = self.evidence(name)
+        mutate(document)
+        self.write_evidence(name, document)
 
     # -- mutation helpers -------------------------------------------------
 
@@ -200,9 +237,7 @@ class Project:
 
 @pytest.fixture
 def project(tmp_path: pathlib.Path) -> Project:
-    root = tmp_path / "project"
-    shutil.copytree(GOOD_FIXTURE, root)
-    return Project(root)
+    return Project(copy_good_repository(tmp_path / "project"))
 
 
 def failing(verdict) -> set[str]:

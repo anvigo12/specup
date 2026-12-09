@@ -279,6 +279,46 @@ artifacts:
     # The list is one key in one file, which makes it the cheapest thing in a gate to remove,
     # and nothing else would notice that it was gone.
 
+  - id: REQ-GATE-0007
+    type: requirement
+    title: "A gate must reject evidence that does not name the commit it tested"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: AGENTS.md
+    cites:
+      - document: "AGENTS.md"
+        clause: "What this repository cannot do, and should stop rather than fake"
+        value: "that is the one file in the model that nothing can distinguish from a real record"
+    # REQ-GATE-0007 and REQ-GATE-0008 are PR-03 of .claude/plans/production-readiness.md, with
+    # wording the maintainer accepted from the plan before it was registered. The sentence cited
+    # is about the acceptance record, and the three evidence records have the same weakness.
+    #
+    # Measured in the plan: with `acceptance-results.json` set to `{"total": 1}`, the
+    # Construction gate on the fixture exited 0. The other two records passed on
+    # `{"status": "passed"}`. No schema, no commit and no producer, so a record from any other
+    # commit scored the same. A record that names no commit cannot be tied to anything.
+
+  - id: REQ-GATE-0008
+    type: requirement
+    title: "A gate must reject evidence for a commit that is not current for the perimeter"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: AGENTS.md
+    cites:
+      - document: "AGENTS.md"
+        clause: "What this repository cannot do, and should stop rather than fake"
+        value: "that is the one file in the model that nothing can distinguish from a real record"
+    # A record is current when it names HEAD, or when the diff from its commit to HEAD touches
+    # nothing in the traceability perimeter. The perimeter is the project's own statement of
+    # which files carry the behaviour, so a change outside it does not make a test result stale.
+    # The check reads committed files only. Whether the working tree is dirty is reported in the
+    # envelope of the verdict and is not judged here.
+    #
+    # EVD-002, that every registered scenario is among the passed ones, is in the plan and has
+    # no approved wording. It is not built, and nothing here depends on it.
+
   - id: REQ-AUDIT-0001
     type: requirement
     title: "The governance state of a repository must be observable in one report rather than inferred from several"
@@ -440,6 +480,81 @@ artifacts:
     # may not set, or remove the file. The maintainer chose removal, so this requirement holds
     # by construction: `load_config` reads one file, and a local file is not read. The same
     # choice removed the text that said the file was gitignored.
+
+  - id: NON-FR-CORE-0005
+    type: non-functional-requirement
+    title: "Every verdict must state the commit that it evaluated"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # NON-FR-CORE-0005 to NON-FR-CORE-0009 are the verdict envelope: PR-03 step 4 of
+    # .claude/plans/production-readiness.md, which PR-17 step 4 shares. The maintainer approved
+    # the wording of all five before it was registered, one statement for each requirement.
+    #
+    # Before them a verdict held a status, its checks and its metrics. A file kept as evidence
+    # said nothing about which commit, which configuration or which version of SpecUP produced
+    # it, so two verdicts that disagreed could not be compared. When git cannot answer, the
+    # verdict states `null` for the commit and for the dirty flag, and the run goes on.
+
+  - id: NON-FR-CORE-0006
+    type: non-functional-requirement
+    title: "Every verdict must state whether the working tree held changes that were not committed"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # Untracked files count. An overlay that is not committed is the case PR-02 measured, and it
+    # changes a run while no tracked file changes.
+
+  - id: NON-FR-CORE-0007
+    type: non-functional-requirement
+    title: "Every verdict must list the configuration files that it read"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+
+  - id: NON-FR-CORE-0008
+    type: non-functional-requirement
+    title: "Every verdict must state one digest of the configuration files that it read"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # The digest is the SHA-256 of the bytes of those files, joined in the order listed. With
+    # one file it is the digest `sha256sum` prints for that file.
+
+  - id: NON-FR-CORE-0009
+    type: non-functional-requirement
+    title: "Every verdict must state the SpecUP version, the schema version, and the time of the run"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # Two records are written before a root or a YAML reader exists: the record for an argument
+    # error and the record for a missing PyYAML. They carry no envelope. Every other verdict does,
+    # including the ERROR record of a run that could not be evaluated.
 
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
@@ -617,6 +732,20 @@ artifacts:
     source: tests/test_openup_model.py
     # Named after the module so that `test-file-naming-convention` derives the `tests` edge. Both
     # new files in this change are named that way, and both edges are derived and not written.
+
+  - id: UNIT-GATE-0004
+    type: unit-test
+    title: "The evidence schema, the freshness check, and the three conditions that read them (89 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_evidence.py
+
+  - id: UNIT-CORE-0005
+    type: unit-test
+    title: "The envelope on every verdict (42 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_verdict_envelope.py
 
   # -- evidence --------------------------------------------------------------------------
   #
