@@ -18,7 +18,7 @@ from typing import Any
 from openup_model import (
     Verdict,
     base_parser,
-    load_graph,
+    resolve_graph,
     record,
     run,
     schema_errors,
@@ -41,7 +41,7 @@ PHASE_LETTER = {"INCEPTION": "I", "ELABORATION": "E", "CONSTRUCTION": "C", "TRAN
 
 
 def validate(args: Any) -> Verdict:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-wbs")
     policy = config["wbs"].get("depth_policy", "semantic")
     never_terminal_above = config["wbs"].get("never_terminal_above", 3)

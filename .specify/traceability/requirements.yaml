@@ -887,6 +887,14 @@ artifacts:
     source: tests/test_version_flag.py
     # The commands are found by their `__main__` guard, and a test fails when a command is added
     # that the list does not name. The same flag is run with PyYAML blocked.
+  - id: UNIT-CORE-0010
+    type: unit-test
+    title: "A gate and the audit build the graph once, and a validator given a graph builds none (4 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_single_graph_load.py
+    # The count is of Graph objects built by one command. Removing the graph from the arguments the
+    # gate passes makes the first test fail.
   # -- evidence --------------------------------------------------------------------------
   #
   # What a WBS node marked `done` points at. DOD-001 checks that each reference resolves; it

@@ -477,3 +477,21 @@ nodes:
     requirements:
       - NON-FR-CORE-0011
       - NON-FR-CORE-0012
+
+  - id: WBS-1.1.4.7
+    name: "Read one graph in a gate and in the audit"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here
+      would go stale.
+    # Step 2 of PR-06 only: load once. Steps 1, 3 and 4 (the perimeter from git, the C YAML loader,
+    # the schema registry cache) are performance, and no registered requirement governs them. The
+    # registry is already cached. The other two wait for wording the maintainer approves.
+    requirements:
+      - NON-FR-CORE-0001

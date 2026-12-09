@@ -38,7 +38,7 @@ from openup_model import (
     Verdict,
     base_parser,
     git,
-    load_graph,
+    resolve_graph,
     record,
     run,
     schema_errors,
@@ -137,7 +137,7 @@ def read_record(graph: Any, name: str) -> Record:
 
 def validate(args: Any) -> Verdict:
     """Judge every evidence record that is present. A record that is absent is not judged here."""
-    graph, _ = load_graph(args.root)
+    graph, _ = resolve_graph(args)
     records = [read_record(graph, name) for name in sorted(RECORDS)]
     present = [item for item in records if item.present]
 

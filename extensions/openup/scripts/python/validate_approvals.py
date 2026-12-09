@@ -41,7 +41,7 @@ from openup_model import (
     Verdict,
     base_parser,
     git,
-    load_graph,
+    resolve_graph,
     record,
     record_warning,
     run,
@@ -216,7 +216,7 @@ def _at_or_above(state: str, floor: str) -> bool:
 
 
 def validate(args: Any) -> Verdict:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-approvals")
     root = graph.root
 

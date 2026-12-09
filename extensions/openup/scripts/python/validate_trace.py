@@ -19,7 +19,7 @@ from typing import Any
 
 import derivers
 from openup_model import (
-    ACYCLIC, SKIP, Verdict, approval_hash, base_parser, load_graph, record, run,
+    ACYCLIC, SKIP, Verdict, approval_hash, base_parser, resolve_graph, record, run,
     schema_errors,
 )
 
@@ -54,7 +54,7 @@ SIGNATURES: dict[str, tuple[set[str] | None, set[str] | None]] = {
 
 
 def validate(args: Any) -> Verdict:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-trace")
     grammar = graph.grammar
     thresholds = config["traceability"]["coverage_thresholds"]

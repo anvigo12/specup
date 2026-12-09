@@ -45,11 +45,12 @@ FAIL_CONDITIONS = {
 class _Args:
     root: str
     json: bool = False
+    loaded: Any = None
 
 
 def audit(args: Any) -> tuple[dict[str, Any], int]:
     graph, config = load_graph(args.root)
-    sub = _Args(root=args.root)
+    sub = _Args(root=args.root, loaded=(graph, config))
 
     wbs = validate_wbs.validate(sub)
     risk = validate_risk.validate(sub)

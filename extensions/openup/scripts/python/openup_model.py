@@ -1060,3 +1060,15 @@ def load_graph(root_arg: str) -> tuple[Graph, dict[str, Any]]:
     config = load_config(root)
     graph = Graph(root, config, Grammar())
     return graph, config
+
+
+def resolve_graph(args: Any) -> tuple[Graph, dict[str, Any]]:
+    """Return the graph a validator reads: the caller's, when it passed one, and a fresh load if not.
+
+    A gate and the audit call several validators over the same tree. `args.loaded` carries the
+    one `(graph, config)` pair they loaded, so every validator reads that snapshot and not a
+    new one (NON-FR-CORE-0001). A command-line run has no `loaded` attribute and loads its own.
+    Does NOT copy the graph, so a validator must not mutate it.
+    """
+    loaded = getattr(args, "loaded", None)
+    return loaded if loaded is not None else load_graph(args.root)

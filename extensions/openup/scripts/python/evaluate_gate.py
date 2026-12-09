@@ -52,6 +52,7 @@ def condition(name: str, description: str):
 class _Args:
     root: str
     json: bool = False
+    loaded: Any = None
 
 
 @dataclass
@@ -474,7 +475,7 @@ def main() -> int:
 
     def evaluate_and_report() -> int:
         graph, config = load_graph(args.root)
-        sub = _Args(root=args.root)
+        sub = _Args(root=args.root, loaded=(graph, config))
         ctx = GateContext(
             root=graph.root,
             graph=graph,

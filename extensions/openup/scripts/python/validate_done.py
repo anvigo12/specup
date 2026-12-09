@@ -25,7 +25,7 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from openup_model import Verdict, base_parser, load_graph, run
+from openup_model import Verdict, base_parser, resolve_graph, run
 
 DONE_STATUS = "done"
 
@@ -120,7 +120,7 @@ CHECKS = {
 
 
 def validate(args: Any) -> Verdict:
-    graph, _ = load_graph(args.root)
+    graph, _ = resolve_graph(args)
     verdict = Verdict("validate-done")
 
     done = {node_id: node for node_id, node in graph.wbs.items()

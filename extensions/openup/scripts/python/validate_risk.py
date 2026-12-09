@@ -11,13 +11,13 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from openup_model import Verdict, base_parser, load_graph, record, run, schema_errors
+from openup_model import Verdict, base_parser, resolve_graph, record, run, schema_errors
 
 EPSILON = 1e-9
 
 
 def validate(args: Any) -> Verdict:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-risk")
 
     thresholds = config["risk"]

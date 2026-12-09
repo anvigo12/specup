@@ -757,3 +757,13 @@ edges:
     relation: verifies
     to: NON-FR-CORE-0012
     provenance: asserted
+
+  # -- one graph per gate, under ITER-C-04 ----------------------------------------------------
+  #
+  # PR-06 of the plan, the part that NON-FR-CORE-0001 already governs. The modules that now read
+  # the caller's graph already implement that requirement through openup_model.py.
+
+  - from: UNIT-CORE-0010
+    relation: verifies
+    to: NON-FR-CORE-0001
+    provenance: asserted

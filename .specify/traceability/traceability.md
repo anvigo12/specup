@@ -4,9 +4,9 @@
 
 *Generated from `the configured traceability stores`. Edit the source, not this file.*
 
-Inverses are derived at load time and never stored, so each edge appears once, in active voice. 169 edge(s) across 2 store(s).
+Inverses are derived at load time and never stored, so each edge appears once, in active voice. 171 edge(s) across 2 store(s).
 
-## belongs-to (19)
+## belongs-to (20)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -29,6 +29,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `WBS-1.1.4.4` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.5` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.6` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.4.7` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 
 ## evidences (9)
 
@@ -158,7 +159,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `UNIT-GATE-0004` | `extensions/openup/scripts/python/validate_evidence.py` | derived (`test-file-naming-convention`) | active | `.specify/traceability/derived.yaml` |
 | `UNIT-TRACE-0001` | `extensions/openup/scripts/python/validate_trace.py` | derived (`test-file-naming-convention`) | active | `.specify/traceability/derived.yaml` |
 
-## verifies (47)
+## verifies (48)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -197,6 +198,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `UNIT-CORE-0007` | `NON-FR-CORE-0012` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0008` | `NON-FR-CORE-0011` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0009` | `NON-FR-CORE-0012` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `UNIT-CORE-0010` | `NON-FR-CORE-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-DOC-0001` | `REQ-DOC-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-DRV-0001` | `REQ-TRACE-0003` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-GATE-0001` | `REQ-GATE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
