@@ -14,8 +14,9 @@ import argparse
 import contextlib
 import json
 import pathlib
-import shutil
 import sys
+
+from bootstrap import add_version_argument, atomic_write_text
 
 EXTENSION_DIR = pathlib.Path(__file__).resolve().parent.parent.parent
 TEMPLATE_DIR = EXTENSION_DIR / "templates"
@@ -145,6 +146,7 @@ def main() -> int:
         "--no-render", action="store_true",
         help="scaffold only; do not generate the documents render_views.py produces",
     )
+    add_version_argument(parser)
     args = parser.parse_args()
 
     # openup_model is imported here and not at module level, for the reason `_render` gives:
@@ -194,11 +196,10 @@ def scaffold(args: argparse.Namespace) -> int:
         if not source.is_file():
             skipped.append(f"{destination} (no template {template_name})")
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
         content = source.read_text()
         if args.program and template_name == "wbs-template.yaml":
             content = content.replace("REPLACE-WITH-PROGRAM-NAME", args.program)
-        target.write_text(content)
+        atomic_write_text(target, content)
         created.append(destination)
 
     # s8: capability contracts, one directory per activity. Shipped for the six activities
@@ -212,8 +213,7 @@ def scaffold(args: argparse.Namespace) -> int:
             if target.exists():
                 skipped.append(f"skills/{skill.name}/SKILL.md (authored content preserved)")
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text((skill / "SKILL.md").read_text())
+            atomic_write_text(target, (skill / "SKILL.md").read_text())
             created.append(f"skills/{skill.name}/SKILL.md")
 
     index_source = TEMPLATE_DIR / INDEX_TEMPLATE
@@ -223,15 +223,14 @@ def scaffold(args: argparse.Namespace) -> int:
             if target.exists():
                 skipped.append(f"{relative}/index.md (exists)")
                 continue
-            target.write_text(index_source.read_text())
+            atomic_write_text(target, index_source.read_text())
             created.append(f"{relative}/index.md")
 
     config_target = root / ".specify" / "extensions" / "openup" / "openup-config.yml"
     if not config_target.exists():
         source = EXTENSION_DIR / "openup-config.yml"
         if source.is_file():
-            config_target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, config_target)
+            atomic_write_text(config_target, source.read_text())
             created.append(str(config_target.relative_to(root)))
     else:
         skipped.append(".specify/extensions/openup/openup-config.yml (exists)")

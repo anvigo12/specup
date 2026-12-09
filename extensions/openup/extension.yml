@@ -161,6 +161,11 @@ provides:
       description: "Shared graph loading, indexing, and verdict types"
       runtimes: [python]
 
+    - name: openup-bootstrap
+      file: scripts/python/bootstrap.py
+      description: "File writes that are whole or not at all, and the --version flag, with no PyYAML needed"
+      runtimes: [python]
+
     - name: validate-wbs
       file: scripts/python/validate_wbs.py
       description: "Validate WBS structure, depth policy, and reference resolution"

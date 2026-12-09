@@ -29,6 +29,7 @@ import json
 import pathlib
 import sys
 
+from bootstrap import atomic_write_text
 from openup_model import Edge, GraphError, approval_hash, base_parser, guarded, load_graph
 
 # Keys this tool owns and rewrites. Everything else in the item is preserved verbatim.
@@ -154,7 +155,7 @@ def approve(args) -> int:
     start, stop, key_indent = _item_bounds(lines, index)
     rewritten = lines[:start] + _rewrite_item(lines, start, stop, key_indent, approval, digest) \
         + lines[stop:]
-    path.write_text("\n".join(rewritten) + "\n")
+    atomic_write_text(path, "\n".join(rewritten) + "\n")
 
     payload = {
         "edge": str(edge), "store": store, "provenance": "approved",

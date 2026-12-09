@@ -19,6 +19,7 @@ import pathlib
 import sys
 
 import derivers
+from bootstrap import atomic_write_text
 from openup_model import SKIP, Verdict, base_parser, guarded, load_graph, run
 
 DEFAULT_STORE = ".specify/traceability/derived.yaml"
@@ -64,8 +65,7 @@ def write_store(args) -> int:
     if total == 0:
         lines[-1] = "edges: []"
 
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join(lines) + "\n")
+    atomic_write_text(target, "\n".join(lines) + "\n")
 
     relative = target.relative_to(pathlib.Path(args.root).resolve()) if target.is_absolute() else target
     print(f"wrote {total} derived edge(s) to {relative}")

@@ -22,6 +22,10 @@ after the run never describes an earlier run (NON-FR-CORE-0003).
 Every verdict carries an envelope that says which commit, which configuration and which version
 of SpecUP produced it, and when (NON-FR-CORE-0005 to NON-FR-CORE-0009). Two records are written
 before a project root or a YAML reader exists, and they carry none.
+
+Every command accepts `--version`, which prints the SpecUP version and exits 0
+(NON-FR-CORE-0012). Every file a command writes is written whole or not at all
+(NON-FR-CORE-0011). `bootstrap` does both, because neither may need PyYAML.
 """
 
 from __future__ import annotations
@@ -39,6 +43,8 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, NoReturn
 
+from bootstrap import add_version_argument, atomic_write_text, specup_version, version_line
+
 # --------------------------------------------------------------------------
 # Reporting that needs nothing but the standard library
 # --------------------------------------------------------------------------
@@ -53,12 +59,12 @@ def write_out(path: str | None, payload: dict[str, Any]) -> None:
 
     A workflow cannot capture stdout with `tee` without destroying the exit code the
     pipeline depends on, so writing the file is the validator's job, not the shell's.
+    The file is written whole or not at all (NON-FR-CORE-0011): an interrupt leaves the file
+    that was there before, and never half of the new one.
     """
     if not path:
         return
-    target = pathlib.Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(payload, indent=2) + "\n")
+    atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
 
 
 def write_error_record(path: str | None, payload: dict[str, Any]) -> None:
@@ -91,6 +97,11 @@ def _out_argument(argv: list[str]) -> str | None:
 try:
     import yaml
 except ImportError:
+    # `--version` is answered even here: a person with a broken install asks which version it
+    # is, and a command that cannot say has not met NON-FR-CORE-0012.
+    if "--version" in sys.argv[1:]:
+        print(version_line(pathlib.Path(sys.argv[0]).name or "openup"))
+        raise SystemExit(0)
     _MISSING = "PyYAML is required (pip install pyyaml)"
     print(f"ERROR: {_MISSING}", file=sys.stderr)
     write_error_record(_out_argument(sys.argv[1:]), {
@@ -246,11 +257,13 @@ class _Parser(argparse.ArgumentParser):
 
 
 def base_parser(description: str) -> argparse.ArgumentParser:
+    """The parser every validator starts from: `--root`, `--json`, `--out` and `--version`."""
     parser = _Parser(description=description)
     parser.add_argument("--root", default=".", help="project root (default: cwd)")
     parser.add_argument("--json", action="store_true", help="emit a JSON verdict on stdout")
     parser.add_argument("--out", default=None, metavar="PATH",
                         help="also write the JSON verdict here, as durable evidence")
+    add_version_argument(parser)
     return parser
 
 
@@ -591,15 +604,6 @@ def git_state(root: pathlib.Path | str) -> tuple[str | None, bool | None]:
     if status.returncode != 0:
         return None, None
     return head.stdout.strip(), bool(status.stdout.strip())
-
-
-def specup_version() -> str:
-    """The version in `extension.yml`, or \"unknown\" when that file cannot be read."""
-    try:
-        manifest = yaml.safe_load((SCHEMA_DIR.parent / "extension.yml").read_text())
-        return str(manifest["extension"]["version"])
-    except (OSError, yaml.YAMLError, KeyError, TypeError):
-        return "unknown"
 
 
 def envelope(root: pathlib.Path | str) -> dict[str, Any]:
