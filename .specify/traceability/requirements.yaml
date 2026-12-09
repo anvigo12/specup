@@ -606,6 +606,50 @@ artifacts:
     # keys of a gate are named. The `contracts` block is read by nothing today. The schema names
     # its keys so that a project can declare them.
 
+  - id: NON-FR-CORE-0011
+    type: non-functional-requirement
+    title: "A command that writes a file must never leave that file partly written, even when an interrupt stops the command"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§4.4, `derived.yaml` is machine-owned"
+        value: "`derive_edges.py --write` rewrites it in full"
+    # PR-13 of .claude/plans/production-readiness.md. The maintainer approved the wording before
+    # it was registered. The plan found by reading that `write_out` writes in place, so an
+    # interrupted `--write` can truncate `derived.yaml`. The same was true of `derive_edges.py`,
+    # `render_views.py`, `approve_edge.py` and every write in `init_openup.py`.
+    #
+    # `init_openup.py` is where it hurts most. It never overwrites an authored file, so a template
+    # that an interrupt left half written was kept as authored content by the next run, and
+    # nothing repaired it.
+    #
+    # Every write goes through `atomic_write_text` in `bootstrap.py`. The limit is stated and
+    # tested: a process that is killed outright can leave a temporary file beside the target.
+    # The target is whole, and the stray file is named `.<name>.<pid>.<hex>.tmp`.
+
+  - id: NON-FR-CORE-0012
+    type: non-functional-requirement
+    title: "Every command must print the SpecUP version and exit 0 when it receives --version"
+    status: REVIEW
+    owner: "maintainer"
+    priority: medium
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, what every verdict states"
+        value: "Compare two verdicts by these fields before you compare their checks."
+    # An addition, as NON-FR-CORE-0002 is, with wording the maintainer approved before it was
+    # registered. No document says that a command reports its version. A verdict has stated it
+    # since PR-03, and only after a run. The plan measured that `audit.py --version` was refused
+    # as an unknown argument.
+    #
+    # The flag is read when argparse reaches it, so it answers before a required argument is
+    # checked and before a file is written. It also answers when PyYAML is missing, which is
+    # the state in which a person most needs to ask which version is installed.
+
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
     title: "Every check named in the operating manual must exist in the code, and every check in the code must be named in the manual"
@@ -817,6 +861,32 @@ artifacts:
     # Named after the module, so `test-file-naming-convention` derives the `tests` edge. It runs
     # the check through the command, through the release gate and through the audit.
 
+  - id: UNIT-CORE-0007
+    type: unit-test
+    title: "The helper that writes a file whole, and the reader of the version (37 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_bootstrap.py
+    # Named after the module, so the `tests` edge is derived. It injects a failure at each step of
+    # the write, and it stops a real process with a real interrupt and a real kill.
+
+  - id: UNIT-CORE-0008
+    type: unit-test
+    title: "Every command that writes a file leaves it whole when interrupted (35 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_atomic_commands.py
+    # Each command is run with no interrupt first, as a control. The last test scans the source of
+    # every script, and a test of the scan itself shows that it finds each way of writing a file.
+
+  - id: UNIT-CORE-0009
+    type: unit-test
+    title: "Every command prints the version and exits 0 on --version (101 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_version_flag.py
+    # The commands are found by their `__main__` guard, and a test fails when a command is added
+    # that the list does not name. The same flag is run with PyYAML blocked.
   # -- evidence --------------------------------------------------------------------------
   #
   # What a WBS node marked `done` points at. DOD-001 checks that each reference resolves; it

@@ -178,6 +178,14 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: NON-FR-CORE-0011
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0012
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: NON-FR-DOCS-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -374,6 +382,48 @@ edges:
   - from: extensions/openup/scripts/python/openup_model.py
     relation: implements
     to: NON-FR-CORE-0010
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0012
+    provenance: asserted
+
+  # bootstrap.py holds the two pieces that must work without PyYAML, and the modules below are
+  # the ones that call it. The writes are spread over five modules, so each one that writes has
+  # its own edge to NON-FR-CORE-0011. The flag is added in two parsers, openup_model.py for
+  # seventeen commands and init_openup.py for the one that runs bare, so those two carry
+  # NON-FR-CORE-0012.
+  - from: extensions/openup/scripts/python/bootstrap.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/bootstrap.py
+    relation: implements
+    to: NON-FR-CORE-0012
+    provenance: asserted
+  - from: extensions/openup/scripts/python/derive_edges.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/render_views.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/approve_edge.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/init_openup.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/init_openup.py
+    relation: implements
+    to: NON-FR-CORE-0012
     provenance: asserted
 
   # The only obligation implemented by work rather than by code. There is no module that
@@ -683,4 +733,27 @@ edges:
   - from: UNIT-TRACE-0001
     relation: verifies
     to: REQ-TRACE-0004
+    provenance: asserted
+
+  # -- whole writes and the version flag, under ITER-C-04 -------------------------------------
+  #
+  # UNIT-CORE-0007 is named after bootstrap.py, so its `tests` edge is derived, and it verifies
+  # both requirements because the helper holds both. UNIT-CORE-0008 runs each command that
+  # writes, and UNIT-CORE-0009 runs each command with the flag.
+
+  - from: UNIT-CORE-0007
+    relation: verifies
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: UNIT-CORE-0007
+    relation: verifies
+    to: NON-FR-CORE-0012
+    provenance: asserted
+  - from: UNIT-CORE-0008
+    relation: verifies
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: UNIT-CORE-0009
+    relation: verifies
+    to: NON-FR-CORE-0012
     provenance: asserted

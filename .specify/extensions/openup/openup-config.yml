@@ -91,7 +91,7 @@ traceability:
     # Machine-owned. `derive_edges.py --write` rewrites it wholesale; never hand-edit it.
     - .specify/traceability/derived.yaml
 
-  # THE BEACHHEAD: the twenty Python modules that are the governance engine.
+  # THE BEACHHEAD: the twenty-one Python modules that are the governance engine.
   #
   # `existing-project.md` calls the perimeter "the most consequential decision in the whole
   # adoption" and says to take one actively-developed component rather than the repository.

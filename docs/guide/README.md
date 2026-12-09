@@ -392,7 +392,8 @@ Every one is backed by a validator you can run yourself. Nothing is agent-only:
 | `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate report |
 
-They live at `.specify/extensions/openup/scripts/python/` and take `--json` and `--out`.
+They live at `.specify/extensions/openup/scripts/python/` and take `--json` and `--out`. Every
+one also takes `--version`, and writes each file whole or not at all.
 Because extension commands get no `{SCRIPT}` substitution, **the path an agent runs and the
 path a workflow runs are the same string** — there is no second thing to keep in sync.
 

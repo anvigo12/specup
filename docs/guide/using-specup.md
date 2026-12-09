@@ -105,6 +105,7 @@ exception becomes exit `2` and never a `FAIL` verdict. It does not catch `System
 | `--root PATH` | `.` | Run against a project other than the working directory |
 | `--json` | off | Machine-readable verdict on stdout, for agents and pipelines |
 | `--out PATH` | none | *Also* write the JSON verdict to a file |
+| `--version` | — | Print `<command> (SpecUP <version>)` and exit `0`. It is answered before any other argument is checked, so a command with required arguments prints it without them. Nothing is run and nothing is written. It is answered when PyYAML is missing, too |
 
 `--out` looks redundant next to `--json` and is not. A workflow shell step cannot pipe
 stdout through `tee` without destroying the exit code the branch below depends on, so
@@ -115,6 +116,15 @@ The file always describes the run that wrote it. A run that ends with exit `2` r
 file with an ERROR record, whatever the cause was, so a stale `PASS` from an earlier run never
 survives a run that could not be evaluated. That includes a wrong argument and a missing
 PyYAML. If the file cannot be written, the command says so on stderr and still exits `2`.
+
+**A file that a command writes is written whole.** The text goes to a temporary file beside the
+target, and a rename puts it in place. An interrupt, or any error before the rename, leaves the
+file that was there, and a new file stays absent. This covers the verdict in `--out`, the derived
+store, the generated views, an approved edge and every file the scaffold creates. The scaffold
+matters most: it never overwrites an authored file, so a template that an interrupt had cut
+short used to be kept on the next run. A command that is killed outright (`kill -9`) cannot clean
+up, and can leave a file named `.<name>.<pid>.<hex>.tmp` beside the target. The target is still
+whole. Delete the stray file.
 
 Script-specific flags: `--write` (`derive_edges`, `render_views`), `--gate`
 (`evaluate_gate`), `--of` (`impact`), `--iteration` and `--ids-only` (`select_work`),
@@ -2181,6 +2191,8 @@ next to it:
 | An evidence condition fails with "is not current for the perimeter" | The record names a commit, and a file in the perimeter has changed since, or this repository does not hold the commit | Run the work again at `HEAD` and write a new record that names it. Do not edit the commit by hand |
 | A gate or `validate_evidence.py` exits `2` and names git | A record names a commit, and git is missing, or the project is not a repository, or it has no commit | Install git, or run in a repository. It is exit `2` because nothing could be evaluated |
 | A verdict states `git_commit: null` | git could not answer: no binary, no repository, or no commit yet | Nothing is wrong with the verdict. It states that git could not say, and the run went on |
+| A file named `.<name>.<pid>.<hex>.tmp` sits beside a store, a view or a verdict | A command was killed while it wrote that file | Delete it. The file it was meant to replace is whole |
+| `--version` prints `unknown` | `extension.yml` is missing, or it has no `version:` under `extension:` | Reinstall the extension. The command is still the one that you installed |
 | `traceability_final` fails on a clean graph | Fewer than 50% of edges are independently verifiable | Land derived edges and real approvals. Relabelling will not move it |
 | The audit is ~100% `asserted` | The graph was generated rather than recovered | Treat it as unverified; re-derive what is derivable |
 
@@ -2201,6 +2213,10 @@ thing it was built to prevent.
   set to the text `high` is a known key with a value of the wrong type. `CFG-001` does not find
   it. What happens next depends on the code that reads the value. `ART-000` has a similar edge:
   it accepts any source path as an id, so a misspelt id prefix passes.
+- **Each file is whole, and a run is not.** An interrupt cannot leave a file half written. It can
+  leave a run half done: `render_views.py --write` writes seven files one at a time, and the
+  scaffold writes every file it seeds one at a time. Each file that exists is whole, and
+  `VIEW-001` or a second run reports and repairs the rest.
 - **Gherkin binds but does not run.** `.feature` files are parsed, tags are read, and
   `executes` edges are derived. `acceptance_scenarios_passing` reads
   `.specify/evidence/acceptance-results.json`. The record must conform to the evidence schema

@@ -204,7 +204,8 @@ anti-bloat rule; the default `semantic` policy lets a leaf terminate early when 
 
 Eighteen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
 could-not-evaluate. That dual contract is what lets one script serve both an agent and a
-workflow step.
+workflow step. Each prints its SpecUP version and exits `0` on `--version`, and each writes a
+file whole or not at all, so an interrupt cannot leave half of one.
 
 | Script | Checks | Covers |
 |---|---|---|
@@ -499,7 +500,7 @@ an unwrapped command, and `specify preset remove` left nothing behind.
 ```
 specup.md                          the original design document (unchanged)
 extensions/openup/
-  extension.yml                    manifest: 9 commands, 18 templates, 20 scripts
+  extension.yml                    manifest: 9 commands, 18 templates, 21 scripts
   schemas/                         ID-GRAMMAR.md + 6 JSON Schemas
   scripts/python/                  the validators (~4,800 lines)
   templates/                       starter WBS, risk, traceability, vision, index,
@@ -613,6 +614,9 @@ engine would be worse than an honest skip.
 | `test_verdict_envelope.py` | The seven fields every verdict states, with and without git, and in the ERROR record |
 | `test_config_schema.py` | An unknown configuration key ends every command that loads the file at exit 2, at every depth, and the schema names no key that appears in no script |
 | `test_validate_trace.py` | `ART-000`: an artifact entry that does not conform fails the command, the release gate and the audit |
+| `test_bootstrap.py` | The helper that writes a file whole, with a failure injected at each step, a real interrupt and a real kill, and the reader of the version |
+| `test_atomic_commands.py` | Every command that writes a file leaves it as it was when interrupted, and no script writes a file another way |
+| `test_version_flag.py` | Every command prints the version and exits 0 on `--version`, without its other arguments, writing nothing, and with PyYAML missing |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
 `TRC-012`, the fail-closed path, the shell-injection rule, the wrap frontmatter rule, a
@@ -655,6 +659,10 @@ evidence fails two.
   is the ratchet that makes it fail. Two further limits stand: the trust root is only as good
   as the keys listed in it, and `approved_endpoints_hash` still proves only that an edge
   matches what was signed off (`TRC-013`), not that the signer read it.
+- **Each file is whole, and a run is not.** An interrupt cannot leave a file half written, and
+  it can leave a run half done: `render_views.py --write` writes seven files one at a time. A
+  process that is killed outright can leave a temporary file named `.<name>.<pid>.<hex>.tmp`
+  beside its target, which is still whole.
 - **The configuration schema names keys and does not check values.** A key that
   `config.schema.json` does not name ends the run at exit 2 with the id `CFG-001`. A known key
   with a value of the wrong type is not found by it. `ART-000` accepts any source path as an id,

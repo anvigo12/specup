@@ -6,13 +6,18 @@
 # so hand-editing this file does not make a claim true — it only makes the graph fail.
 
 schema_version: "1.0"
-generated_at: "2026-12-09T04:50:32Z"
+generated_at: "2026-12-09T05:13:43Z"
 
 edges:
   # test-file-naming-convention
   - from: UNIT-CORE-0004
     relation: tests
     to: extensions/openup/scripts/python/openup_model.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-CORE-0007
+    relation: tests
+    to: extensions/openup/scripts/python/bootstrap.py
     provenance: derived
     derived_by: test-file-naming-convention
   - from: UNIT-DRV-0001
@@ -132,6 +137,11 @@ edges:
     provenance: derived
     derived_by: wbs-iteration-field
   - from: WBS-1.1.4.5
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.6
     relation: belongs-to
     to: ITER-C-04
     provenance: derived
