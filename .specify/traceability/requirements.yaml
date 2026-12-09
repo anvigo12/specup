@@ -153,6 +153,30 @@ artifacts:
     # recovered — ID-GRAMMAR.md is where it was authored, and citing specup.md for it would
     # claim a normative basis that does not exist.
 
+  - id: REQ-TRACE-0004
+    type: requirement
+    title: "An artifact entry in a registry store that does not conform to the artifact schema must cause a failure"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: extensions/openup/schemas/ID-GRAMMAR.md
+    cites:
+      - document: "extensions/openup/schemas/ID-GRAMMAR.md"
+        clause: "the status paragraph at the top"
+        value: "Schemas in this directory enforce it; validators reject anything outside it."
+    # PR-08 of .claude/plans/production-readiness.md. The maintainer approved the wording before
+    # it was registered. The check is ART-000 in validate_trace.py, which follows the schema
+    # check of each other store: a FAIL check, exit 1, in the validator that owns the store.
+    #
+    # The registry was the one store that nothing read against its schema, and the sentence
+    # cited says validators reject anything outside the grammar. Running the check found one
+    # test that registered an artifact at IMPLEMENTED with no approval, and the schema requires
+    # one. The three registries in this repository conform.
+    #
+    # The schema takes a source path as an id, so an id with a misspelt prefix, such as
+    # `RQ-AUTH-0001`, is a valid id to it. The check does not catch that. It does not compare
+    # an id with the type of the entry either.
+
   - id: REQ-DONE-0001
     type: requirement
     title: "A work item is done only when the graph computes it done, never when a status field says so"
@@ -539,7 +563,7 @@ artifacts:
         clause: "§1, the `--out` flag"
         value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
     # The digest is the SHA-256 of the bytes of those files, joined in the order listed. With
-    # one file it is the digest `sha256sum` prints for that file.
+    # one file, it is the digest `sha256sum` prints for that file.
 
   - id: NON-FR-CORE-0009
     type: non-functional-requirement
@@ -555,6 +579,32 @@ artifacts:
     # Two records are written before a root or a YAML reader exists: the record for an argument
     # error and the record for a missing PyYAML. They carry no envelope. Every other verdict does,
     # including the ERROR record of a run that could not be evaluated.
+
+  - id: NON-FR-CORE-0010
+    type: non-functional-requirement
+    title: "An unknown configuration key must cause a failure"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§11, the opening"
+        value: "Every setting below is read by something. Nothing in this file is decorative."
+    # PR-08 of .claude/plans/production-readiness.md. The plan offers the wording and the
+    # maintainer accepted it before it was registered. The maintainer also chose where it holds:
+    # at load, in every command that reads the configuration. The run ends at exit 2 and names the
+    # key with the id CFG-001, as an invalid YAML file does. Exit 2 is right, because a run that
+    # cannot say what its configuration is has not been evaluated.
+    #
+    # Measured before the change, as the plan records: `high_exposure_threshold` misspelt as
+    # `high_exposure_treshold: 0.99` left `validate_risk.py` at exit 0, and it reported the
+    # threshold as 0.4. The key was ignored in silence.
+    #
+    # The schema names keys and never values. A value of the wrong type still reaches the code that
+    # reads it. A gate id is open, because a project may define its own gates, and only the two
+    # keys of a gate are named. The `contracts` block is read by nothing today. The schema names
+    # its keys so that a project can declare them.
 
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
@@ -746,6 +796,26 @@ artifacts:
     status: REVIEW
     owner: "maintainer"
     source: tests/test_verdict_envelope.py
+
+  - id: UNIT-CORE-0006
+    type: unit-test
+    title: "An unknown configuration key ends every command that reads the configuration (44 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_config_schema.py
+    # Reads the loader against the schema through `jsonschema`, as a second reading, so the test
+    # does not agree with the loader only because they share an author. It also fails when the
+    # schema names a key that appears in no script, apart from `contracts` and `schema_version`.
+    # That is a search for the quoted key and not a proof that the key is used.
+
+  - id: UNIT-TRACE-0001
+    type: unit-test
+    title: "An artifact entry that does not conform to the artifact schema fails ART-000 (23 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_trace.py
+    # Named after the module, so `test-file-naming-convention` derives the `tests` edge. It runs
+    # the check through the command, through the release gate and through the audit.
 
   # -- evidence --------------------------------------------------------------------------
   #

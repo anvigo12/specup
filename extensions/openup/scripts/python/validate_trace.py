@@ -80,6 +80,19 @@ def validate(args: Any) -> Verdict:
     record(verdict, "TRC-000", schema_failures,
             f"all {len(graph.raw_stores)} traceability store(s) conform to traceability.schema.json")
 
+    # ART-000 — every artifact entry conforms to artifact.schema.json (REQ-TRACE-0004).
+    #
+    # The registry was never schema-checked. `additionalProperties` is true on an artifact, so a
+    # note or a `cites` list is fine. What fails is an entry with no title, a type that is not in
+    # the closed set, a status that is not a governance state, or an id no pattern admits.
+    # Reported for every entry at once, as TRC-000 does for every store.
+    registry_failures: list[str] = []
+    for artifact_id, artifact in sorted(graph.artifacts.items()):
+        registry_failures += [f"{artifact_id}: {err}"
+                              for err in schema_errors(artifact, "artifact.schema.json")]
+    record(verdict, "ART-000", registry_failures,
+           f"all {len(graph.artifacts)} artifact entries conform to artifact.schema.json")
+
     # TRC-001 — duplicate triples across merged stores
     if graph.duplicate_edges:
         verdict.fail(

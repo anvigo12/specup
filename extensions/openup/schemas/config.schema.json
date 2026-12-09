@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specup.dev/schemas/config.schema.json",
+  "title": "SpecUP configuration",
+  "description": "The keys openup-config.yml may hold, and no others (NON-FR-CORE-0010). A key this schema does not name ends the run at exit 2 with the id CFG-001, so a misspelt threshold can no longer be ignored in silence. The schema names KEYS. It constrains no value yet: a key with an empty schema accepts anything, and a value of the wrong type is still found by the code that reads it. The loader checks keys with the standard library alone, so a machine that has only PyYAML can still load a configuration.",
+
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {},
+
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "phase": {}, "iteration": {} }
+    },
+
+    "wbs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "depth_policy": {},
+        "never_terminal_above": {},
+        "max_children_warn": {},
+        "store": {}
+      }
+    },
+
+    "risk": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "high_exposure_threshold": {},
+        "critical_exposure_threshold": {},
+        "require_mitigation_at_or_above": {},
+        "require_verification_at_or_above": {},
+        "require_residual_reduction": {},
+        "store": {}
+      }
+    },
+
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "stores": {} }
+    },
+
+    "approvals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "allowed_signers": {}, "require_witness_at_or_above": {} }
+    },
+
+    "docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "enforce": {}, "max_docstring_lines": {} }
+    },
+
+    "traceability": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stores": {},
+        "perimeter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "include": {}, "exclude": {} }
+        },
+        "coverage_thresholds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "forward": {}, "backward": {} }
+        },
+        "baseline_min_provenance": {}
+      }
+    },
+
+    "gherkin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "features_glob": {},
+        "require_ac_tag": {},
+        "require_requirement_tag": {},
+        "require_scenario_per_ac": {}
+      }
+    },
+
+    "testing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "stem_suffixes": {}, "stem_prefixes": {} }
+    },
+
+    "contracts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "openapi_glob": {},
+        "asyncapi_glob": {},
+        "microcks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "enabled": {} }
+        }
+      }
+    },
+
+    "gates": {
+      "type": "object",
+      "description": "A map from a gate id to the phase it closes and the conditions it checks. Any gate id is accepted. Only the two keys of a gate are named.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "phase": {}, "conditions": {} }
+      }
+    },
+
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "fail_on": {} }
+    }
+  }
+}

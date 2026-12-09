@@ -37,6 +37,8 @@
         implements `REQ-GATE-0006`, `NON-FR-CORE-0004`
       - **`WBS-1.1.4.4`** Bind evidence and every verdict to the commit they describe — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
         implements `REQ-GATE-0007`, `REQ-GATE-0008`, `NON-FR-CORE-0005`, `NON-FR-CORE-0006`, `NON-FR-CORE-0007`, `NON-FR-CORE-0008`, `NON-FR-CORE-0009`
+      - **`WBS-1.1.4.5`** Refuse a configuration key and a registry entry that the schemas do not name — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-TRACE-0004`, `NON-FR-CORE-0010`
 
 ## Declared early termination (semantic policy)
 
@@ -53,3 +55,4 @@
 - `WBS-1.1.4.2` — The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here would go stale.
 - `WBS-1.1.4.3` — The steps are in .claude/plans/production-readiness.md under PR-17. A copy of them here would go stale.
 - `WBS-1.1.4.4` — The steps are in .claude/plans/production-readiness.md under PR-03. A copy of them here would go stale.
+- `WBS-1.1.4.5` — The steps are in .claude/plans/production-readiness.md under PR-08. A copy of them here would go stale.

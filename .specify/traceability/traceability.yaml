@@ -66,6 +66,10 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-TRACE-0004
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-DONE-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -170,6 +174,10 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: NON-FR-CORE-0010
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: NON-FR-DOCS-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -199,6 +207,10 @@ edges:
   - from: extensions/openup/scripts/python/validate_trace.py
     relation: implements
     to: REQ-TRACE-0002
+    provenance: asserted
+  - from: extensions/openup/scripts/python/validate_trace.py
+    relation: implements
+    to: REQ-TRACE-0004
     provenance: asserted
 
   # Two modules, one obligation. derivers.py holds the rules and derive_edges.py is the
@@ -358,6 +370,10 @@ edges:
   - from: extensions/openup/scripts/python/openup_model.py
     relation: implements
     to: NON-FR-CORE-0009
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0010
     provenance: asserted
 
   # The only obligation implemented by work rather than by code. There is no module that
@@ -652,4 +668,19 @@ edges:
   - from: UNIT-CORE-0005
     relation: verifies
     to: NON-FR-CORE-0009
+    provenance: asserted
+
+  # -- the configuration schema and the registry check, under ITER-C-04 -------------------
+  #
+  # UNIT-CORE-0006 is named after the behaviour: no module is called `config_schema`, so the
+  # `tests` edge is not derived. UNIT-TRACE-0001 is named after validate_trace.py, so its edge
+  # is. The code for the first is in openup_model.py and for the second in validate_trace.py.
+
+  - from: UNIT-CORE-0006
+    relation: verifies
+    to: NON-FR-CORE-0010
+    provenance: asserted
+  - from: UNIT-TRACE-0001
+    relation: verifies
+    to: REQ-TRACE-0004
     provenance: asserted

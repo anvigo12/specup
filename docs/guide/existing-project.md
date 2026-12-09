@@ -213,11 +213,12 @@ artifacts:
     status: DRAFT
 ```
 
-The top-level key is `artifacts`, `type` is required, and the state field is `status`. This
-registry is **not** schema-validated, so every one of those is silent when wrong: a document
+The top-level key is `artifacts`, `type` is required, and the state field is `status`. Each
+entry is checked against `artifact.schema.json` (`ART-000`), so an entry with no `type`, or a
+`status` that is not a governance state, fails. The top-level key is not checked: a document
 under `requirements:` loads as an empty registry and the audit reports zero requirements
-rather than an error. Read a coverage figure of `{"edges": 0}` after recovery as a shape
-problem before assuming the edges are missing.
+rather than an error. `ART-000` does not run on a graph with no edges. Read a coverage figure
+of `{"edges": 0}` after recovery as a shape problem before assuming the edges are missing.
 
 **Note the state.** `REVIEW`, not `APPROVED`, even though the code has been in production for
 years. Two different objects are in play: the behaviour is shipped, and the sentence
@@ -353,7 +354,7 @@ forever:
     note: "Rewrite scheduled Q2; interim manual verification in place."
 ```
 
-Unlike the artifact registry, the risk register **is** schema-validated and refuses unknown
+The risk register is schema-validated and, unlike an artifact entry, refuses unknown
 keys, so `approved_by`, `date` or `rationale` here fails `RISK-000` outright. The three fields
 are `by`, `at` (RFC 3339) and the optional `note` and `commit` — the same `approval` shape
 used everywhere else, which is why `validate_approvals.py` can check a risk acceptance with

@@ -474,18 +474,68 @@ def config_file(root: pathlib.Path) -> pathlib.Path | None:
     return None
 
 
+def _config_schema() -> dict[str, Any]:
+    """The configuration schema, read with the standard library. Raise GraphError if it cannot be."""
+    try:
+        return json.loads((SCHEMA_DIR / "config.schema.json").read_text())
+    except (OSError, ValueError) as exc:
+        raise GraphError(f"cannot read config.schema.json: {exc}") from exc
+
+
+def unknown_keys(document: Any, schema: dict[str, Any],
+                 path: str = "") -> list[tuple[str, list[str]]]:
+    """Every key of `document` that `schema` does not name, with the keys that are allowed there.
+
+    Implements NON-FR-CORE-0010. It reads `properties` and `additionalProperties` of a JSON
+    Schema and nothing else, so it needs no library beyond the standard one. A key is unknown
+    when its mapping forbids extras and does not name it. Does NOT check a value's type, and
+    does NOT descend into a value that is not a mapping: the code that reads the value finds
+    that, and a schema that names only keys is the one the maintainer approved.
+    """
+    if not isinstance(document, dict) or not isinstance(schema, dict):
+        return []
+    named = schema.get("properties", {})
+    extra = schema.get("additionalProperties", True)
+    found: list[tuple[str, list[str]]] = []
+    for key, value in document.items():
+        dotted = f"{path}.{key}" if path else str(key)
+        if key in named:
+            child = named[key]
+        elif isinstance(extra, dict):
+            child = extra
+        elif extra is False:
+            found.append((dotted, sorted(str(name) for name in named)))
+            continue
+        else:
+            continue
+        found += unknown_keys(value, child, dotted)
+    return found
+
+
 def load_config(root: pathlib.Path) -> dict[str, Any]:
     """Merge the defaults with ONE configuration file. Read no other layer.
 
-    Implements NON-FR-CORE-0004. The file is the one `config_file` names. A machine-local
-    file such as `openup-config.local.yml` is not read, whatever it holds. Before this, such a
-    file could replace the conditions of a gate with an empty list, and the gate passed. Nobody
-    reviewed the file, because it was not tracked, and a continuous-integration run never saw it.
+    Implements NON-FR-CORE-0004 and NON-FR-CORE-0010. The file is the one `config_file` names. A
+    machine-local file such as `openup-config.local.yml` is not read, whatever it holds. Before
+    this, such a file could replace the conditions of a gate with an empty list, and the gate
+    passed. Nobody reviewed the file, because it was not tracked, and a continuous-integration
+    run never saw it.
 
-    Does NOT warn about a stray local file. Nothing reads it, so it changes nothing.
+    A key that `config.schema.json` does not name ends the run with a GraphError, exit 2, and the
+    id CFG-001. Before this, `high_exposure_treshold: 0.99` was ignored in silence and the
+    threshold stayed at 0.4. Does NOT warn about a stray local file, because nothing reads it,
+    and does NOT check the type of a value.
     """
     found = config_file(root)
-    return _deep_merge(DEFAULT_CONFIG, load_yaml(found)) if found else DEFAULT_CONFIG
+    if found is None:
+        return DEFAULT_CONFIG
+    document = load_yaml(found)
+    unknown = unknown_keys(document, _config_schema())
+    if unknown:
+        raise GraphError(f"{found}: CFG-001: " + "; ".join(
+            f"unknown configuration key `{dotted}` (the keys allowed there are: "
+            f"{', '.join(allowed) or 'none'})" for dotted, allowed in unknown))
+    return _deep_merge(DEFAULT_CONFIG, document)
 
 
 # --------------------------------------------------------------------------
@@ -950,15 +1000,16 @@ def approval_hash(graph: "Graph", edge: Edge) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SCHEMA_DIR,
-                  definition: str | None = None) -> list[str]:
-    """Validate an instance against one of the SpecUP schemas.
+# A validator is built once per (directory, schema, definition) and reused. Building one reads
+# every schema in the directory and builds a registry, and the artifact check asks for one
+# validator once per artifact.
+_VALIDATORS: dict[tuple[str, str, str | None], Any] = {}
 
-    Cross-file ``$ref``s are resolved by registering every schema in the directory under
-    both its ``$id`` and its bare filename, which is the form the relative refs use. With a
-    `definition`, the instance is checked against that entry of the schema's `$defs`, which is
-    how one file holds several record shapes.
-    """
+
+def _schema_validator(schema_name: str, schema_dir: pathlib.Path, definition: str | None) -> Any:
+    key = (str(schema_dir), schema_name, definition)
+    if key in _VALIDATORS:
+        return _VALIDATORS[key]
     try:
         from jsonschema import Draft202012Validator
         from referencing import Registry, Resource
@@ -976,7 +1027,20 @@ def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SC
     schema = json.loads((schema_dir / schema_name).read_text())
     if definition is not None:
         schema = {"$ref": f"{schema['$id']}#/$defs/{definition}"}
-    validator = Draft202012Validator(schema, registry=registry)
+    _VALIDATORS[key] = Draft202012Validator(schema, registry=registry)
+    return _VALIDATORS[key]
+
+
+def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SCHEMA_DIR,
+                  definition: str | None = None) -> list[str]:
+    """Validate an instance against one of the SpecUP schemas.
+
+    Cross-file ``$ref``s are resolved by registering every schema in the directory under
+    both its ``$id`` and its bare filename, which is the form the relative refs use. With a
+    `definition`, the instance is checked against that entry of the schema's `$defs`, which is
+    how one file holds several record shapes.
+    """
+    validator = _schema_validator(schema_name, schema_dir, definition)
 
     messages = []
     for error in sorted(validator.iter_errors(instance), key=lambda e: list(e.path)):

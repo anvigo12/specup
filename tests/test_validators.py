@@ -783,10 +783,14 @@ def test_an_e2e_test_verifies_a_requirement_like_any_other_test(project):
 
     A grammar entry nothing admits at either end is a name, not a type — the state
     ID-GRAMMAR.md calls "reserved but unmodelled" and warns against reading as support.
+
+    The entry carries an approval because `IMPLEMENTED` requires one. It was registered without
+    one until ART-000 began to read the registry, and the assertion is unchanged.
     """
     project.artifacts(lambda d: d["artifacts"].append({
         "id": "E2E-AUTH-0031", "type": "e2e-test", "title": "Enrolment journey, end to end",
         "status": "IMPLEMENTED", "owner": "qa-team",
+        "approvals": [{"by": "qa-lead", "at": "2026-09-10T09:00:00Z"}],
     }))
     project.add_edge(**{"from": "E2E-AUTH-0031", "relation": "verifies",
                         "to": "REQ-AUTH-0014", "provenance": "asserted"})

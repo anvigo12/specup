@@ -31,8 +31,8 @@ task            # list everything
 
 | Task | What it runs |
 |---|---|
-| `task test` | the suite under `.venv-core`, with no spec-kit — 726 passed, 19 skipped |
-| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 745 passed |
+| `task test` | the suite under `.venv-core`, with no spec-kit — 793 passed, 19 skipped |
+| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 812 passed |
 | `task test:both` | both, in order |
 
 The two suites are not redundant, and `test:both` is the one to run before pushing. Nineteen

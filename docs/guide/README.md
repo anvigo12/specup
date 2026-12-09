@@ -384,7 +384,7 @@ Every one is backed by a validator you can run yourself. Nothing is agent-only:
 |---|---|---|
 | `validate_wbs.py` | 12 | level/id agreement, parentage, single root, depth policy, reference resolution, dependency cycles |
 | `validate_risk.py` | 8 | exposure arithmetic, residual reduction, mitigation and verification for high risks |
-| `validate_trace.py` | 13 | endpoint resolution, relation legality, duplicates, cycles, coverage, orphans, provenance floor, derivation reproducibility, scenario coverage |
+| `validate_trace.py` | 15 | endpoint resolution, relation legality, duplicates, cycles, coverage, orphans, provenance floor, derivation reproducibility, scenario coverage, and the shape of each registry entry |
 | `derive_edges.py` | 4 | what the derivation rules recover; `--write` regenerates the derived store |
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
 | `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and what its overlays change |
@@ -403,6 +403,10 @@ path a workflow runs are the same string** — there is no second thing to keep 
 `.specify/extensions/openup/openup-config.yml`. Every threshold there is referenced by a
 validator; nothing in it is decorative. It is the only configuration file read: there is no
 machine-local override, so a value that decides a verdict is always in a tracked file.
+
+A key that `config.schema.json` does not name ends the run at exit `2`, with the id `CFG-001`. A
+misspelt threshold is an error and not a setting that nothing reads. The schema names keys and
+does not check values.
 
 The settings you are most likely to change on adoption:
 

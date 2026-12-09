@@ -97,7 +97,6 @@ gates:
       - enforcement_intact
 
 audit:
-  report_provenance_mix: true
   fail_on:
     - broken_references
     - orphan_requirements

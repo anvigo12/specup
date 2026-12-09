@@ -50,7 +50,7 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `init_openup.py` | Scaffolds the governance tree | `0` `2` |
 | `validate_wbs.py` | 12 checks on the work breakdown structure | `0` `1` `2` |
 | `validate_risk.py` | 8 checks on the risk register | `0` `1` `2` |
-| `validate_trace.py` | 14 checks on the traceability graph | `0` `1` `2` |
+| `validate_trace.py` | 15 checks on the traceability graph and the artifact registry | `0` `1` `2` |
 | `validate_done.py` | 6 checks — the Definition of Done, computed | `0` `1` `2` |
 | `validate_context.py` | 4 checks on the `AGENTS.md` / `index.md` / `SKILL.md` hierarchy | `0` `1` `2` |
 | `validate_approvals.py` | 6 checks tying an approval to a person git can verify | `0` `1` `2` |
@@ -91,7 +91,7 @@ No command ends with an uncaught exception, because Python reports one as exit `
 
 | Kind | The verdict says | Whose problem |
 |---|---|---|
-| A refusal the command has a message for — invalid YAML, a store of the wrong shape, a duplicate id | `error`, naming the file, and the key and index where there are any | Yours. Fix the file |
+| A refusal the command has a message for — invalid YAML, a store of the wrong shape, a duplicate id, an unknown configuration key | `error`, naming the file, and the key and index where there are any | Yours. Fix the file |
 | Anything else | `error` with the exception type, `where` with the file and line that raised it, and `"internal": true`. There is no traceback | SpecUP's. Report it |
 
 In code this is one function, `guarded()` in `openup_model.py`: a `GraphError` or any other
@@ -459,8 +459,9 @@ Or, through the agent: `/speckit.openup.audit`, `/speckit.openup.gate`,
 
 Everything is a version-controlled file under `.specify/`. There is no database and no hidden
 state. Four JSON Schemas in `.specify/extensions/openup/schemas/` enforce the shapes of the
-stores, and a fifth, `evidence.schema.json`, enforces the shape of an evidence record
-([§7](#the-evidence-records));
+stores. A fifth, `evidence.schema.json`, enforces the shape of an evidence record
+([§7](#the-evidence-records)). A sixth, `config.schema.json`, names the keys of the
+configuration file ([§11](#11-configuration-reference)).
 [`ID-GRAMMAR.md`](../../extensions/openup/schemas/ID-GRAMMAR.md) beside them is the normative
 statement of identifiers, relations and provenance.
 
@@ -607,6 +608,11 @@ creates enters at `DRAFT`.
 `test-file-naming-convention` reads to derive the `tests` edge; for a `CONTRACT-*` it is the
 file `critical_contracts_defined` checks the existence of. An artifact with no `source` of its
 own inherits the registry file it was declared in.
+
+**Every entry is checked against the schema.** `validate_trace.py` runs `ART-000` over each entry
+and reports every entry that does not conform, with its id, all at once. The schema takes a
+source path as an id, so an id with a misspelt prefix, such as `RQ-AUTH-0001`, passes. The check
+does not compare an id with the `type` of its entry.
 
 ### 4.2 `.specify/wbs/wbs.yaml` — the work breakdown structure
 
@@ -1024,8 +1030,9 @@ computing coverage over nothing.
 
 ## 6. Check reference
 
-75 named checks across thirteen validators, plus `GATE-000`. Every one is listed here with what
-it checks, why it exists, and what to do when it fires.
+76 named checks across thirteen validators, plus `GATE-000`. Every one is listed here with what
+it checks, why it exists, and what to do when it fires. One more id, `CFG-001`, is not a check in
+a verdict. It ends a run before any check runs, and it is described at the end of this section.
 
 Severity is not uniform, and where it varies it is deliberate. The governing principle:
 **a missing thing warns; a misleading thing fails.** An absent context map is a gap in
@@ -1075,11 +1082,12 @@ over *open* risks only — a closed or accepted risk with no mitigation is a dec
 Booleans tell you whether you are compliant now; ratios tell you whether you are getting
 better.
 
-### `validate_trace.py` — 14 checks
+### `validate_trace.py` — 15 checks
 
 | Id | Sev | Checks | Why, and what to do |
 |---|---|---|---|
 | `TRC-000` | FAIL | Every store, **as written**, conforms to `traceability.schema.json` | Validates the parsed documents, not a reconstruction of them. Every store is reported at once, so one fix-validate cycle does not become five |
+| `ART-000` | FAIL | Every artifact entry in the registry stores conforms to `artifact.schema.json` | The registry was the one store that nothing read against its schema. Every entry is reported at once, and the evidence starts with its id. Fix the field the evidence names. The check does not run on a graph with no edges: the command stops at `TRC-000` |
 | `TRC-001` | FAIL | No duplicate `(from, relation, to)` across merged stores | Two copies of an edge are two things that can diverge |
 | `TRC-002` | FAIL | Both endpoints resolve (unless `status: broken`) | A dangling id or a deleted file. This is the check that catches a rename |
 | `TRC-003` | FAIL | The relation is legal for its endpoint types | `implements` from a Risk to a Contract fails rather than landing quietly |
@@ -1402,6 +1410,28 @@ the exit code and gives the caller something to parse.
 `GATE-000` fires when the gate name is not in config, and lists the configured gates. It also
 fires when the gate has no conditions, because a gate that checks nothing is not a gate.
 Otherwise each condition becomes a check named after itself. See [§7](#7-gates).
+
+### `CFG-001` — an unknown configuration key
+
+`CFG-001` is not a check in a verdict. It ends the run. Every command that loads
+`openup-config.yml` reads the file against `config.schema.json`. A key that the schema does not
+name stops the run at exit `2`, before any check runs. The message names the file, every unknown
+key with its dotted path, and the keys that are allowed at that place. This is the output of
+`validate_risk.py` on a copy of the fixture with `high_exposure_threshold` misspelt, with the
+project path shortened:
+
+```
+ERROR: <root>/.specify/extensions/openup/openup-config.yml: CFG-001: unknown configuration key `risk.high_exposure_treshold` (the keys allowed there are: critical_exposure_threshold, high_exposure_threshold, require_mitigation_at_or_above, require_residual_reduction, require_verification_at_or_above, store)
+```
+
+The exit code is `2` and not `1`, because a run that cannot say what its configuration is has
+not been evaluated. Before this check, that misspelt key left `validate_risk.py` at exit `0`, and
+it reported the threshold as `0.4`.
+
+The schema names keys and never values. A value of the wrong type is a known key, so `CFG-001`
+does not find it. A gate id is open, because a project may define its own gates, and each gate
+may hold `phase` and `conditions` only. The keys under `contracts` are named so that a project can
+declare them. Nothing reads them ([§13](#13-what-specup-does-not-do)).
 
 ---
 
@@ -1981,6 +2011,11 @@ tracked file changed, so a local verdict and a CI verdict could disagree with no
 you have one, move the values you still need into `openup-config.yml`, where a reviewer sees
 the change.
 
+**An unknown key ends the run.** `config.schema.json` names every key the file may hold. A key
+it does not name stops every command that loads the file, at exit `2`, with the id `CFG-001`
+([§6](#cfg-001--an-unknown-configuration-key)). A misspelt threshold is now an error. It used to
+be a threshold that nothing read.
+
 **List-valued keys replace rather than merge.** If you write your own
 `perimeter.exclude`, you replace the shipped list entirely — you do not add to it. This is
 the reason `GOVERNANCE_FILES` is hard-coded rather than being a config default.
@@ -2133,6 +2168,8 @@ next to it:
 | `DOD-004` fails | A mitigation is done but the risk was never reassessed | Update `residual_probability`/`residual_impact` from what the evidence showed |
 | A condition is "declared but not implemented" | Config names a condition `evaluate_gate.py` does not define | Implement it, or remove it from config. It fails closed by design |
 | `GATE-000` fails with "has no conditions" | The gate lists no conditions, or the key is missing or empty | List at least one condition under `gates.<id>.conditions`. Do not delete a condition to make a gate pass |
+| A command exits `2` and names `CFG-001` | The configuration holds a key that `config.schema.json` does not name. The usual cause is a misspelt key | Correct the key. The message lists the keys that are allowed at that place. Do not delete a key that you meant to set |
+| `ART-000` fails | An artifact entry does not conform to `artifact.schema.json`: a missing `title`, a `type` or `status` outside its list, or a state from `BASELINED` on with no `approvals` or no `owner` | Fix the field that the evidence names. The evidence starts with the id of the entry |
 | A value in `openup-config.local.yml` has no effect | That file is not read | Move the value into `openup-config.yml`, as a change a reviewer sees |
 | `enforcement_intact` fails and names a file under `.specify/workflows/overlays/` | An overlay removes or replaces a step that stops a failed gate, or inserts a step between the evaluation and its branch | Remove that edit from the overlay. Do not change the check. [§8](#the-workflow-layer-cannot-protect-itself) lists the places an overlay may insert a step |
 | `enforcement_intact` fails and names a `workflow.yml` | The installed workflow lost a gate step, or a step no longer does what it did | Restore the step from the shipped workflow file |
@@ -2160,6 +2197,10 @@ thing it was built to prevent.
   `MICROCKS-TEST-*` ids and the `validates` relation are reserved in the grammar so nothing has
   to be renamed later. If you need API conformance today, that is a gap to fill yourself, not a
   feature to configure.
+- **The configuration schema names keys and does not check values.** A `high_exposure_threshold`
+  set to the text `high` is a known key with a value of the wrong type. `CFG-001` does not find
+  it. What happens next depends on the code that reads the value. `ART-000` has a similar edge:
+  it accepts any source path as an id, so a misspelt id prefix passes.
 - **Gherkin binds but does not run.** `.feature` files are parsed, tags are read, and
   `executes` edges are derived. `acceptance_scenarios_passing` reads
   `.specify/evidence/acceptance-results.json`. The record must conform to the evidence schema

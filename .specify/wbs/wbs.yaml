@@ -438,3 +438,22 @@ nodes:
       - NON-FR-CORE-0007
       - NON-FR-CORE-0008
       - NON-FR-CORE-0009
+
+  - id: WBS-1.1.4.5
+    name: "Refuse a configuration key and a registry entry that the schemas do not name"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-08. A copy of them here
+      would go stale.
+    # Two of the three steps of PR-08: the configuration schema with CFG-001, and ART-000. Not
+    # here: one glob dialect, announced a release early by CFG-002. The plan's milestone table
+    # puts the schemas in M1 and the rest of PR-08 in M2. Nothing is built for it.
+    requirements:
+      - REQ-TRACE-0004
+      - NON-FR-CORE-0010

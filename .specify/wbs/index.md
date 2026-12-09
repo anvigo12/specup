@@ -15,7 +15,7 @@
 
 ## Purpose
 
-SpecUP's own plan. Nineteen nodes, one phase, four iterations, every leaf terminating at
+SpecUP's own plan. Twenty nodes, one phase, four iterations, every leaf terminating at
 level 4 with a recorded reason.
 
 ## Shape
@@ -39,13 +39,14 @@ WBS-1                 SpecUP                                   L1  in-progress
         ├── WBS-1.1.4.1   every unevaluated run exits 2        L4  in-progress
         ├── WBS-1.1.4.2   workflow enforcement is checked      L4  in-progress
         ├── WBS-1.1.4.3   an empty gate and a local file       L4  in-progress
-        └── WBS-1.1.4.4   evidence and verdicts name a commit  L4  in-progress
+        ├── WBS-1.1.4.4   evidence and verdicts name a commit  L4  in-progress
+        └── WBS-1.1.4.5   schemas refuse a key and an entry    L4  in-progress
 ```
 
 ## Two things a reader should not have to discover
 
 **No node reaches level 7, and that is declared rather than omitted.** `depth_policy` is
-`semantic`, so a leaf above level 7 must carry a `terminal_reason`, and all thirteen do.
+`semantic`, so a leaf above level 7 must carry a `terminal_reason`, and all fourteen do.
 `specup.md` §18 read literally wants every leaf at level 7; §65 says not to write seven levels
 of narrative. Decomposing "write one validator" into a task tree would produce six levels of
 restatement, and the reason is on the node rather than in a commit message.

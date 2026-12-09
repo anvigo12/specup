@@ -211,7 +211,7 @@ workflow step.
 | `init_openup.py` | 3 | what the scaffold created, what it left alone, and whether the views rendered |
 | `validate_wbs.py` | 12 | level/id agreement, parentage, single root, depth policy, reference resolution, dependency cycles |
 | `validate_risk.py` | 8 | exposure arithmetic, residual reduction, mitigation and verification for high risks, both-ends agreement |
-| `validate_trace.py` | 14 | endpoint resolution, relation type legality, duplicates, cycles, forward/backward coverage, orphans, provenance floor, **derivation reproducibility**, **approval binding**, scenario coverage |
+| `validate_trace.py` | 15 | endpoint resolution, relation type legality, duplicates, cycles, forward/backward coverage, orphans, provenance floor, **derivation reproducibility**, **approval binding**, scenario coverage, **the shape of each registry entry** |
 | `validate_done.py` | 6 | the Definition of Done, computed from the graph rather than declared |
 | `validate_approvals.py` | 6 | the approval matrix names somebody, approvers are named in it, and a declared commit exists and carries a signature this project trusts |
 | `validate_context.py` | 4 | the `AGENTS.md` / `index.md` / `SKILL.md` hierarchy, and that every id a context map names resolves |
@@ -500,7 +500,7 @@ an unwrapped command, and `specify preset remove` left nothing behind.
 specup.md                          the original design document (unchanged)
 extensions/openup/
   extension.yml                    manifest: 9 commands, 18 templates, 20 scripts
-  schemas/                         ID-GRAMMAR.md + 5 JSON Schemas
+  schemas/                         ID-GRAMMAR.md + 6 JSON Schemas
   scripts/python/                  the validators (~4,800 lines)
   templates/                       starter WBS, risk, traceability, vision, index,
                                    architecture + MADR ADR, the three binding standards,
@@ -512,7 +512,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             745 tests + fixtures
+tests/                             812 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -563,7 +563,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 726 passed, 19 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 793 passed, 19 skipped
 ```
 
 The 19 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
@@ -572,7 +572,7 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 745 passed
+.venv/bin/python -m pytest tests/ -q        # 812 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -611,6 +611,8 @@ engine would be worse than an honest skip.
 | `test_openup_model.py` | No machine-local file changes the configuration or a verdict, and the one file that is read still wins over the defaults |
 | `test_validate_evidence.py` | The evidence schema, the freshness check against HEAD and the perimeter, exit 2 without git, and the three conditions that read a record |
 | `test_verdict_envelope.py` | The seven fields every verdict states, with and without git, and in the ERROR record |
+| `test_config_schema.py` | An unknown configuration key ends every command that loads the file at exit 2, at every depth, and the schema names no key that appears in no script |
+| `test_validate_trace.py` | `ART-000`: an artifact entry that does not conform fails the command, the release gate and the audit |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
 `TRC-012`, the fail-closed path, the shell-injection rule, the wrap frontmatter rule, a
@@ -653,6 +655,11 @@ evidence fails two.
   is the ratchet that makes it fail. Two further limits stand: the trust root is only as good
   as the keys listed in it, and `approved_endpoints_hash` still proves only that an edge
   matches what was signed off (`TRC-013`), not that the signer read it.
+- **The configuration schema names keys and does not check values.** A key that
+  `config.schema.json` does not name ends the run at exit 2 with the id `CFG-001`. A known key
+  with a value of the wrong type is not found by it. `ART-000` accepts any source path as an id,
+  so a misspelt id prefix passes. One glob dialect for the perimeter and the stores, announced
+  one release early by a warning, is not built.
 - **An evidence record is checked for its shape and its commit, and not for its truth.** A
   person can write a record that conforms, names `HEAD` and says `passed`, and nothing can tell
   it from a real one. `EVD-002`, that every registered scenario is among the passed ones, is in
