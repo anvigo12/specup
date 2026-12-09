@@ -260,6 +260,25 @@ artifacts:
     # completed over a failing gate. The verdict file still said FAIL and nobody was asked.
     # This requirement does not stop that. It makes the verdict say that it happened.
 
+  - id: REQ-GATE-0006
+    type: requirement
+    title: "A gate that has no conditions must fail"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, the rules the implementation holds to"
+        value: "a check that silently disappears is the one you will never notice is gone"
+    # PR-17 of .claude/plans/production-readiness.md, with wording the maintainer accepted from
+    # the plan before it was registered. specup.md has nothing on an empty gate.
+    #
+    # Measured in the plan: a gate whose `conditions` was an empty list gave `status: PASS` and
+    # exit 0. A verdict is FAIL only when a check fails, so a gate with no checks cannot fail.
+    # The list is one key in one file, which makes it the cheapest thing in a gate to remove,
+    # and nothing else would notice that it was gone.
+
   - id: REQ-AUDIT-0001
     type: requirement
     title: "The governance state of a repository must be observable in one report rather than inferred from several"
@@ -401,6 +420,26 @@ artifacts:
     # of an earlier run: a PASS planted before a crashed gate was still there afterwards, and
     # the prompt pointed the person at it. The wording was approved by the maintainer before
     # it was registered, from PR-01 item 3 of .claude/plans/production-readiness.md.
+
+  - id: NON-FR-CORE-0004
+    type: non-functional-requirement
+    title: "A machine-local file must not change a threshold, a perimeter, or a gate condition"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§11, the one habit that matters"
+        value: "Lower a threshold only as a decision, never to make a run go green"
+    # An addition, as NON-FR-CORE-0002 is, and from PR-17 of the plan with wording the maintainer
+    # accepted before it was registered. The manual says a threshold is lowered as a decision
+    # and says nothing about a file that lowers one where nobody looks.
+    #
+    # Closed by removing the local layer. The plan offered two ways: list the keys a local file
+    # may not set, or remove the file. The maintainer chose removal, so this requirement holds
+    # by construction: `load_config` reads one file, and a local file is not read. The same
+    # choice removed the text that said the file was gitignored.
 
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
@@ -562,6 +601,22 @@ artifacts:
     status: REVIEW
     owner: "maintainer"
     source: tests/test_validate_workflows.py
+
+  - id: UNIT-GATE-0003
+    type: unit-test
+    title: "A gate that has no conditions fails (19 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_evaluate_gate.py
+
+  - id: UNIT-CORE-0004
+    type: unit-test
+    title: "No machine-local file changes the configuration or a verdict (28 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_openup_model.py
+    # Named after the module so that `test-file-naming-convention` derives the `tests` edge. Both
+    # new files in this change are named that way, and both edges are derived and not written.
 
   # -- evidence --------------------------------------------------------------------------
   #

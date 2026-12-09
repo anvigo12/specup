@@ -392,3 +392,24 @@ nodes:
     # them means changing that floor. The plan places the range with PR-07.
     requirements:
       - REQ-GATE-0005
+
+  - id: WBS-1.1.4.3
+    name: "Stop a file nobody reviews from emptying a gate"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-17. A copy of them here
+      would go stale.
+    # Three of the plan's six steps are here. Step 1, the empty gate, and step 3, removing the
+    # local layer, and step 5, the two documents. Step 2, a check that a local file sets no
+    # governance key, is not built: the maintainer chose step 3, and a layer that is not read
+    # needs no such check. Step 4, a verdict that names its configuration files, is shared with
+    # PR-03 and lands there. Step 6, weakening against the base branch, is PR-18.
+    requirements:
+      - REQ-GATE-0006
+      - NON-FR-CORE-0004

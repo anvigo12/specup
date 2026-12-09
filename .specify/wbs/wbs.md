@@ -33,6 +33,8 @@
         implements `NON-FR-CORE-0002`, `NON-FR-CORE-0003`, `REQ-GATE-0002`, `REQ-GATE-0003`, `REQ-GATE-0004`
       - **`WBS-1.1.4.2`** Fail a gate when a workflow no longer stops on it — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
         implements `REQ-GATE-0005`
+      - **`WBS-1.1.4.3`** Stop a file nobody reviews from emptying a gate — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-GATE-0006`, `NON-FR-CORE-0004`
 
 ## Declared early termination (semantic policy)
 
@@ -47,3 +49,4 @@
 - `WBS-1.1.3.1` — One decision with two candidate implementations, neither chosen. Decomposing before the choice would bake in an answer that has not been argued.
 - `WBS-1.1.4.1` — The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them here would go stale.
 - `WBS-1.1.4.2` — The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here would go stale.
+- `WBS-1.1.4.3` — The steps are in .claude/plans/production-readiness.md under PR-17. A copy of them here would go stale.

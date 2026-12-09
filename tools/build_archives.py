@@ -47,9 +47,7 @@ KINDS = {
 
 EXCLUDE_DIRS = {".git", "__pycache__", ".pytest_cache", ".ruff_cache"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo"}
-# Machine-local config must never ship: it would override the installed defaults
-# on someone else's machine with values from ours.
-EXCLUDE_NAMES = {".DS_Store", "openup-config.local.yml"}
+EXCLUDE_NAMES = {".DS_Store"}
 
 FIXED_TIMESTAMP = (1980, 1, 1, 0, 0, 0)
 

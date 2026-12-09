@@ -346,12 +346,13 @@ All four gates carry `enforcement_intact`. It fails when an installed workflow, 
 one, no longer stops on a failed gate. It records the change and does not prevent it: see
 [the operating manual](using-specup.md#the-workflow-layer-cannot-protect-itself).
 
-Two rules the implementation holds to:
+Three rules the implementation holds to:
 
 - **Absence of evidence is not evidence.** A missing test report or review record *fails* its
   condition. A gate that passed because a file was never written would be worse than no gate.
 - **Conditions fail closed.** A condition declared in config with no implementation, or one
   that raises, fails. It is never skipped.
+- **A gate with no conditions fails.** A gate that checks nothing would otherwise pass.
 
 Construction is iterative: the workflow fans out over ready work, selected risk-first by
 `select_work.py`, which applies the Definition of Ready and returns both the ready set and
@@ -398,8 +399,8 @@ path a workflow runs are the same string** — there is no second thing to keep 
 ## Configuration
 
 `.specify/extensions/openup/openup-config.yml`. Every threshold there is referenced by a
-validator; nothing in it is decorative. Machine-local overrides go in
-`openup-config.local.yml`, which is gitignored.
+validator; nothing in it is decorative. It is the only configuration file read: there is no
+machine-local override, so a value that decides a verdict is always in a tracked file.
 
 The settings you are most likely to change on adoption:
 

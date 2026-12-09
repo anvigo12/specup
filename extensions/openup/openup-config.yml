@@ -1,8 +1,9 @@
 # SpecUP / OpenUP extension configuration
 #
 # This file closes the values specup.md leaves undefined. Every threshold here is
-# referenced by a validator; nothing in this file is decorative. Project-local overrides
-# go in openup-config.local.yml (gitignored), per the Spec Kit extension config layering.
+# referenced by a validator; nothing in this file is decorative. This is the only configuration
+# file the validators read. A machine-local layer is not read, so every value that decides a
+# verdict is in a tracked file, and a change to one is a change a reviewer sees.
 
 schema_version: "1.0"
 

@@ -443,16 +443,24 @@ def _deep_merge(base: dict, overlay: dict) -> dict:
 
 
 def load_config(root: pathlib.Path) -> dict[str, Any]:
-    """Merge defaults < openup-config.yml < openup-config.local.yml."""
+    """Merge the defaults with ONE configuration file. Read no other layer.
+
+    Implements NON-FR-CORE-0004. The file is `.specify/extensions/openup/openup-config.yml`,
+    or the product copy under `extensions/openup/` when the project has none. A machine-local
+    file such as `openup-config.local.yml` is not read, whatever it holds. Before this, such a
+    file could replace the conditions of a gate with an empty list, and the gate passed. Nobody
+    reviewed the file, because it was not tracked, and a continuous-integration run never saw it.
+
+    Does NOT warn about a stray local file. Nothing reads it, so it changes nothing.
+    """
     config = DEFAULT_CONFIG
-    for name in ("openup-config.yml", "openup-config.local.yml"):
-        for candidate in (
-            root / ".specify" / "extensions" / "openup" / name,
-            root / "extensions" / "openup" / name,
-        ):
-            if candidate.is_file():
-                config = _deep_merge(config, load_yaml(candidate))
-                break
+    for candidate in (
+        root / ".specify" / "extensions" / "openup" / "openup-config.yml",
+        root / "extensions" / "openup" / "openup-config.yml",
+    ):
+        if candidate.is_file():
+            config = _deep_merge(config, load_yaml(candidate))
+            break
     return config
 
 

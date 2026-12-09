@@ -94,6 +94,10 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-GATE-0006
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-AUDIT-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -131,6 +135,10 @@ edges:
     to: BUS-OBJ-0001
     provenance: asserted
   - from: NON-FR-CORE-0003
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0004
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
@@ -190,6 +198,10 @@ edges:
   - from: extensions/openup/scripts/python/evaluate_gate.py
     relation: implements
     to: REQ-GATE-0001
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0006
     provenance: asserted
 
   # Two modules, one obligation, as REQ-TRACE-0003 has two. validate_workflows.py reads the
@@ -274,6 +286,10 @@ edges:
   - from: extensions/openup/scripts/python/openup_model.py
     relation: implements
     to: NON-FR-CORE-0003
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0004
     provenance: asserted
 
   # The only obligation implemented by work rather than by code. There is no module that
@@ -517,4 +533,19 @@ edges:
   - from: INTG-CORE-0001
     relation: verifies
     to: REQ-GATE-0005
+    provenance: asserted
+
+  # -- the empty gate and the local config layer, under ITER-C-04 -------------------------
+  #
+  # One test file for each requirement, and each is named after the module it exercises so
+  # that the `tests` edge is derived rather than written here. evaluate_gate.py holds the check
+  # for the empty gate. openup_model.py is where the local layer used to be read.
+
+  - from: UNIT-GATE-0003
+    relation: verifies
+    to: REQ-GATE-0006
+    provenance: asserted
+  - from: UNIT-CORE-0004
+    relation: verifies
+    to: NON-FR-CORE-0004
     provenance: asserted

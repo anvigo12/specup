@@ -1357,7 +1357,8 @@ the exit code and gives the caller something to parse.
 
 ### `evaluate_gate.py` — `GATE-000` plus one check per condition
 
-`GATE-000` fires only when the gate name is not in config, and lists the configured gates.
+`GATE-000` fires when the gate name is not in config, and lists the configured gates. It also
+fires when the gate has no conditions, because a gate that checks nothing is not a gate.
 Otherwise each condition becomes a check named after itself. See [§7](#7-gates).
 
 ---
@@ -1373,7 +1374,7 @@ python3 .specify/extensions/openup/scripts/python/evaluate_gate.py \
   --gate GATE-LIFECYCLE_ARCHITECTURE --json
 ```
 
-### Two rules the implementation holds to
+### Three rules the implementation holds to
 
 **Absence of evidence is not evidence.** A missing test report, review record or architecture
 baseline *fails* its condition. A gate that passed because a file was never written would be
@@ -1382,6 +1383,9 @@ worse than no gate at all.
 **Conditions fail closed.** A condition declared in config with no implementation fails, and
 says so. A condition that raises an exception fails, naming the exception. Neither is ever
 skipped — a check that silently disappears is the one you will never notice is gone.
+
+**A gate with no conditions fails.** A verdict is `FAIL` only when a check fails, so a gate with
+no checks would pass. `GATE-000` fails it and names the gate.
 
 ### `GATE-LIFECYCLE_OBJECTIVES` — Inception
 
@@ -1884,9 +1888,14 @@ afterwards if you did not.
 
 ## 11. Configuration reference
 
-`.specify/extensions/openup/openup-config.yml`. Machine-local overrides go in
-`openup-config.local.yml`, which is gitignored. Layering is
-defaults < `openup-config.yml` < `openup-config.local.yml`, merged deeply.
+`.specify/extensions/openup/openup-config.yml`. It is the only configuration file the
+validators read. They merge it deeply over built-in defaults and read no other layer.
+
+**There is no machine-local override file.** A file named `openup-config.local.yml` is not read,
+whatever it holds. Older versions read it. It could empty a gate or change a threshold while no
+tracked file changed, so a local verdict and a CI verdict could disagree with no sign of why. If
+you have one, move the values you still need into `openup-config.yml`, where a reviewer sees
+the change.
 
 **List-valued keys replace rather than merge.** If you write your own
 `perimeter.exclude`, you replace the shipped list entirely — you do not add to it. This is
@@ -2039,6 +2048,8 @@ next to it:
 | `DOD-001` fails | A node is `done` with no evidence | Record the evidence, or the node is not done |
 | `DOD-004` fails | A mitigation is done but the risk was never reassessed | Update `residual_probability`/`residual_impact` from what the evidence showed |
 | A condition is "declared but not implemented" | Config names a condition `evaluate_gate.py` does not define | Implement it, or remove it from config. It fails closed by design |
+| `GATE-000` fails with "has no conditions" | The gate lists no conditions, or the key is missing or empty | List at least one condition under `gates.<id>.conditions`. Do not delete a condition to make a gate pass |
+| A value in `openup-config.local.yml` has no effect | That file is not read | Move the value into `openup-config.yml`, as a change a reviewer sees |
 | `enforcement_intact` fails and names a file under `.specify/workflows/overlays/` | An overlay removes or replaces a step that stops a failed gate, or inserts a step between the evaluation and its branch | Remove that edit from the overlay. Do not change the check. [§8](#the-workflow-layer-cannot-protect-itself) lists the places an overlay may insert a step |
 | `enforcement_intact` fails and names a `workflow.yml` | The installed workflow lost a gate step, or a step no longer does what it did | Restore the step from the shipped workflow file |
 | `enforcement_intact` fails and names an overlay with an exception type | The overlay cannot be read: invalid YAML, a symlink, an `extends` that does not match its folder, or no edits | Fix or delete the overlay. `validate_workflows.py` run alone exits `2` with the same message |

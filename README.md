@@ -364,12 +364,13 @@ Four milestone gates, 29 condition declarations over 24 implementations, defined
 | `GATE-INITIAL_OPERATIONAL_CAPABILITY` | Construction | Is it built, covered, free of orphans, and actually done? |
 | `GATE-PRODUCT_RELEASE` | Transition | Can it be released and operated? |
 
-Two rules the implementation holds to:
+Three rules the implementation holds to:
 
 - **Absence of evidence is not evidence.** A missing test report or review record *fails* its
   condition. A gate that passed because a file was never written would be worse than no gate.
 - **Conditions fail closed.** A condition declared in config with no implementation, or one
   that raises, fails. It is never skipped.
+- **A gate with no conditions fails.** A gate that checks nothing would otherwise pass.
 
 ---
 
@@ -503,7 +504,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             567 tests + fixtures
+tests/                             614 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -554,7 +555,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 548 passed, 19 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 595 passed, 19 skipped
 ```
 
 The 19 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
@@ -563,7 +564,7 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 567 passed
+.venv/bin/python -m pytest tests/ -q        # 614 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -598,6 +599,8 @@ engine would be worse than an honest skip.
 | `test_engine_scenarios.py` | What the engine does with exit 0, 1 and 2, with an override, and with an overlay: the run goes on, pauses, fails, leaves a record, or completes over a verdict that names the overlay |
 | `test_record_override.py` | The override record, and the override step in each of the four workflows |
 | `test_validate_workflows.py` | The enforcement check: the protected steps, each overlay operation, and the installed workflow, with the gate reporting the file |
+| `test_evaluate_gate.py` | A gate with no conditions fails, however it was emptied, through the command, the release gate and the audit |
+| `test_openup_model.py` | No machine-local file changes the configuration or a verdict, and the one file that is read still wins over the defaults |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
 `TRC-012`, the fail-closed path, the shell-injection rule, the wrap frontmatter rule, a
@@ -669,11 +672,12 @@ evidence fails two.
   existence proof that the process terminates, and nothing more. The figures are in
   `.specify/traceability/index.md`.
 - **SpecUP's own audit fails, and the numbers are not flattering.** Backward coverage is 100%
-  over a perimeter its author chose, and **84% of its graph is `asserted`** — one person's
+  over a perimeter its author chose, and **82% of its graph is `asserted`** — one person's
   judgement, which no check can confirm. Its own `test-file-naming-convention` rule reproduces
-  exactly one of its edges, because SpecUP names test files after the behaviour under test
-  rather than after the module. `RISK-0003` records that; the Construction gate fails on
-  `acceptance_scenarios_passing`, and it is not being repaired by hand.
+  five of its edges and reports eight test files it cannot match, because SpecUP names most
+  test files after the behaviour under test rather than after the module. `RISK-0003` records
+  that; the Construction gate fails on `acceptance_scenarios_passing`, and it is not being
+  repaired by hand.
 
 ## License
 

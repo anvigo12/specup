@@ -409,6 +409,12 @@ def evaluate(gate_name: str, ctx: GateContext, depth: int = 0) -> Verdict:
         known = ", ".join(sorted(ctx.config.get("gates", {}))) or "none"
         verdict.fail("GATE-000", f"unknown gate '{gate_name}'", [f"configured gates: {known}"])
         return verdict
+    # REQ-GATE-0006. A verdict is FAIL only when a check fails, so a gate with no checks would
+    # pass. The conditions of a gate can be removed by one edit, and nothing else would notice.
+    if not spec.get("conditions"):
+        verdict.fail("GATE-000", f"gate '{gate_name}' has no conditions",
+                     [f"list at least one condition under gates.{gate_name}.conditions"])
+        return verdict
 
     ctx._depth = depth
     for name in spec.get("conditions", []):
