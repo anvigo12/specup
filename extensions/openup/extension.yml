@@ -221,6 +221,11 @@ provides:
       description: "Check that a docstring is the whole working context for the unit it documents"
       runtimes: [python]
 
+    - name: validate-workflows
+      file: scripts/python/validate_workflows.py
+      description: "Check that an installed OpenUP workflow still stops on a failed gate, and report its overlays"
+      runtimes: [python]
+
     - name: validate-done
       file: scripts/python/validate_done.py
       description: "Check the Definition of Done against the graph for every node claiming done"

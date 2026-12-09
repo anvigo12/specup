@@ -374,3 +374,21 @@ nodes:
       - REQ-GATE-0002
       - REQ-GATE-0003
       - REQ-GATE-0004
+
+  - id: WBS-1.1.4.2
+    name: "Fail a gate when a workflow no longer stops on it"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here
+      would go stale.
+    # PR-02 step 3 of the plan, named slots in the workflows, is NOT in this node. Slot steps
+    # exist from Spec Kit 1.0.5, and every workflow here declares 1.0.0 as its floor, so adding
+    # them means changing that floor. The plan places the range with PR-07.
+    requirements:
+      - REQ-GATE-0005

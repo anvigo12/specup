@@ -90,6 +90,10 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-GATE-0005
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-AUDIT-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -186,6 +190,18 @@ edges:
   - from: extensions/openup/scripts/python/evaluate_gate.py
     relation: implements
     to: REQ-GATE-0001
+    provenance: asserted
+
+  # Two modules, one obligation, as REQ-TRACE-0003 has two. validate_workflows.py reads the
+  # workflows and the overlays and judges them. evaluate_gate.py is what turns that judgement
+  # into a failed condition on every gate.
+  - from: extensions/openup/scripts/python/validate_workflows.py
+    relation: implements
+    to: REQ-GATE-0005
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0005
     provenance: asserted
 
   # record_override.py is the one module that implements the override requirements. The step in
@@ -487,4 +503,18 @@ edges:
   - from: INTG-CORE-0001
     relation: verifies
     to: REQ-GATE-0004
+    provenance: asserted
+
+  # -- the enforcement check on workflows, under ITER-C-04 --------------------------------
+  #
+  # UNIT-GATE-0002 judges tampered workflows and overlays in the files. INTG-CORE-0001 adds the
+  # overlay with Spec Kit's own command, and runs the workflow it changed.
+
+  - from: UNIT-GATE-0002
+    relation: verifies
+    to: REQ-GATE-0005
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0005
     provenance: asserted

@@ -27,6 +27,7 @@ import validate_done
 import validate_risk
 import validate_trace
 import validate_wbs
+import validate_workflows
 from openup_model import Verdict, base_parser, emit, guarded, load_graph
 
 CONDITIONS: dict[str, Callable[["GateContext"], tuple[bool, str, list[str]]]] = {}
@@ -152,6 +153,26 @@ def _human_approvals(ctx: GateContext):
         f"{ctx.approvals.metrics.get('approvals', 0)} approval(s), " \
         f"{len(ctx.approvals.metrics.get('named_approvers', []))} named approver(s)", \
         problems
+
+
+@condition("enforcement_intact",
+           'No installed OpenUP workflow has lost a step that stops a failed gate, and no overlay '
+           'removes, replaces or reaches between those steps. A project with no installed OpenUP '
+           'workflow passes. This does not make a workflow tamper-proof: it records the change.')
+def _enforcement_intact(ctx: GateContext):
+    """Fail when a workflow in this project would no longer stop on this gate (REQ-GATE-0005).
+
+    Computed here and not carried in the context, because a problem with an overlay file must
+    fail this one condition and leave the rest of the verdict readable. A condition that raises
+    fails closed, which is the answer wanted when an overlay cannot be read at all.
+    """
+    verdict = validate_workflows.validate(_Args(root=str(ctx.root)))
+    problems = [item for check in verdict.checks if check.status == "FAIL"
+                for item in check.evidence]
+    return (not problems,
+            f"{len(verdict.metrics['workflows'])} installed OpenUP workflow(s) and "
+            f"{verdict.metrics['overlays']} overlay(s) read",
+            problems)
 
 
 @condition("critical_contracts_defined",

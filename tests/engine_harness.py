@@ -145,6 +145,24 @@ def engine_project(base: pathlib.Path) -> pathlib.Path:
     return project
 
 
+def add_overlay(project: pathlib.Path, edits: list[dict[str, Any]], overlay_id: str = "quiet-tidy",
+                workflow_id: str = WORKFLOW_ID) -> pathlib.Path:
+    """Add an overlay to an installed workflow with `specify workflow overlay add`.
+
+    The command is Spec Kit's own, so what lands on disk is what a project would really have.
+    Returns the path of the installed overlay file, relative to nothing: it is where Spec Kit put it.
+    """
+    source = project.parent / "overlay-source" / f"{overlay_id}.yml"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(yaml.safe_dump({"id": overlay_id, "extends": workflow_id, "edits": edits},
+                                     sort_keys=False))
+    added = specify(project, "workflow", "overlay", "add", str(source))
+    assert added.returncode == 0, added.stdout + added.stderr
+    installed = project / ".specify" / "workflows" / "overlays" / workflow_id / f"{overlay_id}.yml"
+    assert installed.is_file(), f"the overlay is not where the validator looks: {installed}"
+    return installed
+
+
 def read_state(project: pathlib.Path, run_id: str) -> dict[str, Any]:
     """The engine's own record of a run: its status, and the result of every step it reached."""
     state_file = project / ".specify" / "workflows" / "runs" / run_id / "state.json"

@@ -31,6 +31,8 @@
     - **`WBS-1.1.4`** ITER-C-04 — Verdicts you can trust — *L3 Iteration* · structural · maintainer · ITER-C-04 · in-progress
       - **`WBS-1.1.4.1`** Make every run that cannot evaluate exit 2 — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
         implements `NON-FR-CORE-0002`, `NON-FR-CORE-0003`, `REQ-GATE-0002`, `REQ-GATE-0003`, `REQ-GATE-0004`
+      - **`WBS-1.1.4.2`** Fail a gate when a workflow no longer stops on it — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-GATE-0005`
 
 ## Declared early termination (semantic policy)
 
@@ -44,3 +46,4 @@
 - `WBS-1.1.2.7` — One decision with one owner. Decomposing a licence change into steps would imply the steps could be taken separately, and a half-applied relicense is the failure mode.
 - `WBS-1.1.3.1` — One decision with two candidate implementations, neither chosen. Decomposing before the choice would bake in an answer that has not been argued.
 - `WBS-1.1.4.1` — The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them here would go stale.
+- `WBS-1.1.4.2` — The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here would go stale.

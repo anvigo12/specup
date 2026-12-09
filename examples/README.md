@@ -23,11 +23,11 @@ is made, the plan exists, the risks are sized, and nothing is built.
 ```bash
 # From the repository root.
 
-# Passes 5/5. Exit 0.
+# Passes 6/6. Exit 0.
 python3 extensions/openup/scripts/python/evaluate_gate.py \
     --gate GATE-LIFECYCLE_OBJECTIVES --root examples/my-program
 
-# Fails 5 of 7. Exit 1.
+# Fails 5 of 8. Exit 1.
 python3 extensions/openup/scripts/python/evaluate_gate.py \
     --gate GATE-LIFECYCLE_ARCHITECTURE --root examples/my-program
 
@@ -51,11 +51,13 @@ can establish, and the reason the audit prints the provenance mix beside every c
 and the reason `security-practices.md` exists at all. **A gate stops an accident. It does not
 stop a decision to lie.**
 
-### The two it passes
+### The three it passes
 
-`wbs_valid` and `human_approvals_witnessed`. The second one passes because
+`wbs_valid`, `human_approvals_witnessed` and `enforcement_intact`. The second one passes because
 `approval-matrix.md` here is **filled in** — the shipped template leaves the *Who* column
-blank and `APV-000` fails on it. Scaffold a fresh tree and watch:
+blank and `APV-000` fails on it. The third passes because this tree installs no OpenUP
+workflow, so there is no enforcement that could have been lost. Scaffold a fresh tree and
+watch the second:
 
 ```bash
 mkdir -p /tmp/fresh   # --root must already exist

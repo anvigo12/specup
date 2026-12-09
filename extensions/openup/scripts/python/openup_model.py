@@ -451,7 +451,7 @@ def load_config(root: pathlib.Path) -> dict[str, Any]:
             root / "extensions" / "openup" / name,
         ):
             if candidate.is_file():
-                config = _deep_merge(config, _load_yaml(candidate))
+                config = _deep_merge(config, load_yaml(candidate))
                 break
     return config
 
@@ -492,7 +492,7 @@ class Edge:
         return f"{self.from_id} --{self.relation}--> {self.to_id}"
 
 
-def _load_yaml(path: pathlib.Path) -> dict[str, Any]:
+def load_yaml(path: pathlib.Path) -> dict[str, Any]:
     """Read one YAML file as a mapping, or raise a GraphError that names the file.
 
     Used for every store and for the configuration, so an unreadable file, invalid YAML and a
@@ -614,7 +614,7 @@ class Graph:
         path = self.root / self.config["wbs"].get("store", ".specify/wbs/wbs.yaml")
         if not path.is_file():
             return
-        self.wbs_doc = _load_yaml(path)
+        self.wbs_doc = load_yaml(path)
         rel = self._rel(path)
         self.loaded_files.append(rel)
         declared_in: dict[str, str] = {}
@@ -628,7 +628,7 @@ class Graph:
         rel = self._rel(path)
         self.loaded_files.append(rel)
         declared_in: dict[str, str] = {}
-        for risk in _records(_load_yaml(path), "risks", rel, "risk"):
+        for risk in _records(load_yaml(path), "risks", rel, "risk"):
             self._register(self.risks, declared_in, risk.get("id"), risk, "risk", rel)
 
     def _load_artifacts(self) -> None:
@@ -641,7 +641,7 @@ class Graph:
         for path in expand_paths(self.root, self.config["artifacts"]["stores"]):
             rel = self._rel(path)
             self.loaded_files.append(rel)
-            doc = _load_yaml(path)
+            doc = load_yaml(path)
             for artifact in _records(doc, "artifacts", rel, "artifact"):
                 artifact.setdefault("source", rel)
                 self._register(self.artifacts, declared_in, artifact.get("id"), artifact,
@@ -652,7 +652,7 @@ class Graph:
         for path in expand_paths(self.root, self.config["traceability"]["stores"]):
             rel = self._rel(path)
             self.loaded_files.append(rel)
-            doc = _load_yaml(path)
+            doc = load_yaml(path)
             self.raw_stores[rel] = doc
             for raw in _records(doc, "edges", rel, "edge"):
                 edge = Edge(

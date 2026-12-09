@@ -79,6 +79,34 @@ override that cannot be recorded stops the run, because a step that hid its own 
 let the run go on with no record. The command refuses, with exit 2, when the verdict is
 missing, belongs to another gate, or did not fail.
 
+## Overlays, and what a workflow cannot do for itself
+
+A workflow is a file in the project that runs it. Spec Kit lets a project change an installed
+workflow in two ways: edit the installed file, or add an overlay under
+`.specify/workflows/overlays/<workflow>/`. An overlay that removes `halt-if-unevaluable` and
+`enforce-gate` makes the run complete over a failed gate, and the verdict file still says FAIL.
+
+`validate_workflows.py` reads the installed `openup-*` workflows and their overlays. Every gate
+carries it as the condition `enforcement_intact`, so the verdict names the file.
+
+Eight steps are protected. Six are in all four workflows: `evaluate-gate`,
+`halt-if-unevaluable`, `cannot-evaluate`, `enforce-gate`, `gate-failed` and `record-override`.
+Two are in `openup-construction` only: `select-work` and `check-done`.
+
+| Check | Severity | Fires when |
+|---|---|---|
+| `WFL-001` | FAIL | an overlay removes or replaces a protected step, or a step that holds one |
+| `WFL-002` | FAIL | an overlay inserts a step between `evaluate-gate` and the branches on its exit code |
+| `WFL-003` | FAIL | an installed workflow no longer holds its gate block |
+| `WFL-004` | WARN | any other overlay of an OpenUP workflow, so that the change is visible |
+
+Customisation stays legal. Add a step before `evaluate-gate`, after `enforce-gate`, or at the
+end. A workflow whose id does not start with `openup-` is the project's own, and is not read.
+
+**This is a record and not a lock.** The run over an overlay still completes. A project that
+deletes the installed workflow leaves nothing to check. A file in the working tree cannot
+anchor its own enforcement, and SpecUP ships no check that runs outside it.
+
 ## Security: never interpolate input into `run:`
 
 A `run` field is executed by the system shell, and `{{ }}` expressions are substituted as
@@ -114,6 +142,8 @@ Against spec-kit 1.0.6, using the `tests/fixtures/good` project:
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `Shell command exited with code 2` |
 | the same failing gate, then `override` | `Status: completed`; `record-override` exit 0; the record holds the verdict, the run id and the time |
 | the same, but the override cannot be written | `Status: failed`, `Shell command exited with code 2`; the final step is never reached |
+| healthy, and an overlay that removes `halt-if-unevaluable` and `enforce-gate` | `Status: completed`; `evaluate-gate` exits 1 and its verdict fails `enforcement_intact`, naming the overlay file |
+| an overlay that adds a step after `advance-phase` | `Status: completed`; the step runs; `WFL-004` warns and names the file |
 
 ## Portability note
 

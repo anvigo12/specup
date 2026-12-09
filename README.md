@@ -149,7 +149,7 @@ its first day:
 
 ```bash
 python3 extensions/openup/scripts/python/evaluate_gate.py \
-    --gate GATE-LIFECYCLE_ARCHITECTURE --root examples/my-program   # exit 1, 5 of 7 failed
+    --gate GATE-LIFECYCLE_ARCHITECTURE --root examples/my-program   # exit 1, 5 of 8 failed
 ```
 
 Every one of those five has a one-minute repair that turns the gate green and the record
@@ -202,7 +202,7 @@ anti-bloat rule; the default `semantic` policy lets a leaf terminate early when 
 
 ## Validators
 
-Fifteen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
+Seventeen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
 could-not-evaluate. That dual contract is what lets one script serve both an agent and a
 workflow step.
 
@@ -221,7 +221,9 @@ workflow step.
 | `approve_edge.py` | — | records a human approval, bound by hash to the content approved |
 | `impact.py` | — | what a change to one artifact reaches, in both directions (§52) |
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
-| `evaluate_gate.py` | 23 conditions | every condition name declared in config |
+| `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and **what its overlays change** |
+| `record_override.py` | — | records an override from the verdict the gate step wrote, and refuses when that verdict is not a failure of that gate |
+| `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate §33 report |
 
 **Exit 2 is not exit 1.** A graph that fails to load is a setup fault, not a governance
@@ -352,7 +354,7 @@ disagreeing with the canonical data.
 
 ## Gates
 
-Four milestone gates, 23 condition declarations over 22 implementations, defined in
+Four milestone gates, 29 condition declarations over 24 implementations, defined in
 [`openup-config.yml`](extensions/openup/openup-config.yml):
 
 | Gate | Phase | Asks |
@@ -405,6 +407,13 @@ An `override` records the verdict you were shown, the run and the time in
 indistinguishable from a gate that never ran. The step that records it has no
 `continue_on_error`, so an override that cannot be recorded stops the run.
 
+A workflow is also a file in your project, and an overlay can remove the two `if` steps above.
+`enforcement_intact` is on every gate and fails when an overlay removes or replaces a step that
+stops a failed gate, when an overlay inserts a step between the evaluation and its branch, or
+when an installed workflow has lost its gate block. Other overlays are allowed and reported as
+warnings. This is a record and not a lock: see Limitations, and the
+[operating manual](docs/guide/using-specup.md#the-workflow-layer-cannot-protect-itself).
+
 ### Verified behavior
 
 Run against spec-kit 1.0.6 with the real engine, using `tests/fixtures/good`:
@@ -416,6 +425,8 @@ Run against spec-kit 1.0.6 with the real engine, using `tests/fixtures/good`:
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
 | The same failing gate, then `override` | `Status: completed`; the override record holds the verdict, the run id and the time |
 | The same, but the override cannot be written | `Status: failed`, `exited with code 2` — **final step never reached** |
+| A healthy graph, and an overlay that removes `halt-if-unevaluable` and `enforce-gate` | `Status: completed`. The verdict fails `enforcement_intact` and names the overlay file |
+| An overlay that adds a step after `advance-phase` | `Status: completed`; the step runs; `WFL-004` warns and names the file |
 
 And the bundle, into a clean `specify init` project.
 
@@ -479,7 +490,7 @@ an unwrapped command, and `specify preset remove` left nothing behind.
 ```
 specup.md                          the original design document (unchanged)
 extensions/openup/
-  extension.yml                    manifest: 9 commands, 18 templates, 18 scripts
+  extension.yml                    manifest: 9 commands, 18 templates, 19 scripts
   schemas/                         ID-GRAMMAR.md + 4 JSON Schemas
   scripts/python/                  the validators (~4,800 lines)
   templates/                       starter WBS, risk, traceability, vision, index,
@@ -492,7 +503,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             483 tests + fixtures
+tests/                             567 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -543,16 +554,16 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 467 passed, 16 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 548 passed, 19 skipped
 ```
 
-The 16 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
+The 19 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
 them, use a second environment that has spec-kit:
 
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 483 passed
+.venv/bin/python -m pytest tests/ -q        # 567 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -584,8 +595,9 @@ engine would be worse than an honest skip.
 | `test_taskfile_boundary.py` | No workflow, command or manifest may reach the task runner |
 | `test_exit_contract.py` | A run that cannot evaluate exits 2, for every command, and never as a failed gate |
 | `test_exit_contract_properties.py` | The same contract over generated damage to the good fixture (needs Hypothesis) |
-| `test_engine_scenarios.py` | What the engine does with exit 0, 1 and 2, and with an override: the run goes on, pauses, fails, or leaves a record |
+| `test_engine_scenarios.py` | What the engine does with exit 0, 1 and 2, with an override, and with an overlay: the run goes on, pauses, fails, leaves a record, or completes over a verdict that names the overlay |
 | `test_record_override.py` | The override record, and the override step in each of the four workflows |
+| `test_validate_workflows.py` | The enforcement check: the protected steps, each overlay operation, and the installed workflow, with the gate reporting the file |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
 `TRC-012`, the fail-closed path, the shell-injection rule, the wrap frontmatter rule, a
@@ -628,6 +640,14 @@ evidence fails two.
   is the ratchet that makes it fail. Two further limits stand: the trust root is only as good
   as the keys listed in it, and `approved_endpoints_hash` still proves only that an edge
   matches what was signed off (`TRC-013`), not that the signer read it.
+- **A workflow cannot protect itself.** Spec Kit lets a project change an installed workflow,
+  by editing the file or by adding an overlay, and either can remove the steps that stop a
+  failed gate. Every gate carries `enforcement_intact`, which fails and names the file. It
+  records the change and does not prevent it: a run over an overlay that removes `enforce-gate`
+  still completes, and a project that deletes the installed workflow leaves nothing to check.
+  The anchor would be a check that runs outside the tree it judges. SpecUP ships none. A
+  project config that lists its own gate `conditions` replaces the shipped list, so it must add
+  `enforcement_intact` by hand.
 - **The three binding standards are unenforced by design, for now.** `language-rules.md`,
   `coding-rules.md` and `security-practices.md` are prompt-level rules: the root `AGENTS.md`
   and Principle VIII of the constitution bind an agent to them, and a human reviewer is the

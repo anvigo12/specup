@@ -238,6 +238,28 @@ artifacts:
         clause: "§8, the block every workflow ends with"
         value: "an undocumented override is indistinguishable from a gate that never ran"
 
+  - id: REQ-GATE-0005
+    type: requirement
+    title: "A gate must fail when an installed workflow no longer stops on a failed gate"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/dev/taskfile.md
+    cites:
+      - document: "docs/dev/taskfile.md"
+        clause: "The boundary, why this is a governance rule"
+        value: "redefining that task as `exit 0` would become a clean, reviewable-looking way to turn a failing gate green"
+    # PR-02 of .claude/plans/production-readiness.md, with wording the maintainer accepted from
+    # the plan before it was registered. The cited sentence is about a Taskfile. It argues that a
+    # file at a project root is a bad place for enforcement, and an overlay is exactly such a
+    # file, with a difference that makes it worse: it is the host's own mechanism, so it reads as
+    # legitimate.
+    #
+    # Measured under Spec Kit 1.0.6 with a stand-in workflow built from the shipped gate steps:
+    # an overlay of five lines removed the two steps that branch on the exit code, and the run
+    # completed over a failing gate. The verdict file still said FAIL and nobody was asked.
+    # This requirement does not stop that. It makes the verdict say that it happened.
+
   - id: REQ-AUDIT-0001
     type: requirement
     title: "The governance state of a repository must be observable in one report rather than inferred from several"
@@ -518,7 +540,7 @@ artifacts:
 
   - id: INTG-CORE-0001
     type: integration-test
-    title: "What a gate verdict and an override do to a run under the Spec Kit engine (8 tests)"
+    title: "What a gate verdict, an override and an overlay do to a run under the Spec Kit engine (11 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_engine_scenarios.py
@@ -533,6 +555,13 @@ artifacts:
     status: REVIEW
     owner: "maintainer"
     source: tests/test_record_override.py
+
+  - id: UNIT-GATE-0002
+    type: unit-test
+    title: "The enforcement check on installed workflows and their overlays (81 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_workflows.py
 
   # -- evidence --------------------------------------------------------------------------
   #

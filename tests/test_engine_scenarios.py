@@ -10,7 +10,9 @@ The consequences that must hold:
   * exit 1   the run pauses at the gate step, and the last step does not run;
   * exit 2   the run fails on the setup-fault branch, and the last step does not run;
   * override a person who answers `override` at the gate leaves a record of the verdict they
-             were shown, and a run that cannot leave that record stops.
+             were shown, and a run that cannot leave that record stops;
+  * overlay an overlay that removes the branches on the exit code lets the run complete. The
+             verdict then says so and names the file, which is all a verdict can do.
 
 Before the exit-code contract was closed, a malformed configuration exited 1. The run paused at
 the gate with an empty verdict on screen, and a person was offered `override`. The verdict file
@@ -31,6 +33,8 @@ import hashlib
 import json
 import pathlib
 import re
+import subprocess
+import sys
 
 import pytest
 from engine_harness import (
@@ -39,6 +43,7 @@ from engine_harness import (
     GATE,
     VERDICT_FILE,
     EngineRun,
+    add_overlay,
     edit_yaml,
     engine_project,
     remove_every_high_risk_mitigation,
@@ -204,3 +209,68 @@ def test_a_rejection_records_no_override(project):
     assert "record-override" not in run.steps
     stopped_before_advancing(run)
     assert not (project / OVERRIDES).exists()
+
+
+# --------------------------------------------------------------------------
+# An overlay can remove the branches, and the verdict says so (REQ-GATE-0005)
+# --------------------------------------------------------------------------
+
+REMOVE_THE_BRANCHES = [{"remove": "halt-if-unevaluable"}, {"remove": "enforce-gate"}]
+
+
+def test_an_overlay_that_removes_the_branches_lets_the_run_complete_and_the_verdict_names_it(project):
+    """The workflow cannot protect itself. A five-line overlay makes the engine skip the branches.
+
+    This test records both halves. The run completes, because nothing in the workflow layer can
+    stop that. The verdict, which the gate step still writes, fails and names the overlay file,
+    so the change is on record whether or not the changed workflow listens.
+    """
+    overlay_file = add_overlay(project, REMOVE_THE_BRANCHES)
+
+    run = run_workflow(project)
+
+    assert run.status == "completed", run.process.stdout + run.process.stderr
+    assert "enforce-gate" not in run.steps, "the overlay did take effect"
+    assert run.exit_code("evaluate-gate") == 1, "the only thing wrong is the overlay"
+    verdict = json.loads((project / VERDICT_FILE).read_text())
+    assert verdict["status"] == "FAIL"
+    check = next(c for c in verdict["checks"] if c["id"] == "enforcement_intact")
+    assert check["status"] == "FAIL"
+    assert any(str(overlay_file.relative_to(project)) in item for item in check["evidence"])
+
+
+def test_the_gate_command_fails_on_the_overlay_without_the_workflow(project):
+    """The done-when of PR-02: the evaluator, run by itself, exits 1 and names the overlay file."""
+    overlay_file = add_overlay(project, REMOVE_THE_BRANCHES)
+
+    process = subprocess.run(
+        [sys.executable, str(project / ".specify/extensions/openup/scripts/python/evaluate_gate.py"),
+         "--root", str(project), "--gate", GATE, "--json"],
+        capture_output=True, text=True,
+    )
+
+    assert process.returncode == 1, process.stdout + process.stderr
+    checks = {c["id"]: c for c in json.loads(process.stdout)["checks"]}
+    assert checks["enforcement_intact"]["status"] == "FAIL"
+    assert any(str(overlay_file.relative_to(project)) in item
+               for item in checks["enforcement_intact"]["evidence"])
+
+
+def test_an_overlay_that_leaves_the_branches_alone_still_works(project):
+    """Customisation is legal. It is reported as a warning, and the run goes on as before."""
+    overlay_file = add_overlay(project, [{"insert_after": "advance-phase", "step": {
+        "id": "say-so", "type": "shell", "run": "echo ADDED-BY-OVERLAY"}}], overlay_id="polite")
+
+    run = run_workflow(project)
+
+    assert run.status == "completed", run.process.stdout + run.process.stderr
+    assert run.exit_code("evaluate-gate") == 0
+    assert "ADDED-BY-OVERLAY" in run.stdout("say-so")
+    verdict = json.loads(
+        subprocess.run(
+            [sys.executable, str(project / ".specify/extensions/openup/scripts/python/"
+                                 "validate_workflows.py"), "--root", str(project), "--json"],
+            capture_output=True, text=True).stdout)
+    warning = next(c for c in verdict["checks"] if c["id"] == "WFL-004")
+    assert warning["status"] == "WARN"
+    assert any(str(overlay_file.relative_to(project)) in item for item in warning["evidence"])

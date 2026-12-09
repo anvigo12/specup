@@ -31,11 +31,11 @@ task            # list everything
 
 | Task | What it runs |
 |---|---|
-| `task test` | the suite under `.venv-core`, with no spec-kit — 467 passed, 16 skipped |
-| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 483 passed |
+| `task test` | the suite under `.venv-core`, with no spec-kit — 548 passed, 19 skipped |
+| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 567 passed |
 | `task test:both` | both, in order |
 
-The two suites are not redundant, and `test:both` is the one to run before pushing. Sixteen
+The two suites are not redundant, and `test:both` is the one to run before pushing. Nineteen
 tests exercise Spec Kit's real engine, its validators and the gate scenarios; without spec-kit
 installed they **skip rather than fake**, because a green test that never ran the engine is
 worse than an honest skip. Running only `task test` therefore proves less than it appears to,
@@ -163,6 +163,9 @@ a clean, reviewable-looking way to turn a failing gate green. That is precisely 
 [`speckit.openup.gate.md`](../../extensions/openup/commands/speckit.openup.gate.md) forbids —
 and unlike editing a validator, the bypass would be indistinguishable from ordinary project
 maintenance.
+
+The installed workflows are project files too, and an overlay can change one. That is why every
+gate runs `enforcement_intact`: see [the operating manual](../guide/using-specup.md#the-workflow-layer-cannot-protect-itself).
 
 Two supporting reasons:
 

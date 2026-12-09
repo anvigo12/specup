@@ -181,6 +181,8 @@ Run against spec-kit 1.0.6 with the real engine:
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
 | The same failing gate, then `override` | `Status: completed`; the override record holds the verdict, the run id and the time |
 | The same, but the override cannot be written | `Status: failed`, `exited with code 2` — final step never reached |
+| A healthy graph, and an overlay that removes `halt-if-unevaluable` and `enforce-gate` | `Status: completed`. The verdict fails `enforcement_intact` and names the overlay file |
+| An overlay that adds a step after `advance-phase` | `Status: completed`; `WFL-004` warns and names the file |
 
 ---
 
@@ -337,8 +339,12 @@ Four OpenUP phases, each ending at a milestone gate.
 | Construction | `GATE-INITIAL_OPERATIONAL_CAPABILITY` | Is it built, covered, and free of orphans? |
 | Transition | `GATE-PRODUCT_RELEASE` | Can it be released and operated? |
 
-Twenty-two condition declarations over twenty-one implementations, all defined in
+Twenty-nine condition declarations over twenty-four implementations, all defined in
 `openup-config.yml` and implemented in `evaluate_gate.py`.
+
+All four gates carry `enforcement_intact`. It fails when an installed workflow, or an overlay of
+one, no longer stops on a failed gate. It records the change and does not prevent it: see
+[the operating manual](using-specup.md#the-workflow-layer-cannot-protect-itself).
 
 Two rules the implementation holds to:
 
@@ -379,7 +385,8 @@ Every one is backed by a validator you can run yourself. Nothing is agent-only:
 | `validate_trace.py` | 13 | endpoint resolution, relation legality, duplicates, cycles, coverage, orphans, provenance floor, derivation reproducibility, scenario coverage |
 | `derive_edges.py` | 4 | what the derivation rules recover; `--write` regenerates the derived store |
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
-| `evaluate_gate.py` | 21 conditions | every condition name declared in config |
+| `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and what its overlays change |
+| `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate report |
 
 They live at `.specify/extensions/openup/scripts/python/` and take `--json` and `--out`.

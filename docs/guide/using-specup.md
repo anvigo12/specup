@@ -37,7 +37,7 @@ against that fixture, not an illustration.
 
 ### Everything is a script you can run yourself
 
-There are **16 command-line entry points** under
+There are **17 command-line entry points** under
 `.specify/extensions/openup/scripts/python/`. Nothing is agent-only. Whatever an agent or a
 workflow tells you about the state of the project, you can reproduce by typing the same
 command.
@@ -55,6 +55,7 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `validate_context.py` | 4 checks on the `AGENTS.md` / `index.md` / `SKILL.md` hierarchy | `0` `1` `2` |
 | `validate_approvals.py` | 6 checks tying an approval to a person git can verify | `0` `1` `2` |
 | `validate_docs.py` | 7 checks on docstrings as the working context for one unit | `0` `1` `2` |
+| `validate_workflows.py` | 4 checks — an installed workflow still stops on a failed gate, and what its overlays change | `0` `1` `2` |
 | `derive_edges.py` | Reports (or with `--write`, regenerates) the mechanically-derivable edges | `0` `1` `2` |
 | `render_views.py` | Reports (or with `--write`, regenerates) the seven generated documents | `0` `1` `2` |
 | `select_work.py` | Applies the Definition of Ready; returns ready and blocked work | `0` `1` `2` |
@@ -64,7 +65,7 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `approve_edge.py` | Records a human approval on one edge | `0` `1` `2` |
 | `record_override.py` | Records a human override of a failed gate, from the verdict the gate step wrote | `0` `2` |
 
-Twelve of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
+Thirteen of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
 `audit.py`, `impact.py`, `approve_edge.py` and `record_override.py` emit their own, because they
 answer different questions: an aggregate report, a traversal, a write confirmation, and an
 override record.
@@ -142,6 +143,10 @@ This single fact explains the shape of everything else. Governance living only i
 is governance the model may simply not follow, and you would never know. So every hard check
 lives in a workflow shell step, and the preset and extension exist to make those checks
 reachable and legible — not to *be* the checks.
+
+The workflow is also a file in your project, and a project can change it. Every gate checks that
+it has not been changed in a way that removes the stop, and records the change when it has.
+[§8](#the-workflow-layer-cannot-protect-itself) says what that does and does not give you.
 
 ---
 
@@ -995,7 +1000,7 @@ computing coverage over nothing.
 
 ## 6. Check reference
 
-69 named checks across eleven validators, plus `GATE-000`. Every one is listed here with what
+73 named checks across twelve validators, plus `GATE-000`. Every one is listed here with what
 it checks, why it exists, and what to do when it fires.
 
 Severity is not uniform, and where it varies it is deliberate. The governing principle:
@@ -1228,6 +1233,37 @@ readings of one page, which is how the `cits-crypto` truth table went wrong. Wha
 buys is that a claim of corroboration has to say what corroborated what; whether those two
 things are genuinely independent is a human judgement, and an ADR is where it gets recorded.
 
+### `validate_workflows.py` — 4 checks
+
+The workflow is where a failed gate becomes a consequence, and a project can change an installed
+workflow without leaving a trace in any verdict. This reads the installed workflows at
+`.specify/workflows/openup-*/workflow.yml` and the overlays under
+`.specify/workflows/overlays/openup-*/`. Every gate runs it as the condition
+`enforcement_intact` ([§7](#7-gates)). It does not import Spec Kit, and it does not read a
+workflow whose id does not start with `openup-`.
+
+Eight steps are **protected**. Six are in every phase workflow: `evaluate-gate`,
+`halt-if-unevaluable`, `cannot-evaluate`, `enforce-gate`, `gate-failed` and `record-override`.
+Two are in `openup-construction` only: `select-work` and `check-done`.
+
+| Id | Sev | Checks | Why, and what to do |
+|---|---|---|---|
+| `WFL-001` | FAIL | No overlay removes or replaces a protected step, or a step that holds one | Removing `enforce-gate` lets a run complete over a FAIL. Remove the edit from the overlay |
+| `WFL-002` | FAIL | No overlay inserts a step between `evaluate-gate` and the branches on its exit code | A step there can change what the branches read. Insert it somewhere else |
+| `WFL-003` | FAIL | Every installed OpenUP workflow still holds its gate block: the steps are present and in order, `evaluate-gate` sets `continue_on_error`, the two `if` steps branch on exit codes `2` and `1`, `cannot-evaluate` ends with exit `2`, `gate-failed` offers `reject` with `on_reject: abort`, and `record-override` runs `record_override.py` with no `continue_on_error` | The rules `tests/test_workflows.py` holds the shipped source to, run on the copy you installed. Restore the step from the shipped workflow file |
+| `WFL-004` | **WARN** | Every other overlay of an OpenUP workflow is named, and so is a disabled one | An overlay is legal, and it must be visible. A disabled overlay changes no run, so it warns and says what enabling it would do |
+
+**An overlay the check cannot read is exit `2`.** Invalid YAML, a document that is not a mapping,
+`edits` missing or empty, an `extends` that does not match the folder, an `id` that is not
+lowercase letters, digits and hyphens, an unknown or doubled operation, an edit with no anchor,
+an `enabled` that is not `true` or `false`, and a symlinked overlay all end the run with a
+message that names the file. Inside a gate the same failure ends only the one condition: see
+[§8](#the-workflow-layer-cannot-protect-itself).
+
+This records a change. It does not prevent one.
+
+Metrics: `workflows` (the installed ids) and `overlays` (how many were read).
+
 ### `select_work.py` — 3 checks and 9 readiness rules
 
 | Id | Sev | Meaning |
@@ -1328,9 +1364,9 @@ Otherwise each condition becomes a check named after itself. See [§7](#7-gates)
 
 ## 7. Gates
 
-Four milestone gates. **23 condition declarations over 22 implementations** (`wbs_valid`
-appears in two gates), all declared in `openup-config.yml` and implemented in
-`evaluate_gate.py`.
+Four milestone gates. **29 condition declarations over 24 implementations** (`wbs_valid` and
+`human_approvals_witnessed` appear in two gates, `enforcement_intact` in all four), all declared
+in `openup-config.yml` and implemented in `evaluate_gate.py`.
 
 ```bash
 python3 .specify/extensions/openup/scripts/python/evaluate_gate.py \
@@ -1358,6 +1394,7 @@ skipped — a check that silently disappears is the one you will never notice is
 | `initial_risks_registered` | The risk register is not empty |
 | `wbs_levels_1_to_3_valid` | L1, L2 and L3 nodes exist and `WBS-001..003` pass |
 | `requirements_have_owners` | Every registered requirement names an owner, and there is at least one requirement |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `GATE-LIFECYCLE_ARCHITECTURE` — Elaboration
 
@@ -1371,6 +1408,7 @@ skipped — a check that silently disappears is the one you will never notice is
 | `critical_contracts_defined` | ≥1 `CONTRACT-*` is registered and its declared `source` file exists. **The OpenAPI/AsyncAPI document itself is never parsed** |
 | `security_review_complete` | `.specify/evidence/security-review.json` exists and its `status` is `passed` |
 | `wbs_valid` | `validate_wbs.py` reports no FAIL |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `GATE-INITIAL_OPERATIONAL_CAPABILITY` — Construction
 
@@ -1385,6 +1423,7 @@ skipped — a check that silently disappears is the one you will never notice is
 | `definition_of_done_met` | Every node claiming `done` survives `validate_done.py` |
 | `no_open_critical_risks` | No risk at or above `critical_exposure_threshold` is still open |
 | `no_orphans` | `TRC-008` passes |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `GATE-PRODUCT_RELEASE` — Transition
 
@@ -1397,6 +1436,7 @@ skipped — a check that silently disappears is the one you will never notice is
 | `no_open_high_risks` | No risk at or above the high threshold is still open |
 | `traceability_final` | `validate_trace.py` reports no FAIL **and** ≥50% of edges are independently verifiable |
 | `security_validation_passed` | `.specify/evidence/security-validation.json` exists, passed, with zero critical findings |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `traceability_final` deserves its own paragraph
 
@@ -1412,6 +1452,21 @@ typing a different word. `derived_verified` counts only edges a rule actually re
 run; `approved_verified` counts only signatures that still match their endpoints. A graph
 cannot buy its way past this condition by renaming its own claims at either level.
 
+### `enforcement_intact` is on all four gates
+
+A workflow is a file in your project, so it can be changed in the project. The condition runs
+`validate_workflows.py` (see [§6](#6-check-reference)) and fails when `WFL-001`, `WFL-002` or
+`WFL-003` fails. Every phase workflow ends with the same gate block, so every gate carries it.
+`WFL-004` warnings do not fail it. [§8](#the-workflow-layer-cannot-protect-itself) says what it
+records and what it cannot do.
+
+A project that installs no OpenUP workflow passes. The worked example in `examples/` is such a
+project, so the condition passes there and says nothing about any workflow.
+
+**Add it by hand to an older config.** A gate's `conditions` list in a project config
+**replaces** the shipped list. It is not merged. A config written before this condition existed
+does not run it, and nothing reports that. Add `- enforcement_intact` to each of the four gates.
+
 ### A real gate result
 
 ```
@@ -1422,6 +1477,8 @@ Gate GATE-LIFECYCLE_ARCHITECTURE
   [PASS] critical_contracts_defined  1 contract(s) registered
   [PASS] security_review_complete  security review status: passed
   [PASS] wbs_valid  WBS validation PASS
+  [PASS] human_approvals_witnessed  3 approval(s), 7 named approver(s)
+  [PASS] enforcement_intact  0 installed OpenUP workflow(s) and 0 overlay(s) read
   Status: PASS
 ```
 
@@ -1581,6 +1638,55 @@ not fail. The record has no top-level `status`, so nobody can read it as a verdi
 Two overrides in a row on the same condition means the condition is wrong or the work is —
 decide which.
 
+### The workflow layer cannot protect itself
+
+[§1](#which-layer-can-actually-stop-you) says the workflow is the layer that can stop you. A
+workflow is also a file in your project. Spec Kit lets a project change an installed workflow in
+two ways: edit the installed file, or add an overlay under
+`.specify/workflows/overlays/<workflow>/`. Five lines are enough:
+
+```yaml
+# .specify/workflows/overlays/openup-elaboration/tidy.yml
+id: tidy
+extends: openup-elaboration
+edits:
+  - remove: halt-if-unevaluable
+  - remove: enforce-gate
+```
+
+With that overlay the run completes over a failed gate. The verdict file still says `FAIL`, and
+nobody is asked. A change like this used to leave no trace in any verdict.
+
+Every gate now carries the condition `enforcement_intact`, which runs
+[`validate_workflows.py`](#6-check-reference). It reads the installed workflows and their
+overlays. It fails when an overlay removes or replaces one of the eight protected steps, when an
+overlay inserts a step between `evaluate-gate` and the branches on its exit code, or when an
+installed workflow no longer holds its gate block. The failure names the file.
+
+**What this gives you is a record. It does not stop anything.**
+
+- The run above still completes. Nothing in the workflow layer can stop an overlay from
+  removing the branches. What changes is the verdict that `evaluate-gate` wrote: it fails and
+  names the overlay, so a reviewer who reads it sees the change.
+- An overlay that removes `evaluate-gate` itself leaves the run with no step that evaluates the
+  gate. The next direct run of `evaluate_gate.py` fails on it.
+- A project with no installed OpenUP workflow passes. Deleting the workflow leaves nothing to
+  check, and the condition cannot tell that from a project that never installed one.
+- A file in the working tree cannot anchor its own enforcement. The anchor has to be a check that
+  runs outside the tree it judges. SpecUP ships none.
+
+**You can still customise a workflow.** An overlay that adds a step is legal. It shows as a
+`WFL-004` warning that names the file, and the gate still passes. An insertion fails only when it
+puts a step between the evaluation and its branch: `insert_after` on `evaluate-gate` or on
+`halt-if-unevaluable`, or `insert_before` on `halt-if-unevaluable` or on `enforce-gate`. Put your
+step before `evaluate-gate`, after `enforce-gate`, or at the end of the workflow. The check reads
+which step an edit is anchored on. It does not judge what the added step does.
+
+An overlay that is turned off (`enabled: false`) changes no run, so it warns and does not fail.
+The warning says what enabling it would do. An overlay that the check cannot read ends the
+single condition and not the run: the gate names the file and the exception, and every other
+condition is still reported.
+
 ### One security rule these files obey
 
 **No `{{ inputs.* }}` value appears inside any `run:` field, in any workflow.** Shell steps
@@ -1603,6 +1709,9 @@ Run against spec-kit 1.0.6 with the real engine:
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
 | The same failing gate, then `override` | `Status: completed`; `record-override` exit `0`; the record holds the verdict, the run id and the time |
 | The same, but the override cannot be written | `Status: failed`, `exited with code 2` — **final step never reached** |
+| A healthy graph, and an overlay that removes `halt-if-unevaluable` and `enforce-gate` | `Status: completed` — the overlay works. `evaluate-gate` still exits `1`, and its verdict fails `enforcement_intact` and names the overlay file |
+| The same overlay, checked with `evaluate_gate.py` alone | Exit `1`, with the same file named |
+| An overlay that adds a step after `advance-phase` | `Status: completed`; the step runs; `WFL-004` warns and names the file |
 
 ---
 
@@ -1865,6 +1974,10 @@ OpenAPI or AsyncAPI document. Do not read it as "contracts are validated".
 A map of gate id → `{phase, conditions[]}`. Adding a condition name with no implementation in
 `evaluate_gate.py` makes the gate fail with an explanatory message — never skip.
 
+A gate's `conditions` list **replaces** the shipped list. It is not merged. A project config that
+lists its own conditions must list `enforcement_intact` in each of the four gates, or the gate does
+not run that check. See [§7](#enforcement_intact-is-on-all-four-gates).
+
 ### `audit`
 
 | Key | Default | Notes |
@@ -1926,6 +2039,11 @@ next to it:
 | `DOD-001` fails | A node is `done` with no evidence | Record the evidence, or the node is not done |
 | `DOD-004` fails | A mitigation is done but the risk was never reassessed | Update `residual_probability`/`residual_impact` from what the evidence showed |
 | A condition is "declared but not implemented" | Config names a condition `evaluate_gate.py` does not define | Implement it, or remove it from config. It fails closed by design |
+| `enforcement_intact` fails and names a file under `.specify/workflows/overlays/` | An overlay removes or replaces a step that stops a failed gate, or inserts a step between the evaluation and its branch | Remove that edit from the overlay. Do not change the check. [§8](#the-workflow-layer-cannot-protect-itself) lists the places an overlay may insert a step |
+| `enforcement_intact` fails and names a `workflow.yml` | The installed workflow lost a gate step, or a step no longer does what it did | Restore the step from the shipped workflow file |
+| `enforcement_intact` fails and names an overlay with an exception type | The overlay cannot be read: invalid YAML, a symlink, an `extends` that does not match its folder, or no edits | Fix or delete the overlay. `validate_workflows.py` run alone exits `2` with the same message |
+| `WFL-004` warns | An overlay changes an OpenUP workflow in a way the check allows | Read the file it names. Nothing else is needed if you meant the change |
+| `enforcement_intact` is missing from a gate's report | The project config lists its own `conditions`, and a list replaces the shipped one | Add `- enforcement_intact` to each gate. Nothing else reports the omission |
 | `security_review_complete` fails with nothing to see | Absence of evidence is not evidence — the record is missing | Do the review, then record it |
 | `traceability_final` fails on a clean graph | Fewer than 50% of edges are independently verifiable | Land derived edges and real approvals. Relabelling will not move it |
 | The audit is ~100% `asserted` | The graph was generated rather than recovered | Treat it as unverified; re-derive what is derivable |
@@ -1952,6 +2070,10 @@ thing it was built to prevent.
   evidence.
 - **An approval binds content, not a human.** See [§5](#5-provenance-the-part-that-makes-the-rest-mean-anything).
   The only real anchor is a signed commit, and verifying one is not implemented.
+- **A workflow cannot protect itself.** An overlay, or an edit to an installed workflow, can remove
+  the steps that stop a failed gate. `enforcement_intact` fails the gate and names the file, and
+  that is all it does. Deleting the installed workflow leaves nothing to check, and the condition
+  passes. See [§8](#the-workflow-layer-cannot-protect-itself).
 - **The three binding standards are checked by people, not by code.** `language-rules.md`,
   `coding-rules.md` and `security-practices.md` bind an agent through the root `AGENTS.md` and
   Principle VIII of the constitution, and no validator reads a sentence or a source file.
