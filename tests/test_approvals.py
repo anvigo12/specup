@@ -293,3 +293,16 @@ def test_claimed_approvals_need_no_git_at_all(project):
     """
     shutil.rmtree(project.root / ".git")
     assert project.script_rc("validate_approvals.py", "--json") == 0
+
+
+def test_a_replace_ref_does_not_make_an_unsigned_commit_signed(signing_project):
+    """`git replace` showed APV-002 a signed commit in place of the unsigned one declared."""
+    _git(signing_project.root, "commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "plain")
+    sha = _git(signing_project.root, "rev-parse", "HEAD").stdout.strip()
+    _git(signing_project.root, "replace", sha, signing_project.signed_sha)
+    signing_project.artifact("TC-AUTH-0031")(
+        lambda a: a["approvals"].__setitem__(0, {
+            "by": "qa-lead", "at": "2026-09-10T09:00:00Z", "commit": sha,
+        })
+    )
+    assert_fails(signing_project.run("validate_approvals"), "APV-002")

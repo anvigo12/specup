@@ -102,7 +102,9 @@ def _freshness(graph: Any, rel: str, commit: str) -> list[str]:
         return []
     if git(root, "cat-file", "-e", f"{commit}^{{commit}}", needed_for=needed).returncode != 0:
         return [f"{rel}: names commit {commit}, which is not a commit in this repository"]
-    diff = git(root, "diff", "--name-only", "--no-renames", "--relative", commit, "HEAD", "--", ".",
+    diff = git(root, "diff", "--name-only", "--no-renames", "--relative",
+               # .gitmodules can tell git to leave a changed submodule out of a diff.
+               "--ignore-submodules=none", commit, "HEAD", "--", ".",
                needed_for=needed)
     if diff.returncode != 0:
         detail = (diff.stderr or "").strip().splitlines()

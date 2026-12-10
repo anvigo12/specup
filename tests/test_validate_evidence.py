@@ -29,6 +29,7 @@ import sys
 
 import pytest
 import validate_evidence
+from conftest import run_git
 from openup_model import GitUnavailable, load_graph
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -460,3 +461,44 @@ def test_a_project_with_no_record_passes_the_command(project):
 
     assert verdict.status == "PASS"
     assert verdict.metrics == {"present": [], "absent": sorted(NAMES)}
+
+
+# --------------------------------------------------------------------------
+# What git is told must not change what git answers about a commit
+# --------------------------------------------------------------------------
+
+
+def test_a_replace_ref_does_not_make_stale_evidence_current(project):
+    """`git replace` made the commit the records name read as HEAD, and the gate passed."""
+    tested = project.head()
+    for name in NAMES:
+        stamp(project, name, tested)
+    change_the_perimeter(project)
+    assert read(project, ACCEPTANCE).freshness != [], "the control: stale before the ref"
+    project.git("replace", tested, project.head())
+
+    assert read(project, ACCEPTANCE).freshness != []
+
+
+def test_a_submodule_marked_ignored_still_makes_evidence_stale(project, tmp_path):
+    """`ignore = all` in .gitmodules hid a submodule change from the freshness diff."""
+    library = project.root / "src" / "lib"
+    library.mkdir(parents=True)
+    (library / "lib.py").write_text("one\n")
+    for args in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "one")):
+        run_git(library, *args)
+    project.git("add", "src/lib")
+    (project.root / ".gitmodules").write_text(
+        '[submodule "src/lib"]\n\tpath = src/lib\n\turl = ./src/lib\n\tignore = all\n')
+    tested = project.commit("add a library")
+    for name in NAMES:
+        stamp(project, name, tested)
+    (library / "lib.py").write_text("two\n")
+    for args in (("add", "-A"), ("commit", "-q", "-m", "two")):
+        run_git(library, *args)
+    # `git add` skips an ignored submodule, so the new pointer is recorded directly.
+    head = run_git(library, "rev-parse", "HEAD").stdout.strip()
+    project.git("update-index", "--cacheinfo", f"160000,{head},src/lib")
+    project.git("commit", "-q", "-m", "move the library")
+
+    assert read(project, ACCEPTANCE).freshness != []
