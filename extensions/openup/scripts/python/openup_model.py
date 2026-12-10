@@ -36,6 +36,7 @@ import fnmatch
 import glob
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -568,15 +569,18 @@ class GitUnavailable(GraphError):
     """
 
 
-def git(root: pathlib.Path | str, *args: str, needed_for: str) -> subprocess.CompletedProcess:
+def git(root: pathlib.Path | str, *args: str, needed_for: str,
+        text: bool = True) -> subprocess.CompletedProcess:
     """Run git in `root`. Raise GitUnavailable when the binary is missing or does not answer.
 
     `needed_for` ends the message, as in "git is not on PATH, and an approval declares a commit".
+    Pass `text=False` to read bytes, which a caller that reads file names must do: text mode
+    rewrites a carriage return in a name.
     Does NOT judge the return code: a caller decides what a failing command means, because "this
     is not a repository" is an answer for one caller and a fault for another.
     """
     try:
-        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=text,
                               timeout=30)
     except FileNotFoundError as exc:
         raise GitUnavailable(f"git is not on PATH, and {needed_for}") from exc
@@ -926,17 +930,51 @@ class Graph:
         return included and not excluded
 
     def perimeter_files(self) -> list[str]:
-        """Every tracked file inside the traceability perimeter (s54, scoped by config)."""
-        found: list[str] = []
-        for path in self.root.rglob("*"):
-            if not path.is_file():
-                continue
-            rel = self._rel(path).replace("\\", "/")
-            if rel.startswith(".git/"):
-                continue
-            if self.in_perimeter(rel):
-                found.append(rel)
-        return sorted(found)
+        """Every file inside the traceability perimeter (s54, scoped by config).
+
+        When the root is the top of a git repository, git lists the files: those in the index and
+        every other file on disk (NON-FR-CORE-0013). Walking a tree that holds a virtual
+        environment takes several times longer. Otherwise the tree is walked. A submodule or a
+        nested repository is one entry to git, so it is walked too. No ignore rule is applied: an
+        ignore file can be local to one machine, and a local file must not change the perimeter
+        (NON-FR-CORE-0004). Only the config's `exclude` patterns narrow it. Does NOT list anything
+        under a directory named `.git`, because git cannot commit it.
+        """
+        listed = self._git_listing()
+        if listed is None:
+            files = self._walk(self.root)
+        else:
+            files = []
+            for name in listed:
+                path = self.root / name
+                if path.is_dir() and not path.is_symlink():
+                    files.extend(self._walk(path))
+                elif path.is_file():
+                    files.append(name)
+        return sorted({
+            rel for rel in files if ".git" not in rel.split("/") and self.in_perimeter(rel)
+        })
+
+    def _walk(self, base: pathlib.Path) -> list[str]:
+        """Every file under `base`, as a path relative to the root."""
+        return [self._rel(path).replace("\\", "/") for path in base.rglob("*") if path.is_file()]
+
+    def _git_listing(self) -> list[str] | None:
+        """The paths git lists under the root, or None when the tree has to be walked instead."""
+        needed_for = "the perimeter is listed"
+        try:
+            top = git(self.root, "rev-parse", "--show-toplevel", needed_for=needed_for)
+            if top.returncode != 0 or pathlib.Path(top.stdout.strip()).resolve() != self.root:
+                return None
+            # core.ignorecase is a setting of one machine. With it, a new `A.py` beside a
+            # tracked `a.py` is not listed.
+            listing = git(self.root, "-c", "core.ignorecase=false", "ls-files", "-z", "--cached",
+                          "--others", needed_for=needed_for, text=False)
+        except GitUnavailable:
+            return None
+        if listing.returncode != 0:
+            return None
+        return [os.fsdecode(name) for name in listing.stdout.split(b"\0") if name]
 
     def find_cycle(self, relation: str) -> list[str] | None:
         """Return one cycle over `relation`, or None. Iterative, so deep graphs are safe."""

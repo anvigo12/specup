@@ -650,6 +650,24 @@ artifacts:
     # checked and before a file is written. It also answers when PyYAML is missing, which is
     # the state in which a person most needs to ask which version is installed.
 
+  - id: NON-FR-CORE-0013
+    type: non-functional-requirement
+    title: "A gate evaluation must list the perimeter from the version-control index when the project root is a repository's top directory"
+    status: REVIEW
+    owner: "maintainer"
+    priority: medium
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§4.5, the traceability perimeter"
+        value: "When the project root is the top of a git repository, the perimeter is listed from the git index."
+    # PR-06 step 1 of .claude/plans/production-readiness.md, with wording the maintainer approved
+    # before it was registered. The reason is time: walking the tree took 15 s on this repository.
+    #
+    # The implementation reads the index and also the files the index does not hold, and applies no
+    # ignore rule. Three reviewers reproduced ways in which an ignore rule or a local git setting
+    # took a file out of the perimeter, which NON-FR-CORE-0004 forbids.
+
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
     title: "Every check named in the operating manual must exist in the code, and every check in the code must be named in the manual"
@@ -895,6 +913,15 @@ artifacts:
     source: tests/test_single_graph_load.py
     # The count is of Graph objects built by one command. Removing the graph from the arguments the
     # gate passes makes the first test fail.
+
+  - id: UNIT-CORE-0011
+    type: unit-test
+    title: "The perimeter listed by git holds the files a walk holds, and no local setting takes one out (14 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_perimeter_listing.py
+    # Listing with ignore rules, without the case setting, in text mode, or without the walk of a
+    # nested repository each fails a test. So does replacing the git listing with the walk.
   # -- evidence --------------------------------------------------------------------------
   #
   # What a WBS node marked `done` points at. DOD-001 checks that each reference resolves; it

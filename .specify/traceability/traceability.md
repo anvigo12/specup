@@ -4,9 +4,9 @@
 
 *Generated from `the configured traceability stores`. Edit the source, not this file.*
 
-Inverses are derived at load time and never stored, so each edge appears once, in active voice. 171 edge(s) across 2 store(s).
+Inverses are derived at load time and never stored, so each edge appears once, in active voice. 176 edge(s) across 2 store(s).
 
-## belongs-to (20)
+## belongs-to (21)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `WBS-1.1.4.5` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.6` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.7` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.4.8` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 
 ## evidences (9)
 
@@ -45,7 +46,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `EVID-0008` | `WBS-1.1.3` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `EVID-0009` | `WBS-1.1.3` | asserted | active | `.specify/traceability/traceability.yaml` |
 
-## implements (49)
+## implements (50)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -80,6 +81,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `extensions/openup/scripts/python/openup_model.py` | `NON-FR-CORE-0010` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/openup_model.py` | `NON-FR-CORE-0011` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/openup_model.py` | `NON-FR-CORE-0012` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `extensions/openup/scripts/python/openup_model.py` | `NON-FR-CORE-0013` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/record_override.py` | `REQ-GATE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/record_override.py` | `REQ-GATE-0003` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/record_override.py` | `REQ-GATE-0004` | asserted | active | `.specify/traceability/traceability.yaml` |
@@ -105,7 +107,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 |---|---|---|---|---|
 | `WBS-1.1.3.1` | `RISK-0003` | asserted | active | `.specify/traceability/traceability.yaml` |
 
-## refines (36)
+## refines (37)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -121,6 +123,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `NON-FR-CORE-0010` | `BUS-OBJ-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `NON-FR-CORE-0011` | `BUS-OBJ-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `NON-FR-CORE-0012` | `BUS-OBJ-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `NON-FR-CORE-0013` | `BUS-OBJ-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `NON-FR-DOCS-0001` | `BUS-OBJ-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `REQ-APV-0001` | `BUS-OBJ-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `REQ-AUDIT-0001` | `BUS-OBJ-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
@@ -159,7 +162,7 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `UNIT-GATE-0004` | `extensions/openup/scripts/python/validate_evidence.py` | derived (`test-file-naming-convention`) | active | `.specify/traceability/derived.yaml` |
 | `UNIT-TRACE-0001` | `extensions/openup/scripts/python/validate_trace.py` | derived (`test-file-naming-convention`) | active | `.specify/traceability/derived.yaml` |
 
-## verifies (48)
+## verifies (50)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -199,6 +202,8 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `UNIT-CORE-0008` | `NON-FR-CORE-0011` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0009` | `NON-FR-CORE-0012` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-CORE-0010` | `NON-FR-CORE-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `UNIT-CORE-0011` | `NON-FR-CORE-0004` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `UNIT-CORE-0011` | `NON-FR-CORE-0013` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-DOC-0001` | `REQ-DOC-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-DRV-0001` | `REQ-TRACE-0003` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `UNIT-GATE-0001` | `REQ-GATE-0002` | asserted | active | `.specify/traceability/traceability.yaml` |

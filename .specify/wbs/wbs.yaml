@@ -495,3 +495,20 @@ nodes:
     # registry is already cached. The other two wait for wording the maintainer approves.
     requirements:
       - NON-FR-CORE-0001
+
+  - id: WBS-1.1.4.8
+    name: "List the perimeter from git"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here
+      would go stale.
+    # Step 1 of PR-06. Step 3, the C YAML loader, has no registered requirement and is not built.
+    # The done-when of PR-06 also asks for a time budget enforced in CI, which waits for PR-05.
+    requirements:
+      - NON-FR-CORE-0013

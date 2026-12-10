@@ -43,6 +43,8 @@
         implements `NON-FR-CORE-0011`, `NON-FR-CORE-0012`
       - **`WBS-1.1.4.7`** Read one graph in a gate and in the audit — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
         implements `NON-FR-CORE-0001`
+      - **`WBS-1.1.4.8`** List the perimeter from git — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `NON-FR-CORE-0013`
 
 ## Declared early termination (semantic policy)
 
@@ -62,3 +64,4 @@
 - `WBS-1.1.4.5` — The steps are in .claude/plans/production-readiness.md under PR-08. A copy of them here would go stale.
 - `WBS-1.1.4.6` — The steps are in .claude/plans/production-readiness.md under PR-13. A copy of them here would go stale.
 - `WBS-1.1.4.7` — The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here would go stale.
+- `WBS-1.1.4.8` — The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here would go stale.

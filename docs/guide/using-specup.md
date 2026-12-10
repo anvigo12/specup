@@ -848,6 +848,13 @@ traceability:
     exclude: ["**/*.generated.*", "**/node_modules/**", "**/*.test.*", …]
 ```
 
+**Where the list of files comes from.** When the project root is the top of a git repository, the perimeter is listed from the git index.
+The files on disk that the index does not hold are listed too, so a new file counts before you
+commit it. No ignore rule applies: a file that `.gitignore` names is judged if an `include` pattern
+matches it, and only `exclude` takes it out. An ignore file can be local to one machine, and a local
+file must not change the perimeter. In any other root the tree is walked, and it gives the same
+files more slowly.
+
 Two things about it that bite in practice.
 
 **Keep the test exclusions in step with `testing.stem_suffixes`.** A test file that a

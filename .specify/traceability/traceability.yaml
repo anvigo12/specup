@@ -186,6 +186,10 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: NON-FR-CORE-0013
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: NON-FR-DOCS-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -390,6 +394,10 @@ edges:
   - from: extensions/openup/scripts/python/openup_model.py
     relation: implements
     to: NON-FR-CORE-0012
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0013
     provenance: asserted
 
   # bootstrap.py holds the two pieces that must work without PyYAML, and the modules below are
@@ -766,4 +774,12 @@ edges:
   - from: UNIT-CORE-0010
     relation: verifies
     to: NON-FR-CORE-0001
+    provenance: asserted
+  - from: UNIT-CORE-0011
+    relation: verifies
+    to: NON-FR-CORE-0013
+    provenance: asserted
+  - from: UNIT-CORE-0011
+    relation: verifies
+    to: NON-FR-CORE-0004
     provenance: asserted
