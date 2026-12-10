@@ -106,6 +106,10 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-GATE-0009
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-GATE-0008
     relation: refines
     to: BUS-OBJ-0001
@@ -782,4 +786,17 @@ edges:
   - from: UNIT-CORE-0011
     relation: verifies
     to: NON-FR-CORE-0004
+    provenance: asserted
+
+  # -- the evaluator surface, under ITER-C-04 -------------------------------------------------
+  #
+  # The list is a data file outside the perimeter, so the node that wrote it implements the
+  # requirement, as WBS-1.1.2.6 does for the manual.
+  - from: WBS-1.1.4.9
+    relation: implements
+    to: REQ-GATE-0009
+    provenance: asserted
+  - from: UNIT-GATE-0005
+    relation: verifies
+    to: REQ-GATE-0009
     provenance: asserted

@@ -564,21 +564,25 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 793 passed, 19 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 1015 passed, 20 skipped
 ```
 
-The 19 skips are the engine tests: the engine-validation tests and the engine scenarios. To run
+The 20 skips are the engine tests: the engine-validation tests, the engine scenarios and the check
+of a real installed project. To run
 them, use a second environment that has spec-kit:
 
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 812 passed
+.venv/bin/python -m pytest tests/ -q        # 1035 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
 property tests fail to import, because a run that quietly skipped them would look like a run in
 which the property held.
+
+Between releases `test_catalog_digests_match_a_fresh_build` fails, because a manifest has changed
+and its version has not. The counts above include it as a pass.
 
 Or with [Taskfile](docs/dev/taskfile.md), which wraps both suites and the release pipeline:
 

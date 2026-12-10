@@ -323,6 +323,21 @@ artifacts:
     # `{"status": "passed"}`. No schema, no commit and no producer, so a record from any other
     # commit scored the same. A record that names no commit cannot be tied to anything.
 
+  - id: REQ-GATE-0009
+    type: requirement
+    title: "The extension must list, in one file, each path that decides a gate verdict"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, which files decide a verdict"
+        value: "The extension lists, in `evaluator-surface.yml`, each path that decides a gate verdict."
+    # PR-19 of .claude/plans/production-readiness.md, with wording the maintainer approved before
+    # it was registered. The file is data. The checks and the CI workflows that read it are the
+    # work of PR-05 and PR-18, and until then nothing enforces what it says.
+
   - id: REQ-GATE-0008
     type: requirement
     title: "A gate must reject evidence for a commit that is not current for the perimeter"
@@ -922,6 +937,14 @@ artifacts:
     source: tests/test_perimeter_listing.py
     # Listing with ignore rules, without the case setting, in text mode, or without the walk of a
     # nested repository each fails a test. So does replacing the git listing with the walk.
+
+  - id: UNIT-GATE-0005
+    type: unit-test
+    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface (29 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_evaluator_surface.py
+    # One of the tests needs specify-cli and installs a real project. It skips without it.
   # -- evidence --------------------------------------------------------------------------
   #
   # What a WBS node marked `done` points at. DOD-001 checks that each reference resolves; it

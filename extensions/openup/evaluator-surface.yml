@@ -1,0 +1,144 @@
+# Every path that decides a gate verdict, in one file (REQ-GATE-0009).
+#
+# A verdict has an evaluator, a consequence and evidence, and each one is a file that somebody can
+# write. Before this list, each consumer had its own idea of which files those were.
+#
+# HOW TO READ IT
+#   * The classes are in order, and the FIRST class that matches a path wins.
+#   * A path is a pattern of the kind `traceability.perimeter` takes: `*` also matches `/`.
+#   * `{config: <key>}` is the value, or each value, of that key in the effective configuration.
+#     A project that moves a store moves its place here with it.
+#   * `{artifacts: source}` is the `source` file that each registered artifact names.
+#   * Before it is compared, a configured value or a source is normalised, so `./a//b` is `a/b`.
+#   * In a configured store or features glob, `**/` also matches no directory, as it does when a
+#     gate reads the glob. The perimeter does not, and is read as it is written.
+#   * `protected: true` means that a change to the path can change what a verdict is worth, so the
+#     party being judged must not write it. `protected: false` is what that party writes as its work.
+#   * Paths are for an installed project. The `extensions/` and `workflows/` ones are the layout
+#     of a repository that develops SpecUP.
+#
+# WHAT IT DOES NOT DO
+#   Nothing enforces it yet. It is data for the checks that follow. A test fails when a gate reads a
+#   file that no class matches. It cannot show that a path which no run reads is complete.
+#   An edit that lowers a risk in a store is a legal write that no list can refuse.
+#   It does not cover what runs the evaluator: the interpreter, its installed packages and a
+#   virtual environment, `git` and `gpg` themselves, and the user's own git settings.
+
+schema_version: 1
+
+classes:
+  - id: records
+    protected: true
+    decides: what a later reader believes happened
+    paths:
+      - ".specify/evidence/gates/*"
+      - ".specify/evidence/overrides/*"
+      - ".specify/workflows/runs/*"
+
+  - id: scored-evidence
+    protected: true
+    decides: facts that a gate takes as given
+    paths:
+      - ".specify/evidence/*.json"
+
+  - id: evaluator-config
+    protected: true
+    decides: thresholds, the perimeter, and which conditions a gate has
+    paths:
+      - ".specify/extensions/openup/openup-config.yml"
+
+  - id: evaluator-code
+    protected: true
+    decides: what a violation is
+    paths:
+      - ".specify/extensions/openup/*"
+      - "extensions/openup/*"
+
+  - id: trust-root
+    protected: true
+    decides: who counts as a human
+    paths:
+      - ".specify/governance/*"
+      - {config: approvals.allowed_signers}
+
+  - id: consequence
+    protected: true
+    decides: whether a FAIL stops anything
+    paths:
+      - ".specify/workflows/openup-*"
+      - ".specify/workflows/overlays/*"
+      - ".specify/extensions.yml"
+      - "workflows/openup-*"
+
+  - id: supply
+    protected: true
+    decides: where the next update gets the evaluator and the workflows from
+    paths:
+      - ".specify/*-catalogs.yml"
+      - ".specify/extensions/*"
+      - ".specify/presets/*"
+      - ".specify/workflows/*"
+      - ".specify/scripts/*"
+      - ".specify/integrations/*"
+      - ".specify/integration.json"
+      - ".specify/init-options.json"
+      - ".specify/.gitignore"
+      - ".specify/.workflow-install.lock"
+
+  - id: outside-evaluator
+    protected: true
+    decides: the evaluation that runs outside the working tree
+    paths:
+      - ".github/*"
+      - "CODEOWNERS"
+      - "docs/CODEOWNERS"
+
+  - id: version-control-settings
+    protected: true
+    decides: what git answers when a gate asks it about a commit or a signature
+    paths:
+      - ".git/config"
+      - ".git/config.worktree"
+      - ".git/hooks/*"
+      - ".git/packed-refs"
+      - ".git/refs/replace/*"
+      - ".gitmodules"
+
+  - id: instructions
+    protected: true
+    decides: what an agent is told; no gate reads these
+    paths:
+      - "AGENTS.md"
+      - "*/AGENTS.md"
+      - "index.md"
+      - "*/index.md"
+      - "CLAUDE.md"
+      - "skills/*"
+      - ".claude/*"
+      - ".agents/*"
+      - ".cursor/*"
+      - ".gemini/*"
+      - ".specify/templates/*"
+      - ".specify/memory/*"
+
+  - id: governed-data
+    protected: false
+    decides: the project that a gate judges
+    paths:
+      - {config: wbs.store}
+      - {config: risk.store}
+      - {config: artifacts.stores}
+      - {config: traceability.stores}
+      - {config: gherkin.features_glob}
+      - {config: traceability.perimeter.include}
+      - {artifacts: source}
+      - ".specify/lifecycle/*"
+      - ".specify/architecture/*"
+      - "docs/vision.md"
+      - "docs/stakeholders.md"
+      - "docs/architecture.md"
+      - "docs/release-readiness.md"
+      - "docs/deployment-plan.md"
+      - "docs/operations.md"
+      - "docs/acceptance-report.md"
+      - "specs/*"

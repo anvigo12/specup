@@ -512,3 +512,21 @@ nodes:
     # The done-when of PR-06 also asks for a time budget enforced in CI, which waits for PR-05.
     requirements:
       - NON-FR-CORE-0013
+
+  - id: WBS-1.1.4.9
+    name: "List the paths that decide a verdict"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-19. A copy of them here
+      would go stale.
+    # The list and the test that holds it to the code. The four consumers the plan names (WFL and
+    # CFG checks, the paths CI takes from the base branch, a CODEOWNERS fragment, the runtime
+    # allowlist) are costed under their own findings and are not built.
+    requirements:
+      - REQ-GATE-0009

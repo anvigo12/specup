@@ -1476,6 +1476,16 @@ skipped — a check that silently disappears is the one you will never notice is
 **A gate with no conditions fails.** A verdict is `FAIL` only when a check fails, so a gate with
 no checks would pass. `GATE-000` fails it and names the gate.
 
+### Which files decide a verdict
+
+The extension lists, in `evaluator-surface.yml`, each path that decides a gate verdict. The list puts each path in a class, says what the class decides, and
+says whether it is `protected`: whether the party that a gate judges must not write it. The
+validators, the configuration, the trust root, the workflows and the evidence records are protected.
+Your stores, specifications and source are not, because writing them is the work.
+
+**Nothing enforces the list yet.** It is the data that later checks read. It does not cover the
+interpreter and its packages, or your own git settings.
+
 ### `GATE-LIFECYCLE_OBJECTIVES` — Inception
 
 *Is the scope, ownership and initial risk picture real?*
