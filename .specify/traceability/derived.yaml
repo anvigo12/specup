@@ -6,7 +6,7 @@
 # so hand-editing this file does not make a claim true — it only makes the graph fail.
 
 schema_version: "1.0"
-generated_at: "2026-12-10T08:43:48Z"
+generated_at: "2026-12-10T09:44:14Z"
 
 edges:
   # test-file-naming-convention
@@ -43,6 +43,16 @@ edges:
   - from: UNIT-GATE-0004
     relation: tests
     to: extensions/openup/scripts/python/validate_evidence.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0005
+    relation: tests
+    to: extensions/openup/scripts/python/evaluator_surface.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0006
+    relation: tests
+    to: extensions/openup/scripts/python/evaluation_tree.py
     provenance: derived
     derived_by: test-file-naming-convention
   - from: UNIT-TRACE-0001
@@ -117,6 +127,11 @@ edges:
     provenance: derived
     derived_by: wbs-iteration-field
   - from: WBS-1.1.4.1
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.10
     relation: belongs-to
     to: ITER-C-04
     provenance: derived

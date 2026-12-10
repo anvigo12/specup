@@ -57,6 +57,7 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `validate_docs.py` | 7 checks on docstrings as the working context for one unit | `0` `1` `2` |
 | `validate_workflows.py` | 4 checks — an installed workflow still stops on a failed gate, and what its overlays change | `0` `1` `2` |
 | `validate_evidence.py` | 2 checks — each evidence record a gate scores conforms to its schema and is current for its commit | `0` `1` `2` |
+| `evaluation_tree.py` | Builds the tree a change is evaluated on. It judges nothing | `0` `2` |
 | `derive_edges.py` | Reports (or with `--write`, regenerates) the mechanically-derivable edges | `0` `1` `2` |
 | `render_views.py` | Reports (or with `--write`, regenerates) the seven generated documents | `0` `1` `2` |
 | `select_work.py` | Applies the Definition of Ready; returns ready and blocked work | `0` `1` `2` |
@@ -1483,8 +1484,36 @@ says whether it is `protected`: whether the party that a gate judges must not wr
 validators, the configuration, the trust root, the workflows and the evidence records are protected.
 Your stores, specifications and source are not, because writing them is the work.
 
-**Nothing enforces the list yet.** It is the data that later checks read. It does not cover the
-interpreter and its packages, or your own git settings.
+A path that no class matches is protected. The list can miss a file, and this makes the omission one that a person looks
+at. The list does not cover the interpreter and its packages, or `git` itself.
+
+### Evaluating a change
+
+A gate reads its thresholds, its validators and its evidence from the tree that it judges, so a
+change could write what judges it. `evaluation_tree.py` builds the tree to judge instead:
+
+```bash
+python3 <base>/.specify/extensions/openup/scripts/python/evaluation_tree.py \
+  --root <change> --base <target commit> --head <change commit> --tree <new directory>
+```
+
+The evaluation of a change takes from that change only the paths that are not protected. Every protected path comes from the target commit, and the
+classes are decided by the target commit's configuration and registry. The command stops with
+exit `2` on a submodule that differs and on a symbolic link that the change adds or edits. Run
+the copy of the script that belongs to the target branch, then run the gate or the audit from that
+same copy on the new tree.
+
+Continuous integration evaluates each change to the main branch on a machine that the author does not control. The evaluator for a change comes from the branch that the change targets. In this repository
+`.github/workflows/governance.yml` does both. Two settings are yours, because a file cannot make
+them: require the `ci` and `governance` checks on the main branch, and require a code-owner review
+for `.github/`, since GitHub runs the workflow file that the change itself holds.
+
+Evidence records are protected, so a record that a change brings is not read. Until a CI job
+writes them, a change inside the perimeter fails the conditions that score evidence.
+
+Every git command of the evaluator ignores the user and system git settings. It drops every `GIT_*` variable, apart from a
+`safe.directory` that the caller passes, and it needs git 2.32 or later. The repository's own
+`.git/config` is still read; the tree that CI builds is a fresh clone and has none that anyone added.
 
 ### `GATE-LIFECYCLE_OBJECTIVES` — Inception
 
@@ -2260,8 +2289,8 @@ thing it was built to prevent.
   word table, `application/problem+json` on every failure response, the RFC 9457 member set —
   and a checker over that subset is the obvious next increment. Until it exists, a green audit
   says nothing about conformance to any of them.
-- **No CI enforcement.** The validators are CI-ready by construction — JSON out, exit codes —
-  but no pipeline is authored.
+- **No pipeline for your project.** `evaluation_tree.py` and the validators are ready for CI, and
+  the two workflows under `.github/` are this repository's own. You write yours.
 - **No commit-trailer validation and no pre-commit hook.** Nothing forces a change through
   change control.
 - **`python3` in shell steps.** Windows hosts normally have `python`; adjust the `run:` lines

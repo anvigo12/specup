@@ -338,6 +338,33 @@ artifacts:
     # it was registered. The file is data. The checks and the CI workflows that read it are the
     # work of PR-05 and PR-18, and until then nothing enforces what it says.
 
+  - id: REQ-GATE-0010
+    type: requirement
+    title: "A path that no class of the evaluator surface matches must be protected"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, which files decide a verdict"
+        value: "A path that no class matches is protected."
+    # Wording the maintainer approved before it was registered. No test can show that the list is
+    # complete, so an omission is made harmless.
+
+  - id: REQ-GATE-0011
+    type: requirement
+    title: "The evaluation of a change must take from that change only the paths that are not protected"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "The evaluation of a change takes from that change only the paths that are not protected."
+    # Wording the maintainer approved before it was registered.
+
   - id: REQ-GATE-0008
     type: requirement
     title: "A gate must reject evidence for a commit that is not current for the perimeter"
@@ -683,6 +710,48 @@ artifacts:
     # ignore rule. Three reviewers reproduced ways in which an ignore rule or a local git setting
     # took a file out of the perimeter, which NON-FR-CORE-0004 forbids.
 
+  - id: NON-FR-CI-0001
+    type: non-functional-requirement
+    title: "A machine that the author does not control must evaluate each change to the main branch"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "Continuous integration evaluates each change to the main branch on a machine that the author does not control."
+    # PR-05 of .claude/plans/production-readiness.md, with wording from the plan that the maintainer
+    # approved. Nothing in the repository can make the check required: that is a setting on GitHub.
+
+  - id: NON-FR-CI-0002
+    type: non-functional-requirement
+    title: "The evaluator for a change must come from the branch that the change targets"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "The evaluator for a change comes from the branch that the change targets."
+    # PR-05, wording approved with NON-FR-CI-0001. GitHub takes the workflow file itself from the
+    # change, so this holds for the evaluator and not for the file that calls it.
+
+  - id: NON-FR-CORE-0014
+    type: non-functional-requirement
+    title: "Every git command of the evaluator must ignore the user and system git settings"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "Every git command of the evaluator ignores the user and system git settings."
+    # Wording the maintainer approved before it was registered. `safe.directory` passed by the
+    # caller is kept, because a container needs it and it changes no answer.
+
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
     title: "Every check named in the operating manual must exist in the code, and every check in the code must be named in the manual"
@@ -940,11 +1009,35 @@ artifacts:
 
   - id: UNIT-GATE-0005
     type: unit-test
-    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface (29 tests)"
+    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface, and an unlisted path is protected (34 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_evaluator_surface.py
     # One of the tests needs specify-cli and installs a real project. It skips without it.
+  - id: UNIT-GATE-0006
+    type: unit-test
+    title: "The tree a change is evaluated on holds the target branch's version of every protected path (24 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_evaluation_tree.py
+    # Keeping added files, keeping edits and reading the classes from the change each fail a test.
+
+  - id: UNIT-CORE-0012
+    type: unit-test
+    title: "No user, machine or environment setting changes what git tells the evaluator (7 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_git_settings.py
+    # All seven failed before the environment was set.
+
+  - id: UNIT-CI-0001
+    type: unit-test
+    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's (12 tests)"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_ci_workflows.py
+    # They do not run on GitHub, so a trigger or a branch rule is not tested.
+
   # -- evidence --------------------------------------------------------------------------
   #
   # What a WBS node marked `done` points at. DOD-001 checks that each reference resolves; it

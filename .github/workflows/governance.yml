@@ -1,0 +1,71 @@
+# Evaluates a change with the evaluator of the branch it targets (NON-FR-CI-0001, NON-FR-CI-0002).
+#
+# The change is data. No step runs a file that comes from it: the commands below are all under
+# base/ or outside the checkout, and the change is only parsed.
+#
+# LIMIT. For a pull_request event, GitHub takes THIS FILE from the change. A change can therefore
+# edit the workflow itself. Only a repository rule closes that: require a code-owner review for
+# .github/. The workflow cannot turn that rule on.
+name: governance
+
+on:
+  pull_request:
+    # `edited` is what retargeting a pull request sends. Without it, a result computed with
+    # another branch's evaluator stays green.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  governance:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ env.HEAD }}
+          path: change
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the branch it targets
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ env.BASE }}
+          path: base
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Stop when the target branch has no evaluator yet
+        run: |
+          test -f base/extensions/openup/scripts/python/evaluation_tree.py || {
+            echo "The target branch has no evaluation_tree.py. A person decides this merge."
+            exit 2
+          }
+
+      - name: Install the locked packages outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes --only-binary=:all: \
+            -r base/.github/requirements-governance.lock
+
+      - name: Build the tree to evaluate
+        run: >
+          "$RUNNER_TEMP/venv/bin/python" -E -s
+          base/extensions/openup/scripts/python/evaluation_tree.py
+          --root change --base "$BASE" --head "$HEAD" --tree "$RUNNER_TEMP/tree"
+
+      - name: Audit the tree
+        run: >
+          "$RUNNER_TEMP/venv/bin/python" -E -s
+          base/.github/scripts/check_audit.py --root "$RUNNER_TEMP/tree"

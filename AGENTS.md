@@ -165,7 +165,7 @@ and `RISK-005` are id-shaped. They are check ids, they resolve to nothing, and t
 right to say so. Name such checks in prose inside a context map. `TRC-`, `DOC-`, `CTX-` and
 `APV-` share no prefix with an artifact type and are safe.
 
-## The perimeter is the twenty-one modules, and nothing else
+## The perimeter is the twenty-three modules, and nothing else
 
 `traceability.perimeter` covers `extensions/openup/scripts/python/**`. `tools/`, the schemas,
 the templates and the workflows are outside it, with the reasons written next to the setting.

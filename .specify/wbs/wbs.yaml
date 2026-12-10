@@ -530,3 +530,25 @@ nodes:
     # allowlist) are costed under their own findings and are not built.
     requirements:
       - REQ-GATE-0009
+
+  - id: WBS-1.1.4.10
+    name: "Evaluate a change outside the author's machine"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here
+      would go stale.
+    # The `ci` and `governance` workflows of PR-05, the tree builder, protected-by-default and the
+    # git settings. Not built: `release.yml`, `canary.yml` and `scorecard.yml`, SARIF upload and the
+    # change checks of PR-18. Nothing is done until the workflows have run on GitHub.
+    requirements:
+      - NON-FR-CI-0001
+      - NON-FR-CI-0002
+      - REQ-GATE-0010
+      - REQ-GATE-0011
+      - NON-FR-CORE-0014

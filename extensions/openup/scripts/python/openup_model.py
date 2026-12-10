@@ -569,6 +569,32 @@ class GitUnavailable(GraphError):
     """
 
 
+# Settings that git takes from a file in the user's home with no key naming it, switched off.
+_NO_USER_FILES = ("-c", f"core.excludesFile={os.devnull}", "-c", f"core.attributesFile={os.devnull}")
+
+
+def git_environment() -> dict[str, str]:
+    """The environment for a git call: this one, with no setting of the user or the machine.
+
+    Implements NON-FR-CORE-0014. Every `GIT_*` variable is dropped, because a hook sets `GIT_DIR`
+    and a shell may set settings of its own. The global and the system configuration are switched
+    off. A `safe.directory` that the caller passed in `GIT_CONFIG_KEY_n` is kept, because a
+    container needs it and it changes no answer. Does NOT switch off `.git/config`, and needs git
+    2.32 or later to switch off the global file.
+    """
+    kept = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    kept.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    allowed = [os.environ.get(f"GIT_CONFIG_VALUE_{index}", "")
+               for index in range(int(os.environ.get("GIT_CONFIG_COUNT") or 0))
+               if os.environ.get(f"GIT_CONFIG_KEY_{index}", "").lower() == "safe.directory"]
+    for index, value in enumerate(allowed):
+        kept[f"GIT_CONFIG_KEY_{index}"] = "safe.directory"
+        kept[f"GIT_CONFIG_VALUE_{index}"] = value
+    if allowed:
+        kept["GIT_CONFIG_COUNT"] = str(len(allowed))
+    return kept
+
+
 def git(root: pathlib.Path | str, *args: str, needed_for: str,
         text: bool = True) -> subprocess.CompletedProcess:
     """Run git in `root`. Raise GitUnavailable when the binary is missing or does not answer.
@@ -582,8 +608,8 @@ def git(root: pathlib.Path | str, *args: str, needed_for: str,
     is not a repository" is an answer for one caller and a fault for another.
     """
     try:
-        return subprocess.run(["git", "--no-replace-objects", "-C", str(root), *args], capture_output=True, text=text,
-                              timeout=30)
+        return subprocess.run(["git", "--no-replace-objects", *_NO_USER_FILES, "-C", str(root), *args],
+                              capture_output=True, text=text, timeout=30, env=git_environment())
     except FileNotFoundError as exc:
         raise GitUnavailable(f"git is not on PATH, and {needed_for}") from exc
     except subprocess.TimeoutExpired as exc:

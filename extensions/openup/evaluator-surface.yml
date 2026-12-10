@@ -5,6 +5,8 @@
 #
 # HOW TO READ IT
 #   * The classes are in order, and the FIRST class that matches a path wins.
+#   * A path that no class matches is PROTECTED (REQ-GATE-0010).
+#   * A match is case-sensitive.
 #   * A path is a pattern of the kind `traceability.perimeter` takes: `*` also matches `/`.
 #   * `{config: <key>}` is the value, or each value, of that key in the effective configuration.
 #     A project that moves a store moves its place here with it.
@@ -18,8 +20,9 @@
 #     of a repository that develops SpecUP.
 #
 # WHAT IT DOES NOT DO
-#   Nothing enforces it yet. It is data for the checks that follow. A test fails when a gate reads a
-#   file that no class matches. It cannot show that a path which no run reads is complete.
+#   By itself it enforces nothing. `evaluation_tree.py` reads it to decide what to take from a
+#   change. A test fails when a gate reads a file that no class matches. No test can show that the
+#   list is complete, which is why an unmatched path is protected.
 #   An edit that lowers a risk in a store is a legal write that no list can refuse.
 #   It does not cover what runs the evaluator: the interpreter, its installed packages and a
 #   virtual environment, `git` and `gpg` themselves, and the user's own git settings.
@@ -27,6 +30,12 @@
 schema_version: 1
 
 classes:
+  - id: nested-markers
+    protected: true
+    decides: which directories a gate takes for a project of their own, and does not read
+    paths:
+      - "*/.specify/*"
+
   - id: records
     protected: true
     decides: what a later reader believes happened
@@ -102,6 +111,7 @@ classes:
       - ".git/hooks/*"
       - ".git/packed-refs"
       - ".git/refs/replace/*"
+      - "*.gitattributes"
       - ".gitmodules"
 
   - id: instructions
@@ -142,3 +152,5 @@ classes:
       - "docs/operations.md"
       - "docs/acceptance-report.md"
       - "specs/*"
+      - "tests/*"
+      - "test/*"

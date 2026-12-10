@@ -110,6 +110,26 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-GATE-0010
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0011
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CI-0001
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CI-0002
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0014
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-GATE-0008
     relation: refines
     to: BUS-OBJ-0001
@@ -799,4 +819,50 @@ edges:
   - from: UNIT-GATE-0005
     relation: verifies
     to: REQ-GATE-0009
+    provenance: asserted
+
+  # -- evaluating a change outside the author's reach, under ITER-C-04 -------------------------
+  - from: extensions/openup/scripts/python/evaluator_surface.py
+    relation: implements
+    to: REQ-GATE-0009
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluator_surface.py
+    relation: implements
+    to: REQ-GATE-0010
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluation_tree.py
+    relation: implements
+    to: REQ-GATE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0014
+    provenance: asserted
+  - from: WBS-1.1.4.10
+    relation: implements
+    to: NON-FR-CI-0001
+    provenance: asserted
+  - from: WBS-1.1.4.10
+    relation: implements
+    to: NON-FR-CI-0002
+    provenance: asserted
+  - from: UNIT-GATE-0005
+    relation: verifies
+    to: REQ-GATE-0010
+    provenance: asserted
+  - from: UNIT-GATE-0006
+    relation: verifies
+    to: REQ-GATE-0011
+    provenance: asserted
+  - from: UNIT-CORE-0012
+    relation: verifies
+    to: NON-FR-CORE-0014
+    provenance: asserted
+  - from: UNIT-CI-0001
+    relation: verifies
+    to: NON-FR-CI-0001
+    provenance: asserted
+  - from: UNIT-CI-0001
+    relation: verifies
+    to: NON-FR-CI-0002
     provenance: asserted

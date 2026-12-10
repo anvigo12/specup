@@ -202,7 +202,7 @@ anti-bloat rule; the default `semantic` policy lets a leaf terminate early when 
 
 ## Validators
 
-Eighteen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
+Nineteen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
 could-not-evaluate. That dual contract is what lets one script serve both an agent and a
 workflow step. Each prints its SpecUP version and exits `0` on `--version`, and each writes a
 file whole or not at all, so an interrupt cannot leave half of one.
@@ -500,7 +500,7 @@ an unwrapped command, and `specify preset remove` left nothing behind.
 ```
 specup.md                          the original design document (unchanged)
 extensions/openup/
-  extension.yml                    manifest: 9 commands, 18 templates, 21 scripts
+  extension.yml                    manifest: 9 commands, 18 templates, 23 scripts
   schemas/                         ID-GRAMMAR.md + 6 JSON Schemas
   scripts/python/                  the validators (~4,800 lines)
   templates/                       starter WBS, risk, traceability, vision, index,
@@ -513,7 +513,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             812 tests + fixtures
+tests/                             1,088 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -564,7 +564,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 1015 passed, 20 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 1068 passed, 20 skipped
 ```
 
 The 20 skips are the engine tests: the engine-validation tests, the engine scenarios and the check
@@ -574,7 +574,7 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 1035 passed
+.venv/bin/python -m pytest tests/ -q        # 1088 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -620,6 +620,10 @@ engine would be worse than an honest skip.
 | `test_validate_trace.py` | `ART-000`: an artifact entry that does not conform fails the command, the release gate and the audit |
 | `test_bootstrap.py` | The helper that writes a file whole, with a failure injected at each step, a real interrupt and a real kill, and the reader of the version |
 | `test_atomic_commands.py` | Every command that writes a file leaves it as it was when interrupted, and no script writes a file another way |
+| `test_evaluator_surface.py` | Every file the gates open and every path they name is in the list of paths that decide a verdict, and an unlisted path is protected |
+| `test_evaluation_tree.py` | A change is evaluated on its own writable paths and the target branch's everything else |
+| `test_git_settings.py` | No user, machine or environment setting changes what git tells the evaluator |
+| `test_ci_workflows.py` | The workflows' own steps judge a change that rewrites the evaluator with the target branch's |
 | `test_version_flag.py` | Every command prints the version and exits 0 on `--version`, without its other arguments, writing nothing, and with PyYAML missing |
 
 Tests are mutation-checked. Neutering `WBS-001`, `RISK-001`, `TRC-010`, `TRC-011`,
@@ -692,8 +696,9 @@ evidence fails two.
   non-approved word table, `application/problem+json` on every failure response, the RFC 9457
   member set — and a validator over that subset is the obvious next increment. It is not
   written, so do not read a passing gate as evidence of conformance to any of them.
-- **No CI enforcement yet.** The validators are CI-ready by construction — JSON out, exit
-  codes — but no pipeline is authored (§62–63).
+- **CI exists for this repository only, and is not yet required.** `.github/workflows/` runs the
+  suite and the base-branch evaluator. Requiring them on `main` is a repository setting that
+  nobody has turned on, and an adopting project writes its own pipeline (§62–63).
 - **`python3` in shell steps.** Windows hosts normally have `python`; adjust the `run:` lines
   or provide a shim.
 - **Governance overhead is measured once, by its author, on itself.** `specup.md` §65 warns

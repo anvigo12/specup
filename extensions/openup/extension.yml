@@ -231,6 +231,16 @@ provides:
       description: "Check that an installed OpenUP workflow still stops on a failed gate, and report its overlays"
       runtimes: [python]
 
+    - name: evaluator-surface
+      file: scripts/python/evaluator_surface.py
+      description: "Read evaluator-surface.yml: the class of a path, and whether the judged party may write it"
+      runtimes: [python]
+
+    - name: evaluation-tree
+      file: scripts/python/evaluation_tree.py
+      description: "Build the tree a change is evaluated on: protected paths from the target branch, the rest from the change"
+      runtimes: [python]
+
     - name: validate-evidence
       file: scripts/python/validate_evidence.py
       description: "Check that each evidence record a gate scores conforms to its schema and is current for its commit"

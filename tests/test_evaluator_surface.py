@@ -1,7 +1,7 @@
 """One file lists every path that decides a gate verdict (REQ-GATE-0009).
 
-`extensions/openup/evaluator-surface.yml` is data, and no validator reads it yet. These tests hold
-it to the code from three sides: what a run of the gates and the audit really opens, what the
+`extensions/openup/evaluator-surface.yml` is data, and `evaluator_surface.py` is the one reading of
+it. These tests hold it to the code from three sides: what a run of the gates and the audit really opens, what the
 evaluator's source names, and which configuration keys hold a path. A fourth looks at a real
 `specify init` project, and runs only where specify-cli is installed.
 
@@ -13,10 +13,8 @@ which fixes the cases that matter by name.
 from __future__ import annotations
 
 import ast
-import fnmatch
 import json
 import pathlib
-import posixpath
 import subprocess
 import sys
 
@@ -32,45 +30,21 @@ SURFACE = yaml.safe_load((EXTENSION / "evaluator-surface.yml").read_text())
 sys.path.insert(0, str(SCRIPTS))
 
 import openup_model  # noqa: E402
+from evaluator_surface import UNMATCHED, Match, Surface  # noqa: E402
 
 GATES = ("GATE-LIFECYCLE_OBJECTIVES", "GATE-LIFECYCLE_ARCHITECTURE",
          "GATE-INITIAL_OPERATIONAL_CAPABILITY", "GATE-PRODUCT_RELEASE")
 
 
-def configured(config: dict, key: str) -> list[str]:
-    value = config
-    for part in key.split("."):
-        value = value.get(part) if isinstance(value, dict) else None
-    if value is None:
-        return []
-    return value if isinstance(value, list) else [value]
-
-
-def patterns(entry, config: dict, sources: list[str]) -> list[str]:
-    """The patterns one entry stands for, by the reading rules in the header of the file."""
-    if isinstance(entry, str):
-        return [entry]
-    if "config" not in entry:
-        return [posixpath.normpath(source) for source in sources]
-    values = [posixpath.normpath(v) for v in configured(config, entry["config"])]
-    if entry["config"].startswith("traceability.perimeter"):
-        return values
-    return values + [v.replace("**/", "") for v in values]
-
-
-def classify(rel: str, config: dict, sources: list[str] = ()) -> dict | None:
-    """The first class with a pattern that matches, which is how the file says to read it."""
-    for entry in SURFACE["classes"]:
-        for path in entry["paths"]:
-            if any(fnmatch.fnmatch(rel, pat) for pat in patterns(path, config, list(sources))):
-                return entry
-    return None
+def classify(rel: str, config: dict, sources: list[str] = ()) -> Match:
+    return Surface(config, sources).classify(rel)
 
 
 def unlisted(root: pathlib.Path, paths) -> list[str]:
     graph, config = openup_model.load_graph(str(root))
     sources = [a["source"] for a in graph.artifacts.values() if a.get("source")]
-    return sorted(p for p in paths if classify(p, config, sources) is None)
+    surface = Surface(config, sources)
+    return sorted(p for p in paths if surface.classify(p).id == UNMATCHED)
 
 
 class TestShape:
@@ -176,9 +150,9 @@ def test_every_path_the_evaluator_names_is_listed():
     # A directory is listed when its context map is.
     missing = sorted(
         path for path in named
-        if classify(path, openup_model.DEFAULT_CONFIG) is None
+        if classify(path, openup_model.DEFAULT_CONFIG).id == UNMATCHED
         and not (not pathlib.PurePosixPath(path).suffix
-                 and classify(path + "/index.md", openup_model.DEFAULT_CONFIG)))
+                 and classify(path + "/index.md", openup_model.DEFAULT_CONFIG).id != UNMATCHED))
     assert missing == []
 
 
@@ -205,8 +179,8 @@ def test_every_configuration_key_that_holds_a_path_is_referred_to():
 
 def test_a_store_that_the_configuration_moves_stays_listed():
     moved = {"risk": {"store": "governance/risks.yaml"}}
-    assert classify("governance/risks.yaml", moved)["id"] == "governed-data"
-    assert classify("governance/risks.yaml", {}) is None
+    assert classify("governance/risks.yaml", moved).id == "governed-data"
+    assert classify("governance/risks.yaml", {}).id == UNMATCHED
 
 
 @pytest.mark.parametrize("path, expected", [
@@ -224,14 +198,14 @@ def test_the_party_being_judged_must_not_write_the_judge(path, expected):
     # The source layout of this repository is also inside its own perimeter. The judge wins.
     own = {"traceability": {"perimeter": {"include": ["extensions/openup/scripts/python/**"]}}}
     found = classify(path, own)
-    assert (found["id"], found["protected"]) == (expected, True)
+    assert found == Match(expected, True)
 
 
 @pytest.mark.parametrize("path", [
     ".git/config.worktree", ".git/packed-refs", ".git/refs/replace/abc", ".gitmodules",
 ])
 def test_what_changes_gits_answer_is_protected(path):
-    assert classify(path, {})["id"] == "version-control-settings"
+    assert classify(path, {}).id == "version-control-settings"
 
 
 @pytest.mark.parametrize("config, path, expected", [
@@ -241,21 +215,26 @@ def test_what_changes_gits_answer_is_protected(path):
      "governed-data"),
 ])
 def test_a_configured_path_is_matched_as_the_engine_reads_it(config, path, expected):
-    assert classify(path, config)["id"] == expected
+    assert classify(path, config).id == expected
+
+
+@pytest.mark.parametrize("path", ["README.md", "package.json", "a/new/file.bin", ".env"])
+def test_a_path_that_no_class_matches_is_protected(path):
+    assert classify(path, openup_model.DEFAULT_CONFIG) == Match(UNMATCHED, True)
 
 
 def test_a_source_written_with_a_leading_dot_is_listed():
-    assert classify("contracts/a.yaml", {}, ["./contracts/a.yaml"])["id"] == "governed-data"
+    assert classify("contracts/a.yaml", {}, ["./contracts/a.yaml"]).id == "governed-data"
 
 
 @pytest.mark.parametrize("path", [
     ".specify/wbs/wbs.yaml", ".specify/risks/risk-register.yaml",
     ".specify/traceability/traceability.yaml", "specs/001-auth/acceptance/a.feature",
-    "src/auth/login.py",
+    "src/auth/login.py", "tests/test_login.py",
 ])
 def test_the_work_of_the_judged_party_stays_writable(path):
     config = {**openup_model.DEFAULT_CONFIG}
-    assert classify(path, config)["protected"] is False
+    assert classify(path, config).protected is False
 
 
 @pytest.mark.skipif(not ENGINE_AVAILABLE, reason="specify-cli is not installed")

@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Build the tree that a change is evaluated on, from the change and the branch it targets.
+
+Implements REQ-GATE-0011. A gate reads thresholds, validators, a trust root and evidence from the tree it judges, so a
+change could write what judged it. This command makes a clean clone, checks out the base commit,
+and writes onto it only the changed paths that `evaluator-surface.yml` does not protect. Which
+paths are protected is decided by the BASE commit's configuration and registry, so a change cannot
+widen what it may write.
+
+What is judged is what a merge would give. When the base holds commits that the change does not,
+the two are merged first, and a conflict stops the run. HEAD of the tree is that commit, so
+evidence is judged against it. The tree reports itself dirty, because the base versions of the
+protected paths are not committed.
+
+Run the copy of this script that belongs to the base branch. The script cannot check that.
+
+Does NOT run any file of the tree, and does NOT judge the change. It stops, with exit 2, on a
+submodule or a symbolic link that differs, and on a writable path that would replace a protected
+file with a directory or the reverse. In a repository that develops SpecUP the engine's source is
+protected, so a change to it is judged on the base version of the engine's files.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+from typing import Any, Iterator
+
+from evaluator_surface import Surface
+from openup_model import (
+    GraphError, base_parser, envelope, git, guarded, load_graph, write_out,
+)
+
+SYMLINK, GITLINK = "120000", "160000"
+# git takes the paths as arguments, and a command line has a length limit.
+CHUNK = 200
+
+
+def _git(root: pathlib.Path, *args: str) -> bytes:
+    """Run git and return its output, or raise a GraphError with what git said."""
+    done = git(root, *args, needed_for="the evaluation tree is built from commits", text=False)
+    if done.returncode != 0:
+        said = done.stderr.decode(errors="replace").strip().splitlines()
+        raise GraphError(f"git {args[0]} failed: {said[-1] if said else done.returncode}")
+    return done.stdout
+
+
+def _commit(root: pathlib.Path, ref: str) -> str:
+    return _git(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}") \
+        .decode().strip()
+
+
+def _differences(tree: pathlib.Path, base: str, head: str) -> Iterator[tuple[str, str]]:
+    """Each path that differs, as (path, status letter)."""
+    fields = _git(tree, "diff", "--raw", "-z", "--no-renames", "--no-abbrev",
+                  "--ignore-submodules=none", base, head, "--").split(b"\0")
+    for meta, name in zip(fields[0::2], fields[1::2]):
+        old_mode, new_mode, _old, _new, status = meta.decode().lstrip(":").split()
+        path = name.decode("utf-8", errors="surrogateescape")
+        if GITLINK in (old_mode, new_mode):
+            raise GraphError(f"{path}: a submodule differs, and submodules are not supported")
+        if SYMLINK in (old_mode, new_mode):
+            raise GraphError(f"{path}: a symbolic link differs, and links are not followed")
+        yield path, status
+
+
+def _merged(tree: pathlib.Path, base: str, head: str) -> str:
+    """The commit a merge of `head` into `base` would hold."""
+    if _git(tree, "merge-base", base, head).decode().strip() == base:
+        return head
+    done = git(tree, "merge-tree", "--write-tree", base, head,
+               needed_for="the change is merged into its target", text=False)
+    if done.returncode != 0:
+        raise GraphError("the change does not merge into its target without a conflict")
+    merged = done.stdout.decode().split()[0]
+    return _git(tree, "-c", "user.name=specup", "-c", "user.email=specup@invalid",
+                "commit-tree", merged, "-p", base, "-p", head, "-m", "evaluation merge") \
+        .decode().strip()
+
+
+def _chunks(paths: list[str]) -> Iterator[list[str]]:
+    for start in range(0, len(paths), CHUNK):
+        yield paths[start:start + CHUNK]
+
+
+def _refuse_a_collision(tree: pathlib.Path, path: str) -> None:
+    """Stop when writing `path` would remove a file or a directory that is still there.
+
+    The writable removals are already done, so what is left in the way is protected, and git
+    would delete it to make room.
+    """
+    target = tree / path
+    in_the_way = [parent for parent in target.parents
+                  if parent != tree and tree in parent.parents
+                  and (parent.is_symlink() or parent.is_file())]
+    if in_the_way or (target.is_dir() and not target.is_symlink()):
+        raise GraphError(f"{path}: the change would replace a protected file or directory")
+
+
+def build(repository: pathlib.Path, base_ref: str, head_ref: str,
+          tree: pathlib.Path) -> dict[str, Any]:
+    """Build the tree and report which paths came from the base commit."""
+    if tree.exists():
+        raise GraphError(f"{tree} exists, and the tree must be a new directory")
+    base, head = _commit(repository, base_ref), _commit(repository, head_ref)
+    # A clone carries no hooks, replace refs or local settings. A plain local clone copies every
+    # object, which a base commit held only by a remote-tracking ref needs.
+    _git(repository, "clone", "--quiet", "--no-checkout", "--no-hardlinks",
+         str(repository), str(tree))
+    _git(tree, "checkout", "--quiet", "--detach", base)
+    graph, config = load_graph(str(tree))
+    surface = Surface(config, [a["source"] for a in graph.artifacts.values() if a.get("source")])
+
+    evaluated = _merged(tree, base, head)
+    differences = list(_differences(tree, base, evaluated))
+    protected = [path for path, _ in differences if surface.classify(path).protected]
+    writable = [(path, status) for path, status in differences if path not in set(protected)]
+
+    for chunk in _chunks([path for path, status in writable if status == "D"]):
+        _git(tree, "--literal-pathspecs", "rm", "--quiet", "--force", "--", *chunk)
+    written = [path for path, status in writable if status != "D"]
+    for path in written:
+        _refuse_a_collision(tree, path)
+    for chunk in _chunks(written):
+        _git(tree, "--literal-pathspecs", "checkout", "--quiet", evaluated, "--", *chunk)
+    # HEAD and the index name the judged commit. The files stay as they are.
+    _git(tree, "update-ref", "--no-deref", "HEAD", evaluated)
+    _git(tree, "read-tree", evaluated)
+
+    return {
+        "validator": "evaluation-tree", "status": "PASS", "tree": str(tree),
+        "base": base, "head": head, "evaluated": evaluated,
+        "taken_from_base": sorted(protected),
+        "taken_from_change": len(writable),
+    }
+
+
+def main() -> int:
+    parser = base_parser(__doc__.splitlines()[0])
+    parser.add_argument("--base", required=True, help="the commit the change targets")
+    parser.add_argument("--head", required=True, help="the commit of the change")
+    parser.add_argument("--tree", required=True, help="a directory to create")
+    args = parser.parse_args()
+
+    def run() -> int:
+        report = build(pathlib.Path(args.root).resolve(), args.base, args.head,
+                       pathlib.Path(args.tree).resolve())
+        report.update(envelope(args.root))
+        write_out(args.out, report)
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(f"Built {report['tree']}\n  change: {report['head']}\n  base:   {report['base']}"
+                  f"\n  {report['taken_from_change']} path(s) taken from the change")
+            for path in report["taken_from_base"]:
+                print(f"  taken from base, protected: {path}")
+        return 0
+
+    return guarded(run, args, "evaluation-tree")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
