@@ -994,7 +994,8 @@ It refuses three things, each with a reason:
 **The honest limit.** This binds an approval to content. It does **not** prove a human was
 involved — an agent can run the command and pass `--by product-owner` exactly as a person can.
 The only real anchor available is `--commit` pointing at a signed commit. `APV-002` verifies that
-signature against the project's `allowed-signers`; with no key listed there, nothing verifies. Read `approved` as *"someone took accountability under this
+signature against the project's `allowed-signers`; with no key listed there, nothing verifies.
+Only SSH signatures count. Read `approved` as *"someone took accountability under this
 name"*, never as *"a human checked this"*.
 
 ### What the numbers actually say
@@ -1192,17 +1193,17 @@ An approval carries a provenance level, mirroring the one an edge carries:
 
 | Level | Meaning |
 |---|---|
-| `witnessed` | `approval.commit` resolves **and** carries a signature that verifies against `approvals.allowed_signers` |
+| `witnessed` | `approval.commit` resolves **and** carries an SSH signature that verifies against `approvals.allowed_signers` |
 | `claimed` | a name and a date, and nothing tying them to a person |
 
 | Id | Sev | Checks | Why, and what to do |
 |---|---|---|---|
 | `APV-000` | FAIL | `.specify/governance/approval-matrix.md` names at least one approver | Every other check is weaker without it. With the "who" column blank, anyone can approve anything and the matrix is decorative. **Fill in the column** |
 | `APV-001` | FAIL | A declared `approval.commit` resolves to a real commit here | A sha that is not in this repository is a citation to nothing |
-| `APV-002` | FAIL | That commit's signature verifies against the project's allowed signers | The trust root decides, not the presence of a signature — otherwise anyone who can commit can approve. A missing `allowed-signers` file fails here too, rather than passing silently |
+| `APV-002` | FAIL | That commit's SSH signature verifies against the project's allowed signers, and each line of that file reads the same on every machine | The trust root decides, not the presence of a signature — otherwise anyone who can commit can approve. A missing `allowed-signers` file fails here too, rather than passing silently. An OpenPGP or X.509 signature fails and is named, because git checks it against the keyring of the machine and not against the file. Each line of the file is checked whenever the file exists, also when no approval declares a commit. A line fails when its key type is one that some OpenSSH versions do not read, when a `valid-after` or `valid-before` time has no `Z`, when it holds a character that is not printable ASCII, or when an option value is not in double quotes. A line that fails verifies no signature |
 | `APV-003` | FAIL | `approval.by` is a name the matrix records | An approval under a name nobody agreed to is not an approval |
 | `APV-004` | **WARN** | Every approval declares a commit | A migration, not a defect: `commit` is optional in the schema and existing approvals predate the check. The warning makes the gap visible from day one |
-| `APV-005` | FAIL | Every approval at or above `approvals.require_witness_at_or_above` is witnessed | The ratchet. `null` by default, so an upgrading project is told without being broken. Set it to `BASELINED` once your approvals carry commits, and **raise it as a decision — never lower it to make a run go green** |
+| `APV-005` | FAIL | Every approval at or above `approvals.require_witness_at_or_above` is witnessed: its signature verifies. A commit that only exists is not enough. A floor that is not a governance state fails, because it would check no approval | The ratchet. `null` by default, so an upgrading project is told without being broken. Set it to `BASELINED` once your approvals carry commits, and **raise it as a decision — never lower it to make a run go green** |
 
 Metrics: `approvals`, `witnessed`, `claimed`, `named_approvers[]`, `witness_floor`.
 

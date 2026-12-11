@@ -24,12 +24,22 @@
 # - A key that belongs to a CI robot or an agent. That key can approve, which converts the
 #   whole mechanism back into the thing it replaced. Machine identities sign builds, not
 #   governance decisions.
-# - A principal that does not match the committer. git matches on the principal, so a typo
-#   fails closed — the approval reads as unwitnessed rather than as trusted.
+# - A key whose owner nobody checked. git finds the principal from the key, and does not compare
+#   it with the committer or with the name on the approval. So a wrong principal does not make a
+#   signature fail. The key decides. Compare the fingerprint (`ssh-keygen -lf`) with its owner
+#   before the line is added.
+# - A time limit without Z, such as valid-before="20270101". ssh-keygen reads it in the time
+#   zone of the machine, so two machines give different answers. APV-002 fails the line.
+# - A key type that some OpenSSH versions do not read, such as ssh-dss. APV-002 fails the line.
+# - A key line with a character that is not printable ASCII, or with an option value that is not
+#   in double quotes. A person and ssh-keygen can then read the line differently. A line that
+#   looks like a comment can be a key to ssh-keygen. APV-002 fails the line.
 #
 # CHECKED BY
 #
-# APV-002 only. Nothing checks that the people listed here are the people in
+# APV-002 only. It checks each line when this file exists, also when no approval declares a
+# commit. A line that fails the check verifies no signature. APV-002 also fails a signature that
+# is not SSH. Nothing checks that the people listed here are the people in
 # `approval-matrix.md` — that correspondence is APV-003's job, and it compares names rather
 # than keys. Someone listed here but not in the matrix can sign a commit git trusts and still
 # fail APV-003, which is the intended order: the matrix says who may decide, this file says
@@ -37,15 +47,22 @@
 #
 # FORMAT
 #
-# One signer per line: <principal> <keytype> <key>
-# The principal is normally the signer's email address, matching `user.email` on their commits.
+# One signer per line: <principal> [<options>] <keytype> <key>
+# The principal is normally the signer's email address.
 #
 #   ada@example.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
-#   grace@example.org ssh-rsa AAAAB3NzaC1yc2EAAAADAQAB...
+#   grace@example.org valid-after="20270101Z" ssh-rsa AAAAB3NzaC1yc2EAAAADAQAB...
 #
-# For OpenPGP signatures, leave this file empty and configure a keyring instead; APV-002 will
-# then verify against that. The file is still required to exist, so that the decision to rely
-# on a keyring is visible here rather than implicit.
+# Put each option value in double quotes. Write a time limit as YYYYMMDD, YYYYMMDDHHMM or
+# YYYYMMDDHHMMSS, followed by Z.
+#
+# Only SSH signatures count. git checks an OpenPGP or an X.509 signature against the keyring of
+# the machine that runs the check, and not against this file. So APV-002 refuses those formats,
+# and names the format.
+#
+# A time limit is compared with the commit date, and the signer sets that date. So a time limit
+# does not retire a key. To retire a key, remove its line. Then APV-002 fails each approval that
+# the key signed, until a person whose key is listed here approves it again.
 #
 # AUTHORITY
 #

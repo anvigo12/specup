@@ -16,7 +16,7 @@ counts as a human approval.
 |---|---|---|
 | `approval-matrix.md` | who may approve what | `APV-000` (names somebody), `APV-003` (an approval names one of them) |
 | `change-control.md` | how a baselined artifact changes | nothing — no commit hook forces a change through it |
-| `allowed-signers` | whose signature counts | `APV-002`, and only when an approval declares a commit |
+| `allowed-signers` | whose signature counts | `APV-002`: each line, always; the signature, when an approval declares a commit |
 
 ## Not here, and why
 

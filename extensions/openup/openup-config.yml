@@ -69,7 +69,8 @@ approvals:
   # The trust root. A signed commit is the only thing that ties an approval to a person, and
   # this file decides whose signatures count. It is version-controlled on purpose: a trust root
   # a reviewer cannot see in the diff is one the agent could have written. Format is git's
-  # `gpg.ssh.allowedSignersFile` - one `<principal> <keytype> <key>` per line.
+  # `gpg.ssh.allowedSignersFile` - one `<principal> [<options>] <keytype> <key>` per line. Only
+  # SSH signatures count: git checks the other formats against the machine's keyring instead.
   allowed_signers: .specify/governance/allowed-signers
 
   # The ratchet. A governance state at or beyond which an approval MUST be witnessed by a

@@ -15,7 +15,7 @@
 
 ## Purpose
 
-SpecUP's own plan. Twenty-six nodes, one phase, five iterations, every leaf terminating at
+SpecUP's own plan. Twenty-seven nodes, one phase, five iterations, every leaf terminating at
 level 4 with a recorded reason.
 
 ## Shape
@@ -46,7 +46,8 @@ WBS-1                 SpecUP                                   L1  in-progress
     └── WBS-1.1.5     ITER-C-05 — an evaluator out of reach    L3  in-progress
         ├── WBS-1.1.5.1   the perimeter listed by git          L4  in-progress
         ├── WBS-1.1.5.2   the paths that decide a verdict      L4  in-progress
-        └── WBS-1.1.5.3   evaluate a change in CI              L4  in-progress
+        ├── WBS-1.1.5.3   evaluate a change in CI              L4  in-progress
+        └── WBS-1.1.5.4   only SSH signatures witness          L4  in-progress
 ```
 
 ## Two things a reader should not have to discover

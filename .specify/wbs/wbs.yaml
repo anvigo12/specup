@@ -584,3 +584,30 @@ nodes:
       - REQ-GATE-0010
       - REQ-GATE-0011
       - NON-FR-CORE-0014
+
+  - id: WBS-1.1.5.4
+    name: "Count only SSH signatures as a witness"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      One module, validate_approvals.py, and its tests. The work has no smaller part that a person
+      would schedule on its own.
+    # A defect against REQ-APV-0001, found on 2026-12-11: git checked an OpenPGP signature against
+    # the keyring of the machine, so any key there witnessed an approval, even with an empty
+    # allowed-signers file. On 2026-12-11 the maintainer chose to count only SSH signatures. The
+    # other option was a keyring file in the repository. APV-002 now refuses the other formats by
+    # name. It sets the program, the trust level and the revocation file that .git/config could
+    # set, runs git in UTC and with no lazy fetch, and gives ssh-keygen a private copy of the key
+    # lines that pass a strict line check. APV-005 counts an approval as witnessed only when its
+    # signature verifies, and fails a floor that is not a state. The review on 2026-12-11 found
+    # the hidden key line, the fetch program and the floor; each has a test that fails without
+    # its fix. docs/runbooks/release-notes-0.1.3.md holds the upgrade note. Not done: binding the
+    # principal to the approver (git finds the principal from the key), replay of any signed
+    # commit, which a signed approval statement closes, and the lookup of git itself on PATH.
+    requirements:
+      - REQ-APV-0001

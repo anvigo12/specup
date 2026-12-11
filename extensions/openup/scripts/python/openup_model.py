@@ -596,20 +596,22 @@ def git_environment() -> dict[str, str]:
 
 
 def git(root: pathlib.Path | str, *args: str, needed_for: str,
-        text: bool = True) -> subprocess.CompletedProcess:
+        text: bool = True, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """Run git in `root`. Raise GitUnavailable when the binary is missing or does not answer.
 
     `needed_for` ends the message, as in "git is not on PATH, and an approval declares a commit".
     Replacement refs are not followed: `git replace` is a local ref that changes which object a
     commit id names, so a stale record read as current and an unsigned commit read as signed.
     Pass `text=False` to read bytes, which a caller that reads file names must do: text mode
-    rewrites a carriage return in a name.
+    rewrites a carriage return in a name. `env` adds variables to `git_environment()`, for one
+    caller that needs more than it does.
     Does NOT judge the return code: a caller decides what a failing command means, because "this
     is not a repository" is an answer for one caller and a fault for another.
     """
     try:
         return subprocess.run(["git", "--no-replace-objects", *_NO_USER_FILES, "-C", str(root), *args],
-                              capture_output=True, text=text, timeout=30, env=git_environment())
+                              capture_output=True, text=text, timeout=30,
+                              env={**git_environment(), **(env or {})})
     except FileNotFoundError as exc:
         raise GitUnavailable(f"git is not on PATH, and {needed_for}") from exc
     except subprocess.TimeoutExpired as exc:

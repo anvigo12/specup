@@ -434,6 +434,10 @@ artifacts:
       - document: "specup.md"
         clause: "§59 Human Approval Boundaries, §31 Governance States"
         value: "business scope, baselines, high-risk acceptance and release are reserved for a named human"
+    # On 2026-12-11 a defect against this requirement was found and fixed under WBS-1.1.5.4: git
+    # checked an OpenPGP signature against the machine's keyring, not against the trust root. Only
+    # SSH signatures count now, by the maintainer's decision.
+    #
     # Closed in 0.1.2 and the README bullet that said otherwise was rewritten. The module
     # docstring in approve_edge.py was not, and still claimed "which is not implemented"
     # until this workstream read it. That is what a requirement with no anchor costs: the
@@ -840,7 +844,7 @@ artifacts:
 
   - id: UNIT-APV-0001
     type: unit-test
-    title: "Approval verification against a real signed commit (15 tests)"
+    title: "Approval verification against a real signed commit (57 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_approvals.py

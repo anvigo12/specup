@@ -513,7 +513,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             1,146 tests + fixtures
+tests/                             1,186 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -564,7 +564,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 1126 passed, 20 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 1166 passed, 20 skipped
 ```
 
 The 20 skips are the engine tests: the engine-validation tests, the engine scenarios and the check
@@ -574,7 +574,7 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 1146 passed
+.venv/bin/python -m pytest tests/ -q        # 1186 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -657,9 +657,12 @@ evidence fails two.
   reports those edges as unverified rather than counting them as machine-checkable.
 - **An approval binds a human only when it is witnessed.** Since 0.1.2 an approval has two
   levels, and the difference is the whole of what can be claimed. **Witnessed**: the approval
-  names a commit, the commit exists, and its signature verifies against
+  names a commit, the commit exists, and its SSH signature verifies against
   `.specify/governance/allowed-signers` — a trust root kept in version control, so the answer
-  does not depend on the machine the check runs on (`APV-001`, `APV-002`). **Claimed**: a name
+  does not depend on the machine the check runs on (`APV-001`, `APV-002`). Since 0.1.3 an
+  OpenPGP or X.509 signature does not count: git checks those against the keyring of the
+  machine, not against the file, so before 0.1.3 any key in that keyring could witness an
+  approval. **Claimed**: a name
   and a date, and nothing tying them to a person — `approve_edge.py --by product-owner` is
   still something an agent can run, and a claimed approval proves exactly as much as it did in
   0.1.1. `APV-004` warns on every claimed approval and the audit prints the witnessed/claimed

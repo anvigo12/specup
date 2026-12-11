@@ -22,7 +22,7 @@
 > which added one requirement, one node, one test artifact and four edges. Re-run on 2026-12-10
 > after PR-05, which added five requirements, one node, two modules, three test artifacts and 19
 > edges. Re-run on 2026-12-11 after three nodes moved to ITER-C-05, which added an iteration, one
-> node and one edge.
+> node and one edge. Re-run on 2026-12-11 after WBS-1.1.5.4, which added one node and two edges.
 >
 > **Checked by** — `CTX-002` fails an id here that resolves to nothing. **Nothing checks what
 > this map leaves out**, and nothing checks that the commentary matches the run.
@@ -45,13 +45,13 @@ python3 extensions/openup/scripts/python/audit.py
 
 | Metric | Value | What it means here |
 |---|---|---|
-| `edges` | 200 | 43 `refines`, 57 `implements`, 56 `verifies`, 1 `mitigates`, 9 `evidences`, 10 `tests`, 24 `belongs-to` |
+| `edges` | 202 | 43 `refines`, 58 `implements`, 56 `verifies`, 1 `mitigates`, 9 `evidences`, 10 `tests`, 25 `belongs-to` |
 | `perimeter_files` | 23 | the Python modules under `extensions/openup/scripts/python/` |
 | `forward_coverage` | 100% | every requirement reaches an implementer |
 | `backward_coverage` | 100% | every in-perimeter file reaches a requirement |
 | `verification_coverage` | **98%** | 43 of 44 — `NON-FR-DOCS-0001` has no verifier |
 | `orphans` | 0 | |
-| `derived_verified` | 34 | reproduced from the filesystem this run |
+| `derived_verified` | 35 | reproduced from the filesystem this run |
 | `asserted_share` | **83%** | one person's judgement, unchecked |
 | `approved_verified` | 0 | nothing is signed; see `RISK-0001` |
 
@@ -63,9 +63,9 @@ the edges. `existing-project.md` says an existing project reporting 100% on day 
 been governed; it has been decorated" — the defence against that reading is not a lower
 number, it is this one printed beside it.
 
-Thirty-four derived edges come from two rules:
+Thirty-five derived edges come from two rules:
 
-- `wbs-iteration-field` — 24 `belongs-to` edges, one per WBS node carrying an `iteration:`.
+- `wbs-iteration-field` — 25 `belongs-to` edges, one per WBS node carrying an `iteration:`.
   A restatement of a field, which is exactly why it is derivable.
 - `test-file-naming-convention` — **10** edges. `UNIT-DRV-0001 --tests--> derivers.py` exists
   by coincidence: `tests/test_derivers.py` was named after its module. `UNIT-GATE-0001
@@ -159,13 +159,13 @@ output of 74 edges, 18 requirements, 13 WBS nodes and 4 risks** over a 17-file p
 says plainly that one project measured by its own author is not a measurement.
 
 **The graph is larger than that now, and the difference is not part of the measurement.** It
-stands at 200 edges, 44 requirements, 26 WBS nodes and 6 risks — of which 166 edges are
+stands at 202 edges, 44 requirements, 27 WBS nodes and 6 risks — of which 167 edges are
 assertions no check can confirm. Six of the extra edges came from the relicence
 (`NON-FR-DIST-0001`, `WBS-1.1.2.7`, `RISK-0005`, `RISK-0006`) and from the two runtime research
-artifacts, `EVID-0008` and `EVID-0009`. The last 120 came from ITER-C-04 and ITER-C-05. They are
-twenty-five `refines`, thirty-six `implements` and thirty-eight `verifies` edges, for twenty-five
-new requirements and twenty new test artifacts. The rest are twelve derived `belongs-to` edges,
-one from each of their twelve nodes, and nine derived `tests` edges.
+artifacts, `EVID-0008` and `EVID-0009`. The last 122 came from ITER-C-04 and ITER-C-05. They are
+twenty-five `refines`, thirty-seven `implements` and thirty-eight `verifies` edges, for twenty-five
+new requirements and twenty new test artifacts. The rest are thirteen derived `belongs-to` edges,
+one from each of their thirteen nodes, and nine derived `tests` edges.
 Quoting the current total as the cost of the sitting would inflate the one number this project
 has about its own overhead, which is the direction that flatters it.
 

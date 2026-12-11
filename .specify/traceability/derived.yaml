@@ -6,7 +6,7 @@
 # so hand-editing this file does not make a claim true — it only makes the graph fail.
 
 schema_version: "1.0"
-generated_at: "2026-12-11T08:30:37Z"
+generated_at: "2026-12-11T12:10:02Z"
 
 edges:
   # test-file-naming-convention
@@ -177,6 +177,11 @@ edges:
     provenance: derived
     derived_by: wbs-iteration-field
   - from: WBS-1.1.5.3
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.4
     relation: belongs-to
     to: ITER-C-05
     provenance: derived

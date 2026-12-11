@@ -852,6 +852,10 @@ edges:
     relation: implements
     to: NON-FR-CI-0002
     provenance: asserted
+  - from: WBS-1.1.5.4
+    relation: implements
+    to: REQ-APV-0001
+    provenance: asserted
   - from: UNIT-GATE-0005
     relation: verifies
     to: REQ-GATE-0010
