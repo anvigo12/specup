@@ -224,7 +224,7 @@ def test_a_path_that_no_class_matches_is_protected(path):
 
 
 def test_a_source_written_with_a_leading_dot_is_listed():
-    assert classify("contracts/a.yaml", {}, ["./contracts/a.yaml"]).id == "governed-data"
+    assert classify("contracts/a.yaml", {}, ["./contracts/a.yaml"]).id == "artifact-sources"
 
 
 @pytest.mark.parametrize("path", [
@@ -249,3 +249,56 @@ def test_every_file_of_a_real_installed_project_is_listed(tmp_path):
     ]
     assert len(present) > 20
     assert unlisted(project, present) == []
+
+
+@pytest.mark.parametrize("path, expected", [
+    ("index.md", Match("context-maps", False)),
+    (".specify/wbs/index.md", Match("context-maps", False)),
+    ("docs/index.md", Match("context-maps", False)),
+    # A map inside the perimeter is the project's work already.
+    ("src/auth/index.md", Match("governed-data", False)),
+    # A map under a protected directory keeps that directory's class.
+    (".specify/governance/index.md", Match("trust-root", True)),
+    ("skills/traceability/index.md", Match("instructions", True)),
+    (".github/index.md", Match("outside-evaluator", True)),
+    ("tools/index.md", Match("developer-tooling", True)),
+    # A directory that a class names only in part does not protect its map.
+    (".specify/evidence/index.md", Match("context-maps", False)),
+])
+def test_a_context_map_comes_from_the_change_unless_its_directory_is_protected(path, expected):
+    """The audit checks the ids a map names against the change's stores (CTX-002)."""
+    assert classify(path, openup_model.DEFAULT_CONFIG) == expected
+
+
+@pytest.mark.parametrize("path", [
+    "Taskfile.yaml", "Taskfile.yml", "taskfile.dist.yaml", ".pre-commit-config.yaml",
+    "tools/build_catalog.py",
+])
+def test_the_tooling_that_runs_on_the_maintainers_machine_stays_protected(path):
+    """Even when a registered artifact names it as its source, which makes a file writable."""
+    assert classify(path, openup_model.DEFAULT_CONFIG, [path]) == Match("developer-tooling", True)
+
+
+def test_an_artifact_source_still_makes_a_plain_file_writable():
+    """The route the tooling class closes, shown on a file that no class protects."""
+    assert classify("README.md", openup_model.DEFAULT_CONFIG).protected is True
+    assert classify("README.md", openup_model.DEFAULT_CONFIG, ["README.md"]).protected is False
+
+
+@pytest.mark.parametrize("path", ["tools/build.py", "Taskfile.yaml", "docs/Taskfile.yml"])
+def test_a_project_whose_perimeter_covers_its_tooling_keeps_it_writable(path):
+    """The base branch's configuration decides, ahead of the tooling class."""
+    config = {**openup_model.DEFAULT_CONFIG,
+              "traceability": {"perimeter": {"include": ["tools/**", "Taskfile.yaml", "docs/**"]}}}
+    assert classify(path, config) == Match("governed-data", False)
+
+
+def test_a_nested_taskfile_is_tooling_too():
+    assert classify("docs/Taskfile.yml", openup_model.DEFAULT_CONFIG, ["docs/Taskfile.yml"]) \
+        == Match("developer-tooling", True)
+
+
+@pytest.mark.parametrize("path", ["docs/dev/taskfile.md", "docs/Taskfile-guide.md",
+                                  "contracts/taskfile-api.yaml"])
+def test_a_document_about_the_taskfile_is_not_tooling(path):
+    assert classify(path, openup_model.DEFAULT_CONFIG, [path]) == Match("artifact-sources", False)

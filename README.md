@@ -513,7 +513,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             1,102 tests + fixtures
+tests/                             1,146 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -564,7 +564,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 1082 passed, 20 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 1126 passed, 20 skipped
 ```
 
 The 20 skips are the engine tests: the engine-validation tests, the engine scenarios and the check
@@ -574,7 +574,7 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 1102 passed
+.venv/bin/python -m pytest tests/ -q        # 1146 passed
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the

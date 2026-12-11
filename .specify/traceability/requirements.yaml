@@ -1011,14 +1011,14 @@ artifacts:
 
   - id: UNIT-GATE-0005
     type: unit-test
-    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface, and an unlisted path is protected (34 tests)"
+    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface, and an unlisted path is protected (56 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_evaluator_surface.py
     # One of the tests needs specify-cli and installs a real project. It skips without it.
   - id: UNIT-GATE-0006
     type: unit-test
-    title: "The tree a change is evaluated on holds the target branch's version of every protected path and the change's engine source (33 tests)"
+    title: "The tree a change is evaluated on holds the target branch's version of every protected path and the change's engine source (37 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_evaluation_tree.py
@@ -1034,7 +1034,7 @@ artifacts:
 
   - id: UNIT-CI-0001
     type: unit-test
-    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's (17 tests)"
+    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's (35 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_ci_workflows.py

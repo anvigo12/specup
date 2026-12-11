@@ -70,4 +70,4 @@ jobs:
       - name: Audit the tree
         run: >
           "$RUNNER_TEMP/venv/bin/python" -E -s
-          base/.github/scripts/check_audit.py --root "$RUNNER_TEMP/tree"
+          base/.github/scripts/check_audit.py --root "$RUNNER_TEMP/tree" --with-change-list

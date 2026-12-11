@@ -550,6 +550,10 @@ nodes:
     # The list and the test that holds it to the code. Of the four consumers the plan names, one is
     # built: the tree that CI evaluates reads the list (WBS-1.1.5.3). The WFL and CFG checks, a
     # CODEOWNERS fragment and the runtime allowlist are costed under their own findings.
+    # The maintainer approved two classes on 2026-12-11: context maps are writable, because the
+    # audit checks the ids they name, and developer tooling is protected ahead of artifact sources.
+    # The tooling class changes a verdict only for a source that a gate reads, such as a contract
+    # under tools/: the gate then reads the target's copy. Nothing but the log reports the path.
     requirements:
       - REQ-GATE-0009
 
@@ -568,6 +572,12 @@ nodes:
     # The `ci` and `governance` workflows of PR-05, the tree builder, protected-by-default and the
     # git settings. Not built: `release.yml`, `canary.yml` and `scorecard.yml`, SARIF upload and the
     # change checks of PR-18. Nothing is done until the workflows have run on GitHub.
+    # The maintainer approved on 2026-12-11 that a change may remove lines from the known-failures
+    # list in the change that repairs them. It may not add a line. The list is read from the
+    # evaluated merge, so a change that is behind its target is not blamed for the target's edits.
+    # The workflow passes an option that the target's check_audit.py must know. So this work is
+    # green only once it is on the target: it lands with the first merge of this branch, which a
+    # person decides because the target has no evaluator yet.
     requirements:
       - NON-FR-CI-0001
       - NON-FR-CI-0002

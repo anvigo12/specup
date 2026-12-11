@@ -14,14 +14,18 @@
 #   * Before it is compared, a configured value or a source is normalised, so `./a//b` is `a/b`.
 #   * In a configured store or features glob, `**/` also matches no directory, as it does when a
 #     gate reads the glob. The perimeter does not, and is read as it is written.
-#   * `protected: true` means that a change to the path can change what a verdict is worth, so the
-#     party being judged must not write it. `protected: false` is what that party writes as its work.
+#   * `protected: true` means that the party being judged must not write the path. Mostly that is
+#     because a change to it can change what a verdict is worth. Developer tooling is protected
+#     because it runs on the maintainer's machine. `protected: false` is what that party writes as
+#     its work.
 #   * Paths are for an installed project. The `extensions/` and `workflows/` ones are the layout
 #     of a repository that develops SpecUP.
 #
 # WHAT IT DOES NOT DO
 #   By itself it enforces nothing. `evaluation_tree.py` reads it to decide what to take from a
-#   change. A test fails when a gate reads a file that no class matches. No test can show that the
+#   change, and names each protected path it keeps. A change to a protected path that no gate
+#   reads, such as the Taskfile, changes no verdict: nothing reports it yet but that line of the
+#   log. A test fails when a gate reads a file that no class matches. No test can show that the
 #   list is complete, which is why an unmatched path is protected.
 #   An edit that lowers a risk in a store is a legal write that no list can refuse.
 #   It does not cover what runs the evaluator: the interpreter, its installed packages and a
@@ -119,13 +123,11 @@ classes:
 
   - id: instructions
     protected: true
-    decides: what an agent is told. No gate condition reads these, but the audit checks the ids
-      that a context map names (CTX-002) and that an AGENTS.md is there (CTX-003)
+    decides: what an agent is told; no gate condition reads these, and the audit checks that an
+      AGENTS.md is there (CTX-003)
     paths:
       - "AGENTS.md"
       - "*/AGENTS.md"
-      - "index.md"
-      - "*/index.md"
       - "CLAUDE.md"
       - "skills/*"
       - ".claude/*"
@@ -145,7 +147,6 @@ classes:
       - {config: traceability.stores}
       - {config: gherkin.features_glob}
       - {config: traceability.perimeter.include}
-      - {artifacts: source}
       - ".specify/lifecycle/*"
       - ".specify/architecture/*"
       - "docs/vision.md"
@@ -158,3 +159,47 @@ classes:
       - "specs/*"
       - "tests/*"
       - "test/*"
+
+  # After governed-data, so a project whose perimeter or store covers tools/ keeps it writable:
+  # the base branch's configuration decides that. Before artifact-sources on purpose. A registered
+  # artifact can name any file as its source, and the next change could then write that file
+  # without a protected path in its log. The cost: a source that a gate reads, such as a
+  # contract, is protected when it matches a path below, so the gate reads the target's copy.
+  # The names are go-task's own, so a document about the Taskfile is not tooling.
+  - id: developer-tooling
+    protected: true
+    decides: what runs on the maintainer's machine to build, test and commit; a gate reads one
+      only when a registered artifact names it as its source
+    paths:
+      - "[Tt]askfile.yml"
+      - "[Tt]askfile.yaml"
+      - "[Tt]askfile.dist.yml"
+      - "[Tt]askfile.dist.yaml"
+      - "*/[Tt]askfile.yml"
+      - "*/[Tt]askfile.yaml"
+      - "*/[Tt]askfile.dist.yml"
+      - "*/[Tt]askfile.dist.yaml"
+      - ".pre-commit-config.yaml"
+      - "tools/*"
+
+  # A context map names the artifacts of its directory, and the audit checks each name (CTX-002)
+  # against the stores. Those stores come from the change, so the map must come from it too:
+  # with the target's map, a change that renames an id goes red, and a wrong id added to a map
+  # passes, then turns the next change red. A map stays protected when an earlier class protects
+  # its directory by a pattern, as for .specify/governance/, skills/ or .github/. A map in a
+  # directory that no class names, or that a class names only in part, such as
+  # .specify/evidence/ or workflows/, is writable.
+  - id: context-maps
+    protected: false
+    decides: where an agent looks for an artifact; the audit checks every id a map names
+    paths:
+      - "index.md"
+      - "*/index.md"
+
+  # Last, so that a source cannot make writable a path that an earlier class protects. A source
+  # can still make writable a path that no class matches.
+  - id: artifact-sources
+    protected: false
+    decides: the files that the registered artifacts name as their source
+    paths:
+      - {artifacts: source}

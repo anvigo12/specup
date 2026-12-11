@@ -70,9 +70,9 @@ def _differences(tree: pathlib.Path, base: str, head: str) -> Iterator[tuple[str
         old_mode, new_mode, _old, _new, status = meta.decode().lstrip(":").split()
         path = name.decode("utf-8", errors="surrogateescape")
         if GITLINK in (old_mode, new_mode):
-            raise GraphError(f"{path}: a submodule differs, and submodules are not supported")
+            raise GraphError(f"{_shown(path)}: a submodule differs, and submodules are not supported")
         if SYMLINK in (old_mode, new_mode):
-            raise GraphError(f"{path}: a symbolic link differs, and links are not followed")
+            raise GraphError(f"{_shown(path)}: a symbolic link differs, and links are not followed")
         yield path, status
 
 
@@ -106,7 +106,18 @@ def _refuse_a_collision(tree: pathlib.Path, path: str) -> None:
                   if parent != tree and tree in parent.parents
                   and (parent.is_symlink() or parent.is_file())]
     if in_the_way or (target.is_dir() and not target.is_symlink()):
-        raise GraphError(f"{path}: the change would replace a protected file or directory")
+        raise GraphError(f"{_shown(path)}: the change would replace a protected file or directory")
+
+
+def _shown(path: str) -> str:
+    """The path as the log can show it safely.
+
+    The runner reads a line that starts with `::`, or that holds `##[`, as a command, and a path
+    can hold a line break. Each character that is not printable is escaped, and the marker is
+    broken.
+    """
+    escaped = "".join(c if c.isprintable() else repr(c)[1:-1] for c in path)
+    return escaped.replace("##[", "## [")
 
 
 def _from_base(surface: Surface, path: str) -> bool:
@@ -173,7 +184,7 @@ def main() -> int:
             print(f"Built {report['tree']}\n  change: {report['head']}\n  base:   {report['base']}"
                   f"\n  {report['taken_from_change']} path(s) taken from the change")
             for path in report["taken_from_base"]:
-                print(f"  taken from base, protected: {path}")
+                print(f"  taken from base, protected: {_shown(path)}")
         return 0
 
     return guarded(run, args, "evaluation-tree")

@@ -1484,6 +1484,22 @@ says whether it is `protected`: whether the party that a gate judges must not wr
 validators, the configuration, the trust root, the workflows and the evidence records are protected.
 Your stores, specifications and source are not, because writing them is the work.
 
+Three classes need a word, because the reason for each is not in its name:
+
+- A context map (`index.md`) is writable, because the audit checks each id that it names against
+  your stores (`CTX-002`). A map stays protected when an earlier class protects its directory by
+  a pattern, as for `.specify/governance/`, `skills/` or `.github/`.
+- The developer tooling (go-task's `Taskfile.yml` and its other names, `.pre-commit-config.yaml`
+  and `tools/`) is protected. A gate reads one only when a registered artifact names it as its
+  source, and then the gate reads the target's copy. The class comes after the class of your
+  stores and your perimeter, so a project whose perimeter covers `tools/` keeps it writable.
+- The source files that registered artifacts name are writable, and their class comes last. So a
+  source cannot make a protected path writable. It can still make writable a path that no class
+  matches.
+
+A change to a protected path that no gate reads, such as the Taskfile, changes no verdict. The
+tree keeps the target's copy, and the log names the path. Nothing else reports it yet.
+
 A path that no class matches is protected. The list can miss a file, and this makes the omission one that a person looks
 at. The list does not cover the interpreter and its packages, or `git` itself.
 
@@ -1521,6 +1537,14 @@ them:
 A code-owner review for `.github/` makes the second rule, when a code owner is not the author of
 the pull request. GitHub does not let the author of a pull request approve it. So when one person
 writes every pull request and is the only code owner, nothing enforces the rule.
+
+The audit of this repository fails for documented reasons, so the workflow compares its
+violations with a list of known ones, `.github/known-audit-failures.txt`, line by line. The list
+of the target branch decides. The list of the evaluated commit, which is the change merged into
+its target, can only remove lines from it. A line that it adds is red, and so is a removed line
+whose violation still happens. A removed line whose violation is gone is green. No check
+confirms that the repair is real, so the run names each such line on its summary page, for a
+person to read.
 
 Evidence records are protected, so a record that a change brings is not read. Until a CI job
 writes them, a change inside the perimeter fails the conditions that score evidence.

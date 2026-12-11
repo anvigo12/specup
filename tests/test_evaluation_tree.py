@@ -316,3 +316,48 @@ def test_the_rest_of_the_evaluator_stays_the_targets(project, tmp_path, path):
 
     assert (tree / path).read_text() == "before\n"
     assert report["taken_from_base"] == [path]
+
+
+def test_a_context_map_comes_from_the_change(project, tmp_path):
+    """The audit checks the ids a map names against the change's stores, so it needs the change's map."""
+    base = project.head()
+    path = project.root / ".specify/wbs/index.md"
+    path.write_text(path.read_text() + "\nSee also WBS-9.9.9.\n")
+    project.commit("name a node in the map")
+
+    report, tree = evaluated(project, tmp_path, base)
+
+    assert "WBS-9.9.9" in (tree / ".specify/wbs/index.md").read_text()
+    assert report["taken_from_base"] == []
+
+
+def test_a_project_whose_perimeter_covers_tools_is_evaluated_on_its_tools(project, tmp_path):
+    """The tooling class comes after the stores, so the base's configuration decides."""
+    config = project.root / CONFIG
+    config.write_text(config.read_text().replace('      - "src/**"\n',
+                                                 '      - "src/**"\n      - "tools/**"\n'))
+    base = project.commit("the perimeter covers tools/")
+    write(project.root, "tools/untraced.py", "x = 1\n")
+    project.commit("add code to tools/")
+
+    report, tree = evaluated(project, tmp_path, base)
+
+    assert (tree / "tools/untraced.py").is_file()
+    assert report["taken_from_base"] == []
+
+
+@pytest.mark.parametrize("name", ["Taskfile\n::add-mask::Taskfile.yaml", "Taskfile ##[add-mask]x"])
+def test_a_protected_path_cannot_write_a_runner_command_into_the_log(project, tmp_path, name):
+    base = project.head()
+    write(project.root, name, "x\n")
+    project.commit("a tooling file with a strange name")
+
+    done = subprocess.run(
+        [sys.executable, str(SCRIPTS / "evaluation_tree.py"), "--root", str(project.root),
+         "--base", base, "--head", project.head(), "--tree", str(tmp_path / "tree")],
+        capture_output=True, text=True)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "taken from base, protected: Taskfile" in done.stdout
+    for line in done.stdout.splitlines():
+        assert not line.lstrip().startswith("::") and "##[" not in line, line

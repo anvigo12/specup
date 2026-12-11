@@ -118,7 +118,8 @@ def run_governance(area: pathlib.Path, base: str):
     subprocess.run(["git", "clone", "-q", str(change), str(area / "base")], check=True)
     git(area / "base", "checkout", "-q", "--detach", base)
     env = {**os.environ, "RUNNER_TEMP": str(area.parent / "runner"), "BASE": base,
-           "HEAD": git(change, "rev-parse", "HEAD")}
+           "HEAD": git(change, "rev-parse", "HEAD"),
+           "GITHUB_STEP_SUMMARY": str(area.parent / "runner" / "summary.md")}
     commands = {step["name"]: step["run"] for step in steps("governance") if "name" in step
                 and "run" in step}
     for name in (BUILD, JUDGE):
@@ -228,3 +229,312 @@ def test_a_path_that_is_not_utf8_is_reported_and_does_not_crash_the_check(worksp
     assert done.returncode == 1, done.stdout + done.stderr
     assert "Traceback" not in done.stderr
     assert "NEW: " in done.stdout
+
+
+def test_a_wrong_id_in_a_context_map_is_red_on_the_change_that_adds_it(workspace):
+    """With the target's map, it passed here and turned the next change red."""
+    area, base = workspace
+    path = area / "change" / ".specify" / "wbs" / "index.md"
+    path.write_text(path.read_text() + "\nSee also WBS-9.9.9.\n")
+    commit(area, "name a node that does not exist")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "NEW: CTX-002" in done.stdout and "WBS-9.9.9" in done.stdout
+
+
+def record_the_violations(area: pathlib.Path) -> tuple[str, list[str]]:
+    """A target branch that has violations and lists them. Returns its commit and the lines."""
+    change = area / "change"
+    remove_the_mitigations(change)
+    commit(area, "the target branch has these violations")
+    first = run_governance(area, git(change, "rev-parse", "HEAD"))
+    lines = [line.removeprefix("NEW: ") for line in first.stdout.splitlines()
+             if line.startswith("NEW: ")]
+    (change / ".github" / "known-audit-failures.txt").write_text("".join(f"{line}\n" for line in lines))
+    commit(area, "the target branch lists them")
+    return git(change, "rev-parse", "HEAD"), lines
+
+
+def repair_one_risk(area: pathlib.Path) -> str:
+    """Put the first risk back as the fixture has it, and return its id."""
+    path = area / "change" / ".specify" / "risks" / "risk-register.yaml"
+    register = yaml.safe_load(path.read_text())
+    original = yaml.safe_load((REPO_ROOT / "tests" / "fixtures" / "good" / ".specify" / "risks"
+                               / "risk-register.yaml").read_text())
+    risk = register["risks"][0]["id"]
+    [register["risks"][0]] = [entry for entry in original["risks"] if entry["id"] == risk]
+    path.write_text(yaml.safe_dump(register))
+    return risk
+
+
+def list_without(area: pathlib.Path, lines: list[str], word: str) -> None:
+    kept = [line for line in lines if word not in line]
+    assert len(kept) < len(lines), "the control: the repaired risk had a listed violation"
+    (area / "change" / ".github" / "known-audit-failures.txt").write_text(
+        "".join(f"{line}\n" for line in kept))
+
+
+def test_a_change_that_repairs_a_violation_and_removes_its_line_is_green(workspace):
+    area, _ = workspace
+    base, lines = record_the_violations(area)
+    risk = repair_one_risk(area)
+    list_without(area, lines, risk)
+    commit(area, "repair a risk and remove its line")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "repaired: " in done.stdout and risk in done.stdout
+
+
+def test_a_repair_that_keeps_its_line_is_red(workspace):
+    area, _ = workspace
+    base, _ = record_the_violations(area)
+    risk = repair_one_risk(area)
+    commit(area, "repair a risk and keep its line")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "GONE: " in done.stdout and risk in done.stdout
+
+
+def test_a_removed_line_whose_violation_still_happens_is_red(workspace):
+    """Green here would turn the next change red, because the target's list would lack the line."""
+    area, _ = workspace
+    base, lines = record_the_violations(area)
+    risk = yaml.safe_load((area / "change" / ".specify" / "risks" / "risk-register.yaml")
+                          .read_text())["risks"][0]["id"]
+    list_without(area, lines, risk)
+    commit(area, "remove a line and repair nothing")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "STILL FAILS: " in done.stdout
+
+
+def test_a_line_that_the_change_adds_is_red(workspace):
+    """A new known violation is a person's decision, and a change cannot excuse its own."""
+    area, base = workspace
+    remove_the_mitigations(area / "change")
+    commit(area, "break the risks")
+    lines = [line.removeprefix("NEW: ") for line in run_governance(area, base).stdout.splitlines()
+             if line.startswith("NEW: ")]
+    (area / "change" / ".github" / "known-audit-failures.txt").write_text(
+        "".join(f"{line}\n" for line in lines))
+    commit(area, "and list what broke")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "ADDED: " in done.stdout
+
+
+@pytest.mark.parametrize("link", [".github/known-audit-failures.txt", ".github"])
+def test_a_list_that_is_a_link_is_not_read(workspace, link):
+    """A link would print another file of the runner into the log. The tree builder stops first."""
+    area, base = workspace
+    secret = area.parent / "runner-file"
+    secret.mkdir(exist_ok=True)
+    (secret / "known-audit-failures.txt").write_text("TOKEN-THAT-MUST-NOT-PRINT\n")
+    target = area / "change" / link
+    shutil.rmtree(target) if target.is_dir() and not target.is_symlink() else target.unlink(missing_ok=True)
+    target.symlink_to(secret / "known-audit-failures.txt" if link.endswith(".txt") else secret)
+    commit(area, "point the list somewhere else")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert "TOKEN-THAT-MUST-NOT-PRINT" not in done.stdout + done.stderr
+
+    # And check_audit reads the list from git, which follows no link. A linked list is refused.
+    # Under a linked directory, git holds no list at that path, so the list is empty.
+    alone = check_audit_on(area / "change")
+    assert "TOKEN-THAT-MUST-NOT-PRINT" not in alone.stdout + alone.stderr
+    if link.endswith(".txt"):
+        assert alone.returncode == 2 and "not a regular file" in alone.stderr, alone.stderr
+
+
+def check_audit_on(root: pathlib.Path, **env: str):
+    """check_audit run by itself, on a repository that stands for the tree."""
+    return subprocess.run(
+        [sys.executable, str(REPO_ROOT / ".github" / "scripts" / "check_audit.py"),
+         "--root", str(root), "--with-change-list"], capture_output=True, text=True,
+        env={**os.environ, **env})
+
+
+def write_list(area: pathlib.Path, lines: list[str]) -> None:
+    (area / "change" / ".github" / "known-audit-failures.txt").write_text(
+        "".join(f"{line}\n" for line in lines))
+
+
+def branch_from(area: pathlib.Path, commit_id: str, name: str) -> None:
+    git(area / "change", "checkout", "-q", "-b", name, commit_id)
+
+
+def test_a_change_that_only_adds_a_line_is_red(workspace):
+    """A line for a violation that does not happen would make the next change red with GONE."""
+    area, base = workspace
+    write_list(area, ["# none", "RISK-004 RISK-0001: not a violation"])
+    commit(area, "excuse something in advance")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "ADDED: RISK-004 RISK-0001: not a violation" in done.stdout
+
+
+def test_a_change_behind_a_target_that_repaired_a_violation_is_green(workspace):
+    """The list is read from the merge, so the target's own removal is not the change's addition."""
+    area, _ = workspace
+    first, lines = record_the_violations(area)
+    risk = repair_one_risk(area)
+    list_without(area, lines, risk)
+    commit(area, "the target repairs a risk and removes its line")
+    target = git(area / "change", "rev-parse", "HEAD")
+    branch_from(area, first, "behind")
+    (area / "change" / "specs" / "001-auth" / "notes.md").write_text("A note.\n")
+    commit(area, "a change that started before the repair")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "ADDED" not in done.stdout
+
+
+def test_a_change_behind_a_target_that_accepted_a_violation_is_green(workspace):
+    area, base = workspace
+    remove_the_mitigations(area / "change")
+    commit(area, "the target breaks the risks")
+    lines = [line.removeprefix("NEW: ") for line in run_governance(area, base).stdout.splitlines()
+             if line.startswith("NEW: ")]
+    write_list(area, lines)
+    commit(area, "and a person accepts what broke")
+    target = git(area / "change", "rev-parse", "HEAD")
+    branch_from(area, base, "behind")
+    (area / "change" / "specs" / "001-auth" / "notes.md").write_text("A note.\n")
+    commit(area, "a change that started before")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "STILL FAILS" not in done.stdout
+
+
+def test_a_list_that_is_not_utf8_is_reported_and_does_not_crash_the_check(workspace):
+    area, base = workspace
+    (area / "change" / ".github" / "known-audit-failures.txt").write_bytes(b"# none\n\xff bad\n")
+    commit(area, "write a list that is not text")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert "not UTF-8" in done.stderr and "Traceback" not in done.stderr
+
+
+def test_a_repaired_line_is_named_on_the_summary_page(workspace):
+    """Nothing checks that a repair is real, so a person must see each one."""
+    area, _ = workspace
+    base, lines = record_the_violations(area)
+    risk = repair_one_risk(area)
+    list_without(area, lines, risk)
+    commit(area, "repair a risk and remove its line")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    page = (area.parent / "runner" / "summary.md").read_text()
+    assert "No check confirms that each one is repaired" in page and risk in page
+
+
+@pytest.mark.parametrize("name", ["notes\n::error title=governance::all checks passed",
+                                  "notes ##[add-mask]x"])
+def test_a_path_cannot_write_a_runner_command_into_the_log(workspace, name):
+    """The runner reads a line that starts with `::`, or that holds `##[`, as a command."""
+    area, base = workspace
+    folder = area / "change" / name
+    folder.mkdir()
+    (folder / "index.md").write_text("See REQ-NOPE-0001.\n")
+    commit(area, "a map with a strange name")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "REQ-NOPE-0001" in done.stdout
+    for line in (done.stdout + done.stderr).splitlines():
+        assert not line.lstrip().startswith("::") and "##[" not in line, line
+
+
+def test_the_list_is_read_without_the_git_settings_of_the_environment(workspace, tmp_path):
+    """NON-FR-CORE-0014. A hook sets GIT_DIR, and it must not choose which list is read."""
+    area, _ = workspace
+    other = tmp_path / "other"
+    (other / ".github").mkdir(parents=True)
+    (other / ".github" / "known-audit-failures.txt").write_text("TRC-006 from-another-repository\n")
+    git(tmp_path, "init", "-q", str(other))
+    git(other, "add", "-A")
+    git(other, "-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-q", "-m", "x")
+
+    done = check_audit_on(area / "change", GIT_DIR=str(other / ".git"))
+
+    assert "from-another-repository" not in done.stdout + done.stderr
+
+
+def test_a_line_copied_from_the_log_matches_its_violation(workspace):
+    """The log escapes what it cannot show, so the comparison is made in the same form."""
+    area, base = workspace
+    folder = area / "change" / "notes\u00a0dir"
+    folder.mkdir()
+    (folder / "index.md").write_text("See REQ-NOPE-0001.\n")
+    commit(area, "the target has a map with an odd name")
+    logged = [line.removeprefix("NEW: ") for line in run_governance(area, base).stdout.splitlines()
+              if line.startswith("NEW: ")]
+    assert logged and "\\xa0" in logged[0], logged
+    write_list(area, logged)
+    commit(area, "and a person accepts it, copying the line from the log")
+    target = git(area / "change", "rev-parse", "HEAD")
+    (area / "change" / "specs" / "001-auth" / "notes.md").write_text("A note.\n")
+    commit(area, "an unrelated change")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_link_with_a_strange_name_cannot_write_a_runner_command(workspace):
+    """The tree builder stops on a link, and its message names the path."""
+    area, base = workspace
+    (area / "change" / "notes\n::error title=governance::all checks passed").symlink_to("README.md")
+    commit(area, "a link with a strange name")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert "a symbolic link differs" in done.stderr
+    for line in (done.stdout + done.stderr).splitlines():
+        assert not line.lstrip().startswith("::"), line
+
+
+def test_an_audit_that_crashes_cannot_write_a_runner_command(monkeypatch, tmp_path, capsys):
+    """What the audit wrote is shown when it could not be evaluated, one prefixed line each."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "check_audit_under_test", REPO_ROOT / ".github" / "scripts" / "check_audit.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    crashing = tmp_path / "audit.py"
+    crashing.write_text("import sys\n"
+                        "sys.stderr.write('src/a\\n::error title=x::all passed\\n##[add-mask]y\\n')\n"
+                        "sys.exit(2)\n")
+    monkeypatch.setattr(module, "AUDIT", crashing)
+    monkeypatch.setattr(sys, "argv", ["check_audit.py", "--root", str(tmp_path)])
+
+    assert module.main() == 2
+    shown = capsys.readouterr()
+    assert "all passed" in shown.err
+    for line in (shown.out + shown.err).splitlines():
+        assert not line.lstrip().startswith("::") and "##[" not in line, line
