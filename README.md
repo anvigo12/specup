@@ -564,7 +564,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 1081 passed, 1 failed, 20 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 1082 passed, 20 skipped
 ```
 
 The 20 skips are the engine tests: the engine-validation tests, the engine scenarios and the check
@@ -574,12 +574,8 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 1101 passed, 1 failed
+.venv/bin/python -m pytest tests/ -q        # 1102 passed
 ```
-
-The one failure is `test_catalog_digests_match_a_fresh_build`, in both environments. The
-manifests of openup 0.1.2 and of the four workflows changed after their catalog digests were
-published. The test fails until a release raises those versions and rebuilds the catalog.
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
 property tests fail to import, because a run that quietly skipped them would look like a run in

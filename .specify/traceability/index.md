@@ -161,7 +161,7 @@ says plainly that one project measured by its own author is not a measurement.
 **The graph is larger than that now, and the difference is not part of the measurement.** It
 stands at 200 edges, 44 requirements, 26 WBS nodes and 6 risks — of which 166 edges are
 assertions no check can confirm. Six of the extra edges came from the relicence
-(`NON-FR-DIST-0001`, `WBS-1.1.2.7`, `RISK-0005`, `RISK-0006`) and from the two 0.1.3 research
+(`NON-FR-DIST-0001`, `WBS-1.1.2.7`, `RISK-0005`, `RISK-0006`) and from the two runtime research
 artifacts, `EVID-0008` and `EVID-0009`. The last 120 came from ITER-C-04 and ITER-C-05. They are
 twenty-five `refines`, thirty-six `implements` and thirty-eight `verifies` edges, for twenty-five
 new requirements and twenty new test artifacts. The rest are twelve derived `belongs-to` edges,
@@ -193,7 +193,7 @@ it buys no verification at all.
   `UNIT-CORE-0005`, `UNIT-CORE-0006`, `UNIT-TRACE-0001`, `UNIT-CORE-0007`, `UNIT-CORE-0008`,
   `UNIT-CORE-0009`, `UNIT-CORE-0010`, `UNIT-CORE-0011`, `UNIT-GATE-0005`, `UNIT-GATE-0006`, `UNIT-CORE-0012`,
   `UNIT-CI-0001`
-- Evidence: `EVID-0001` to `EVID-0009` — the last two are the 0.1.3 research documents,
+- Evidence: `EVID-0001` to `EVID-0009` — the last two are the runtime research documents,
   `EVID-0008` the component reading and `EVID-0009` the runtime shape synthesised from it
 - Iterations: `ITER-C-01`, `ITER-C-02`, `ITER-C-03`, `ITER-C-04`, `ITER-C-05`
 

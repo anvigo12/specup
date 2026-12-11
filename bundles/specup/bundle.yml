@@ -3,7 +3,7 @@ schema_version: "1.0"
 bundle:
   id: specup
   name: "SpecUP — OpenUP Governed Lifecycle"
-  version: "0.1.2"
+  version: "0.1.3"
   role: "governance"
   description: "Installs the full OpenUP governance stack: the openup extension (validators, schemas, commands), the openup-governance preset, and the four phase workflows whose gates halt a run on a failing verdict."
   author: "Aniket Gore"
@@ -40,7 +40,7 @@ provides:
   # the preset is instructions pointing at files that are not there.
   extensions:
     - id: openup
-      version: "0.1.2"
+      version: "0.1.3"
 
   presets:
     - id: openup-governance
@@ -63,13 +63,13 @@ provides:
     # evaluate_gate.py as a shell step, branch on its exit code, and abort the
     # run on a rejected gate.
     - id: openup-inception
-      version: "0.1.2"
+      version: "0.1.3"
     - id: openup-elaboration
-      version: "0.1.2"
+      version: "0.1.3"
     - id: openup-construction
-      version: "0.1.2"
+      version: "0.1.3"
     - id: openup-transition
-      version: "0.1.2"
+      version: "0.1.3"
 
   # No `steps:`. The workflows use only built-in step types (shell, gate, if,
   # fan-out, command, prompt), so there is no custom step package to install.

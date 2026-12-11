@@ -1306,13 +1306,17 @@ artifacts:
 
   - id: ITER-C-03
     type: iteration
-    title: "Construction iteration 3 — SpecUP 0.1.3"
+    title: "Construction iteration 3 — the agent runtime"
     status: DRAFT
     owner: "maintainer"
     phase: CONSTRUCTION
     # DRAFT rather than REVIEW, and the difference is not cosmetic: 0.1.2's scope was argued
-    # and written down, 0.1.3's has one scheduled node and a plan file. Registering it at the
-    # same state as the iteration that is being delivered would say they are equally decided.
+    # and written down, the runtime's has one scheduled node and a plan file. Registering it at
+    # the same state as the iteration that is being delivered would say they are equally decided.
+    #
+    # Titled "SpecUP 0.1.3" until 2026-12-11, when the maintainer gave 0.1.3 to the release of
+    # ITER-C-04 and ITER-C-05. The runtime's release is not decided. EVID-0008, EVID-0009 and the
+    # research documents still call the runtime 0.1.3: they record the plan when they were written.
 
   - id: ITER-C-04
     type: iteration
@@ -1321,8 +1325,8 @@ artifacts:
     owner: "maintainer"
     phase: CONSTRUCTION
     # DRAFT for the reason ITER-C-03 is: the scope is a plan, and one node is scheduled so far.
-    # The title names the scope and not a version, because the release that carries this work
-    # is not decided.
+    # The title names the scope and not a version. The maintainer chose 0.1.3 for the first
+    # release that carries this work on 2026-12-11.
 
   - id: ITER-C-05
     type: iteration

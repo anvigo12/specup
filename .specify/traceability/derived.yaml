@@ -6,7 +6,7 @@
 # so hand-editing this file does not make a claim true — it only makes the graph fail.
 
 schema_version: "1.0"
-generated_at: "2026-12-11T05:27:08Z"
+generated_at: "2026-12-11T06:06:45Z"
 
 edges:
   # test-file-naming-convention

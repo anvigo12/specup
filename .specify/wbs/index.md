@@ -33,7 +33,7 @@ WBS-1                 SpecUP                                   L1  in-progress
     │   ├── WBS-1.1.2.5   SpecUP governs itself                L4  in-progress
     │   ├── WBS-1.1.2.6   documentation sweep and release      L4  in-progress
     │   └── WBS-1.1.2.7   relicense to BUSL-1.1                L4  done
-    ├── WBS-1.1.3     ITER-C-03 — 0.1.3                        L3  planned
+    ├── WBS-1.1.3     ITER-C-03 — the agent runtime            L3  planned
     │   └── WBS-1.1.3.1   make the test suite derivable        L4  planned
     ├── WBS-1.1.4     ITER-C-04 — verdicts you can trust       L3  in-progress
     │   ├── WBS-1.1.4.1   every unevaluated run exits 2        L4  in-progress
@@ -57,14 +57,14 @@ WBS-1                 SpecUP                                   L1  in-progress
 of narrative. Decomposing "write one validator" into a task tree would produce six levels of
 restatement, and the reason is on the node rather than in a commit message.
 
-**0.1.3 is deliberately almost empty.** Its main content is a runtime whose intent is in a
+**The runtime iteration is deliberately almost empty.** Its main content is a runtime whose intent is in a
 plan file and in no registered requirement. A node for work whose requirement does not exist
 puts the plan ahead of the decision, which is the order `specup.md` §39 exists to prevent. The
 one node there mitigates `RISK-0003`, which is live now.
 
 **ITER-C-04 is named for its scope and not for a version.** It holds the work that makes a
-verdict one a person can rely on. The release that carries it is not decided. `WBS-1.1.3` stays
-the runtime iteration.
+verdict one a person can rely on. Its first release is 0.1.3, which also carries ITER-C-05.
+`WBS-1.1.3` stays the runtime iteration, and its release is not decided.
 
 ## Where to look
 
