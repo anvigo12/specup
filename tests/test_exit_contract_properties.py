@@ -397,8 +397,15 @@ def test_running_in_process_ends_the_way_a_real_process_ends(tmp_path):
                           capture_output=True, text=True)
 
     assert in_process.code == real.returncode == 2
-    assert json.loads(in_process.stdout) == json.loads(real.stdout)
+    assert unstamped(in_process.stdout) == unstamped(real.stdout)
     assert in_process.stderr == real.stderr
+
+
+def unstamped(stdout: str) -> dict:
+    """The report without its time, which each run takes from its own clock."""
+    report = json.loads(stdout)
+    assert report.pop("generated_at")
+    return report
 
 
 @pytest.mark.parametrize("source, code, in_stderr", [
