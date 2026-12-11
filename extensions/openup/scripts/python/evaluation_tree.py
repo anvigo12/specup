@@ -3,21 +3,28 @@
 
 Implements REQ-GATE-0011. A gate reads thresholds, validators, a trust root and evidence from the tree it judges, so a
 change could write what judged it. This command makes a clean clone, checks out the base commit,
-and writes onto it only the changed paths that `evaluator-surface.yml` does not protect. Which
-paths are protected is decided by the BASE commit's configuration and registry, so a change cannot
-widen what it may write.
+and writes onto it only the changed paths that `evaluator-surface.yml` does not protect, and the
+engine's Python source files. Which paths are protected is decided by the BASE commit's
+configuration and registry, so a change cannot widen what it may write.
+
+The engine's Python source files are `extensions/openup/scripts/python/**/*.py`, which only a
+repository that develops SpecUP holds. There the engine is the work under review, and the audit
+must trace it as the change wrote it. The evaluator runs from outside the tree, so in the tree
+those files are data. An installed engine under `.specify/` stays protected, and so does every
+other file of `extensions/openup/`.
 
 What is judged is what a merge would give. When the base holds commits that the change does not,
 the two are merged first, and a conflict stops the run. HEAD of the tree is that commit, so
 evidence is judged against it. The tree reports itself dirty, because the base versions of the
 protected paths are not committed.
 
-Run the copy of this script that belongs to the base branch. The script cannot check that.
+Run the copy of this script that belongs to the base branch, and run the gate or the audit from
+that copy too. Never run a file of the tree: its engine source is the change's. The script cannot
+check either rule.
 
 Does NOT run any file of the tree, and does NOT judge the change. It stops, with exit 2, on a
 submodule or a symbolic link that differs, and on a writable path that would replace a protected
-file with a directory or the reverse. In a repository that develops SpecUP the engine's source is
-protected, so a change to it is judged on the base version of the engine's files.
+file with a directory or the reverse.
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
+from fnmatch import fnmatchcase
 from typing import Any, Iterator
 
 from evaluator_surface import Surface
@@ -35,6 +43,9 @@ from openup_model import (
 SYMLINK, GITLINK = "120000", "160000"
 # git takes the paths as arguments, and a command line has a length limit.
 CHUNK = 200
+# The engine's Python source, in the class that protects it. A class before that one, such as a
+# nested `.specify` marker, still wins. `*` also matches `/`, as it does in the surface.
+ENGINE_SOURCE, ENGINE_CLASS = "extensions/openup/scripts/python/*.py", "evaluator-code"
 
 
 def _git(root: pathlib.Path, *args: str) -> bytes:
@@ -98,6 +109,14 @@ def _refuse_a_collision(tree: pathlib.Path, path: str) -> None:
         raise GraphError(f"{path}: the change would replace a protected file or directory")
 
 
+def _from_base(surface: Surface, path: str) -> bool:
+    """True when the tree keeps the base version of `path`."""
+    match = surface.classify(path)
+    if match.id == ENGINE_CLASS and fnmatchcase(path, ENGINE_SOURCE):
+        return False
+    return match.protected
+
+
 def build(repository: pathlib.Path, base_ref: str, head_ref: str,
           tree: pathlib.Path) -> dict[str, Any]:
     """Build the tree and report which paths came from the base commit."""
@@ -114,7 +133,7 @@ def build(repository: pathlib.Path, base_ref: str, head_ref: str,
 
     evaluated = _merged(tree, base, head)
     differences = list(_differences(tree, base, evaluated))
-    protected = [path for path, _ in differences if surface.classify(path).protected]
+    protected = [path for path, _ in differences if _from_base(surface, path)]
     writable = [(path, status) for path, status in differences if path not in set(protected)]
 
     for chunk in _chunks([path for path, status in writable if status == "D"]):

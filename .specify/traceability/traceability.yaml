@@ -799,6 +799,12 @@ edges:
     relation: verifies
     to: NON-FR-CORE-0001
     provenance: asserted
+
+  # -- the perimeter from git, under ITER-C-05 ------------------------------------------------
+  #
+  # PR-06 of the plan, step 1. The listing reads the git index, so NON-FR-CORE-0004 is verified
+  # again by the same tests.
+
   - from: UNIT-CORE-0011
     relation: verifies
     to: NON-FR-CORE-0013
@@ -808,11 +814,11 @@ edges:
     to: NON-FR-CORE-0004
     provenance: asserted
 
-  # -- the evaluator surface, under ITER-C-04 -------------------------------------------------
+  # -- the evaluator surface, under ITER-C-05 -------------------------------------------------
   #
   # The list is a data file outside the perimeter, so the node that wrote it implements the
   # requirement, as WBS-1.1.2.6 does for the manual.
-  - from: WBS-1.1.4.9
+  - from: WBS-1.1.5.2
     relation: implements
     to: REQ-GATE-0009
     provenance: asserted
@@ -821,7 +827,7 @@ edges:
     to: REQ-GATE-0009
     provenance: asserted
 
-  # -- evaluating a change outside the author's reach, under ITER-C-04 -------------------------
+  # -- evaluating a change outside the author's reach, under ITER-C-05 -------------------------
   - from: extensions/openup/scripts/python/evaluator_surface.py
     relation: implements
     to: REQ-GATE-0009
@@ -838,11 +844,11 @@ edges:
     relation: implements
     to: NON-FR-CORE-0014
     provenance: asserted
-  - from: WBS-1.1.4.10
+  - from: WBS-1.1.5.3
     relation: implements
     to: NON-FR-CI-0001
     provenance: asserted
-  - from: WBS-1.1.4.10
+  - from: WBS-1.1.5.3
     relation: implements
     to: NON-FR-CI-0002
     provenance: asserted

@@ -496,12 +496,32 @@ nodes:
     requirements:
       - NON-FR-CORE-0001
 
-  - id: WBS-1.1.4.8
+  # -- L3: the iteration that puts the evaluator outside the author's reach -------------------
+  #
+  # The plan calls this milestone M2 (.claude/plans/production-readiness.md, section 9) and is the
+  # source for every node below. The first three nodes were recorded under WBS-1.1.4 and moved
+  # here with new ids: WBS-1.1.4.8 is WBS-1.1.5.1, WBS-1.1.4.9 is WBS-1.1.5.2, and WBS-1.1.4.10 is
+  # WBS-1.1.5.3.
+  #
+  # A new node at level 3 is a structure change, so it goes through change-control.md. The
+  # maintainer approved this one, and the move, on 2026-12-11.
+
+  - id: WBS-1.1.5
+    name: "ITER-C-05 — An evaluator outside the author's reach"
+    level: 3
+    parent: WBS-1.1
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: structural
+
+  - id: WBS-1.1.5.1
     name: "List the perimeter from git"
     level: 4
-    parent: WBS-1.1.4
+    parent: WBS-1.1.5
     phase: CONSTRUCTION
-    iteration: ITER-C-04
+    iteration: ITER-C-05
     status: in-progress
     owner: "maintainer"
     kind: implementation
@@ -513,30 +533,30 @@ nodes:
     requirements:
       - NON-FR-CORE-0013
 
-  - id: WBS-1.1.4.9
+  - id: WBS-1.1.5.2
     name: "List the paths that decide a verdict"
     level: 4
-    parent: WBS-1.1.4
+    parent: WBS-1.1.5
     phase: CONSTRUCTION
-    iteration: ITER-C-04
+    iteration: ITER-C-05
     status: in-progress
     owner: "maintainer"
     kind: implementation
     terminal_reason: >-
       The steps are in .claude/plans/production-readiness.md under PR-19. A copy of them here
       would go stale.
-    # The list and the test that holds it to the code. The four consumers the plan names (WFL and
-    # CFG checks, the paths CI takes from the base branch, a CODEOWNERS fragment, the runtime
-    # allowlist) are costed under their own findings and are not built.
+    # The list and the test that holds it to the code. Of the four consumers the plan names, one is
+    # built: the tree that CI evaluates reads the list (WBS-1.1.5.3). The WFL and CFG checks, a
+    # CODEOWNERS fragment and the runtime allowlist are costed under their own findings.
     requirements:
       - REQ-GATE-0009
 
-  - id: WBS-1.1.4.10
+  - id: WBS-1.1.5.3
     name: "Evaluate a change outside the author's machine"
     level: 4
-    parent: WBS-1.1.4
+    parent: WBS-1.1.5
     phase: CONSTRUCTION
-    iteration: ITER-C-04
+    iteration: ITER-C-05
     status: in-progress
     owner: "maintainer"
     kind: implementation

@@ -354,7 +354,7 @@ artifacts:
 
   - id: REQ-GATE-0011
     type: requirement
-    title: "The evaluation of a change must take from that change only the paths that are not protected"
+    title: "The evaluation of a change must take from that change only the paths that are not protected and the engine's Python source files"
     status: REVIEW
     owner: "maintainer"
     priority: critical
@@ -362,8 +362,10 @@ artifacts:
     cites:
       - document: "docs/guide/using-specup.md"
         clause: "§7, evaluating a change"
-        value: "The evaluation of a change takes from that change only the paths that are not protected."
-    # Wording the maintainer approved before it was registered.
+        value: "The evaluation of a change takes from that change only the paths that are not protected and the engine's Python source files."
+    # Wording the maintainer approved before it was registered. The maintainer approved the
+    # amendment "and the engine's Python source files" on 2026-12-11: in a repository that develops
+    # SpecUP, a protected engine source made the audit trace the target's engine, not the change's.
 
   - id: REQ-GATE-0008
     type: requirement
@@ -1016,7 +1018,7 @@ artifacts:
     # One of the tests needs specify-cli and installs a real project. It skips without it.
   - id: UNIT-GATE-0006
     type: unit-test
-    title: "The tree a change is evaluated on holds the target branch's version of every protected path (24 tests)"
+    title: "The tree a change is evaluated on holds the target branch's version of every protected path and the change's engine source (33 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_evaluation_tree.py
@@ -1032,7 +1034,7 @@ artifacts:
 
   - id: UNIT-CI-0001
     type: unit-test
-    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's (12 tests)"
+    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's (17 tests)"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_ci_workflows.py
@@ -1321,3 +1323,13 @@ artifacts:
     # DRAFT for the reason ITER-C-03 is: the scope is a plan, and one node is scheduled so far.
     # The title names the scope and not a version, because the release that carries this work
     # is not decided.
+
+  - id: ITER-C-05
+    type: iteration
+    title: "Construction iteration 5 — an evaluator outside the author's reach"
+    status: DRAFT
+    owner: "maintainer"
+    phase: CONSTRUCTION
+    # The plan calls this milestone M2 (.claude/plans/production-readiness.md, section 9). DRAFT
+    # for the reason ITER-C-04 is: the scope is a plan. The maintainer approved this iteration on
+    # 2026-12-11, together with the move of three nodes from ITER-C-04 into it.

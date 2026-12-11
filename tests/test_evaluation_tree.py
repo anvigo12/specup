@@ -1,4 +1,4 @@
-"""A change is evaluated on its own writable paths and the base branch's everything else.
+"""A change is evaluated on its own writable paths and engine source, and the base branch's everything else.
 
 Implements the tests of REQ-GATE-0011. Each test starts from the good fixture as a base commit,
 commits a change on top of it, builds the evaluation tree, and reads what is in it.
@@ -265,3 +265,54 @@ def test_a_writable_path_cannot_push_a_protected_file_out_of_the_way(project, tm
 
     assert done.returncode == 2
     assert "replace a protected" in done.stdout
+
+
+ENGINE = "extensions/openup/scripts/python"
+
+
+@pytest.mark.parametrize("path", [f"{ENGINE}/new_check.py", f"{ENGINE}/helpers/more.py"])
+def test_an_engine_module_that_the_change_adds_is_there(project, tmp_path, path):
+    """In a repository that develops SpecUP, the engine is the work, and the audit must trace it."""
+    base = project.head()
+    write(project.root, path, "VALUE = 1\n")
+    project.commit("add an engine module")
+
+    report, tree = evaluated(project, tmp_path, base)
+
+    assert (tree / path).read_text() == "VALUE = 1\n"
+    assert report["taken_from_base"] == []
+
+
+def test_an_engine_module_that_the_change_edits_or_deletes_is_the_changes(project, tmp_path):
+    write(project.root, f"{ENGINE}/edited.py", "VALUE = 1\n")
+    write(project.root, f"{ENGINE}/deleted.py", "VALUE = 1\n")
+    base = project.commit("the engine before")
+    write(project.root, f"{ENGINE}/edited.py", "VALUE = 2\n")
+    project.git("rm", "-q", f"{ENGINE}/deleted.py")
+    project.commit("the engine after")
+
+    report, tree = evaluated(project, tmp_path, base)
+
+    assert (tree / ENGINE / "edited.py").read_text() == "VALUE = 2\n"
+    assert not (tree / ENGINE / "deleted.py").exists()
+    assert report["taken_from_base"] == []
+
+
+@pytest.mark.parametrize("path", [
+    f"{ENGINE}/AGENTS.md",                              # not Python source
+    f"{ENGINE}/thresholds.yml",                         # not Python source
+    "extensions/openup/gates/check.py",                 # Python, but not the engine's source
+    "extensions/openup/openup-config.yml",
+    ".specify/extensions/openup/scripts/python/audit.py",   # an installed engine
+    f"{ENGINE}/nested/.specify/marker.py",              # a nested marker still wins
+])
+def test_the_rest_of_the_evaluator_stays_the_targets(project, tmp_path, path):
+    write(project.root, path, "before\n")
+    base = project.commit("the evaluator before")
+    write(project.root, path, "after\n")
+    project.commit("the evaluator after")
+
+    report, tree = evaluated(project, tmp_path, base)
+
+    assert (tree / path).read_text() == "before\n"
+    assert report["taken_from_base"] == [path]

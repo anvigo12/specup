@@ -47,11 +47,24 @@ class TestTheFiles:
     def test_an_action_is_pinned_to_a_commit_and_a_token_can_only_read(self, name):
         assert document(name)["permissions"] == {}
         for job in document(name)["jobs"].values():
-            assert job["permissions"] == {"contents": "read"}
+            reads = any("uses" in step for step in job["steps"])
+            assert job["permissions"] == ({"contents": "read"} if reads else {}), job
         for step in steps(name):
             if "uses" in step:
                 assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", step["uses"]), step["uses"]
             assert "${{" not in step.get("run", ""), step.get("run")
+
+    @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped"])
+    def test_the_check_named_ci_passes_only_when_every_leg_passed(self, result):
+        jobs = document("ci")["jobs"]
+        job = jobs["ci"]
+        assert job["if"] == "always()" and {job["needs"]} == set(jobs) - {"ci"}
+        [step] = job["steps"]
+        assert step["env"] == {"RESULT": f"${{{{ needs.{job['needs']}.result }}}}"}
+
+        done = subprocess.run(["bash", "-e", "-c", step["run"]], env={**os.environ, "RESULT": result})
+
+        assert (done.returncode == 0) == (result == "success")
 
     def test_retargeting_a_pull_request_evaluates_it_again(self):
         assert "edited" in document("governance")["on"]["pull_request"]["types"]
@@ -61,7 +74,7 @@ class TestTheFiles:
             run = step.get("run", "")
             assert not re.search(r"change/\S+\.(py|sh)", run), run
             for script in re.findall(r"\S+\.py\b", run):
-                assert script.startswith("base/") or script.endswith("evaluation_tree.py"), script
+                assert script.startswith("base/"), script
 
     def test_the_lock_names_each_requirement_with_a_hash(self):
         lock = (REPO_ROOT / ".github" / "requirements-governance.lock").read_text().lower()
@@ -203,3 +216,15 @@ def test_a_new_violation_under_a_check_that_already_fails_is_red(workspace, proj
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert "RISK-0999" in done.stdout
+
+
+def test_a_path_that_is_not_utf8_is_reported_and_does_not_crash_the_check(workspace):
+    area, base = workspace
+    (area / "change" / os.fsdecode(b"src/auth/odd-\xff.ts")).write_text("export {}\n")
+    commit(area, "a file whose name is not UTF-8")
+
+    done = run_governance(area, base)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "Traceback" not in done.stderr
+    assert "NEW: " in done.stdout

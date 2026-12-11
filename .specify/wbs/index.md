@@ -15,7 +15,7 @@
 
 ## Purpose
 
-SpecUP's own plan. Twenty-one nodes, one phase, four iterations, every leaf terminating at
+SpecUP's own plan. Twenty-six nodes, one phase, five iterations, every leaf terminating at
 level 4 with a recorded reason.
 
 ## Shape
@@ -35,17 +35,18 @@ WBS-1                 SpecUP                                   L1  in-progress
     │   └── WBS-1.1.2.7   relicense to BUSL-1.1                L4  done
     ├── WBS-1.1.3     ITER-C-03 — 0.1.3                        L3  planned
     │   └── WBS-1.1.3.1   make the test suite derivable        L4  planned
-    └── WBS-1.1.4     ITER-C-04 — verdicts you can trust       L3  in-progress
-        ├── WBS-1.1.4.1   every unevaluated run exits 2        L4  in-progress
-        ├── WBS-1.1.4.2   workflow enforcement is checked      L4  in-progress
-        ├── WBS-1.1.4.3   an empty gate and a local file       L4  in-progress
-        ├── WBS-1.1.4.4   evidence and verdicts name a commit  L4  in-progress
-        ├── WBS-1.1.4.5   schemas refuse a key and an entry    L4  in-progress
-        ├── WBS-1.1.4.6   whole writes, and --version          L4  in-progress
-        ├── WBS-1.1.4.7   one graph per gate and audit         L4  in-progress
-        ├── WBS-1.1.4.8   the perimeter listed by git          L4  in-progress
-        ├── WBS-1.1.4.9   the paths that decide a verdict      L4  in-progress
-        └── WBS-1.1.4.10  evaluate a change in CI              L4  in-progress
+    ├── WBS-1.1.4     ITER-C-04 — verdicts you can trust       L3  in-progress
+    │   ├── WBS-1.1.4.1   every unevaluated run exits 2        L4  in-progress
+    │   ├── WBS-1.1.4.2   workflow enforcement is checked      L4  in-progress
+    │   ├── WBS-1.1.4.3   an empty gate and a local file       L4  in-progress
+    │   ├── WBS-1.1.4.4   evidence and verdicts name a commit  L4  in-progress
+    │   ├── WBS-1.1.4.5   schemas refuse a key and an entry    L4  in-progress
+    │   ├── WBS-1.1.4.6   whole writes, and --version          L4  in-progress
+    │   └── WBS-1.1.4.7   one graph per gate and audit         L4  in-progress
+    └── WBS-1.1.5     ITER-C-05 — an evaluator out of reach    L3  in-progress
+        ├── WBS-1.1.5.1   the perimeter listed by git          L4  in-progress
+        ├── WBS-1.1.5.2   the paths that decide a verdict      L4  in-progress
+        └── WBS-1.1.5.3   evaluate a change in CI              L4  in-progress
 ```
 
 ## Two things a reader should not have to discover

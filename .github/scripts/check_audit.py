@@ -41,6 +41,8 @@ def violations(sections: dict) -> set[str]:
 
 
 def main() -> int:
+    # A path that is not UTF-8 reaches the report as an escaped character, and not as a crash.
+    sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", required=True, help="the evaluation tree")
     args = parser.parse_args()

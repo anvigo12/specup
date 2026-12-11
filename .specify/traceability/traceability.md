@@ -4,9 +4,9 @@
 
 *Generated from `the configured traceability stores`. Edit the source, not this file.*
 
-Inverses are derived at load time and never stored, so each edge appears once, in active voice. 199 edge(s) across 2 store(s).
+Inverses are derived at load time and never stored, so each edge appears once, in active voice. 200 edge(s) across 2 store(s).
 
-## belongs-to (23)
+## belongs-to (24)
 
 | From | To | Provenance | Status | Declared in |
 |---|---|---|---|---|
@@ -24,15 +24,16 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 | `WBS-1.1.3.1` | `ITER-C-03` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.1` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
-| `WBS-1.1.4.10` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.2` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.3` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.4` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.5` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.6` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 | `WBS-1.1.4.7` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
-| `WBS-1.1.4.8` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
-| `WBS-1.1.4.9` | `ITER-C-04` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.5` | `ITER-C-05` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.5.1` | `ITER-C-05` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.5.2` | `ITER-C-05` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
+| `WBS-1.1.5.3` | `ITER-C-05` | derived (`wbs-iteration-field`) | active | `.specify/traceability/derived.yaml` |
 
 ## evidences (9)
 
@@ -54,9 +55,9 @@ Inverses are derived at load time and never stored, so each edge appears once, i
 |---|---|---|---|---|
 | `WBS-1.1.2.6` | `NON-FR-DOCS-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `WBS-1.1.2.7` | `NON-FR-DIST-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
-| `WBS-1.1.4.10` | `NON-FR-CI-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
-| `WBS-1.1.4.10` | `NON-FR-CI-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
-| `WBS-1.1.4.9` | `REQ-GATE-0009` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `WBS-1.1.5.2` | `REQ-GATE-0009` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `WBS-1.1.5.3` | `NON-FR-CI-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
+| `WBS-1.1.5.3` | `NON-FR-CI-0002` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/approve_edge.py` | `NON-FR-CORE-0011` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/approve_edge.py` | `REQ-APV-0001` | asserted | active | `.specify/traceability/traceability.yaml` |
 | `extensions/openup/scripts/python/audit.py` | `REQ-AUDIT-0001` | asserted | active | `.specify/traceability/traceability.yaml` |

@@ -20,7 +20,7 @@
 
 | Provenance | Edges | Share | What it is worth |
 |---|---|---|---|
-| derived, reproduced | 33 | 17% | A rule re-ran and produced it (TRC-010) |
+| derived, reproduced | 34 | 17% | A rule re-ran and produced it (TRC-010) |
 | derived, unreproduced | 0 | 0% | Names a rule that is not implemented — **not evidence** |
 | approved, current | 0 | 0% | Signed off, and still matching what was signed (TRC-013) |
 | approved, stale | 0 | 0% | Approved for content that has since changed — **not evidence** |

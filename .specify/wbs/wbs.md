@@ -43,11 +43,12 @@
         implements `NON-FR-CORE-0011`, `NON-FR-CORE-0012`
       - **`WBS-1.1.4.7`** Read one graph in a gate and in the audit — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
         implements `NON-FR-CORE-0001`
-      - **`WBS-1.1.4.8`** List the perimeter from git — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+    - **`WBS-1.1.5`** ITER-C-05 — An evaluator outside the author's reach — *L3 Iteration* · structural · maintainer · ITER-C-05 · in-progress
+      - **`WBS-1.1.5.1`** List the perimeter from git — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
         implements `NON-FR-CORE-0013`
-      - **`WBS-1.1.4.9`** List the paths that decide a verdict — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+      - **`WBS-1.1.5.2`** List the paths that decide a verdict — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
         implements `REQ-GATE-0009`
-      - **`WBS-1.1.4.10`** Evaluate a change outside the author's machine — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+      - **`WBS-1.1.5.3`** Evaluate a change outside the author's machine — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
         implements `NON-FR-CI-0001`, `NON-FR-CI-0002`, `REQ-GATE-0010`, `REQ-GATE-0011`, `NON-FR-CORE-0014`
 
 ## Declared early termination (semantic policy)
@@ -62,12 +63,12 @@
 - `WBS-1.1.2.7` — One decision with one owner. Decomposing a licence change into steps would imply the steps could be taken separately, and a half-applied relicense is the failure mode.
 - `WBS-1.1.3.1` — One decision with two candidate implementations, neither chosen. Decomposing before the choice would bake in an answer that has not been argued.
 - `WBS-1.1.4.1` — The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them here would go stale.
-- `WBS-1.1.4.10` — The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here would go stale.
 - `WBS-1.1.4.2` — The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here would go stale.
 - `WBS-1.1.4.3` — The steps are in .claude/plans/production-readiness.md under PR-17. A copy of them here would go stale.
 - `WBS-1.1.4.4` — The steps are in .claude/plans/production-readiness.md under PR-03. A copy of them here would go stale.
 - `WBS-1.1.4.5` — The steps are in .claude/plans/production-readiness.md under PR-08. A copy of them here would go stale.
 - `WBS-1.1.4.6` — The steps are in .claude/plans/production-readiness.md under PR-13. A copy of them here would go stale.
 - `WBS-1.1.4.7` — The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here would go stale.
-- `WBS-1.1.4.8` — The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here would go stale.
-- `WBS-1.1.4.9` — The steps are in .claude/plans/production-readiness.md under PR-19. A copy of them here would go stale.
+- `WBS-1.1.5.1` — The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here would go stale.
+- `WBS-1.1.5.2` — The steps are in .claude/plans/production-readiness.md under PR-19. A copy of them here would go stale.
+- `WBS-1.1.5.3` — The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here would go stale.

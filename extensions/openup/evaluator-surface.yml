@@ -59,6 +59,9 @@ classes:
   - id: evaluator-code
     protected: true
     decides: what a violation is
+    # evaluation_tree.py takes the engine's Python source, extensions/openup/scripts/python/**/*.py,
+    # from the change all the same (REQ-GATE-0011). The evaluator runs from outside the tree, so
+    # there those files are data that the audit traces.
     paths:
       - ".specify/extensions/openup/*"
       - "extensions/openup/*"
@@ -116,7 +119,8 @@ classes:
 
   - id: instructions
     protected: true
-    decides: what an agent is told; no gate reads these
+    decides: what an agent is told. No gate condition reads these, but the audit checks the ids
+      that a context map names (CTX-002) and that an AGENTS.md is there (CTX-003)
     paths:
       - "AGENTS.md"
       - "*/AGENTS.md"

@@ -513,7 +513,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             1,088 tests + fixtures
+tests/                             1,102 tests + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -564,7 +564,7 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 1068 passed, 20 skipped
+.venv-core/bin/python -m pytest tests/ -q   # 1081 passed, 1 failed, 20 skipped
 ```
 
 The 20 skips are the engine tests: the engine-validation tests, the engine scenarios and the check
@@ -574,8 +574,12 @@ them, use a second environment that has spec-kit:
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 1088 passed
+.venv/bin/python -m pytest tests/ -q        # 1101 passed, 1 failed
 ```
+
+The one failure is `test_catalog_digests_match_a_fresh_build`, in both environments. The
+manifests of openup 0.1.2 and of the four workflows changed after their catalog digests were
+published. The test fails until a release raises those versions and rebuilds the catalog.
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
 property tests fail to import, because a run that quietly skipped them would look like a run in
@@ -621,7 +625,7 @@ engine would be worse than an honest skip.
 | `test_bootstrap.py` | The helper that writes a file whole, with a failure injected at each step, a real interrupt and a real kill, and the reader of the version |
 | `test_atomic_commands.py` | Every command that writes a file leaves it as it was when interrupted, and no script writes a file another way |
 | `test_evaluator_surface.py` | Every file the gates open and every path they name is in the list of paths that decide a verdict, and an unlisted path is protected |
-| `test_evaluation_tree.py` | A change is evaluated on its own writable paths and the target branch's everything else |
+| `test_evaluation_tree.py` | A change is evaluated on its own writable paths and engine source, and the target branch's everything else |
 | `test_git_settings.py` | No user, machine or environment setting changes what git tells the evaluator |
 | `test_ci_workflows.py` | The workflows' own steps judge a change that rewrites the evaluator with the target branch's |
 | `test_version_flag.py` | Every command prints the version and exits 0 on `--version`, without its other arguments, writing nothing, and with PyYAML missing |

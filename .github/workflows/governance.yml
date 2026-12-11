@@ -1,11 +1,13 @@
 # Evaluates a change with the evaluator of the branch it targets (NON-FR-CI-0001, NON-FR-CI-0002).
 #
 # The change is data. No step runs a file that comes from it: the commands below are all under
-# base/ or outside the checkout, and the change is only parsed.
+# base/ or outside the checkout, and the change is only parsed. That includes the engine's Python
+# source, which the tree takes from the change (REQ-GATE-0011).
 #
 # LIMIT. For a pull_request event, GitHub takes THIS FILE from the change. A change can therefore
-# edit the workflow itself. Only a repository rule closes that: require a code-owner review for
-# .github/. The workflow cannot turn that rule on.
+# edit the workflow itself, and this file cannot prevent that. A person must read each change to
+# .github/ before it merges. A code-owner review makes that a rule only when a second person can
+# give it, because GitHub does not let the author of a pull request approve it.
 name: governance
 
 on:
@@ -49,7 +51,7 @@ jobs:
       - name: Stop when the target branch has no evaluator yet
         run: |
           test -f base/extensions/openup/scripts/python/evaluation_tree.py || {
-            echo "The target branch has no evaluation_tree.py. A person decides this merge."
+            echo "The target branch has no tree builder yet. A person decides this merge."
             exit 2
           }
 

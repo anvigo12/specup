@@ -1497,16 +1497,30 @@ python3 <base>/.specify/extensions/openup/scripts/python/evaluation_tree.py \
   --root <change> --base <target commit> --head <change commit> --tree <new directory>
 ```
 
-The evaluation of a change takes from that change only the paths that are not protected. Every protected path comes from the target commit, and the
-classes are decided by the target commit's configuration and registry. The command stops with
-exit `2` on a submodule that differs and on a symbolic link that the change adds or edits. Run
-the copy of the script that belongs to the target branch, then run the gate or the audit from that
-same copy on the new tree.
+The evaluation of a change takes from that change only the paths that are not protected and the engine's Python source files. Every
+other protected path comes from the target commit. The target commit's configuration and registry
+decide the classes. The command stops with exit `2` when a submodule or a symbolic link differs. It
+also stops when a change would replace a protected file or directory.
+
+Run the copy of the script that belongs to the target branch. Run the gate or the audit from that
+same copy, on the new tree. Do not run a file of the new tree.
+
+The engine's Python source files are `extensions/openup/scripts/python/**/*.py`, and only a
+repository that develops SpecUP has them. There the engine is the work under review, so the audit
+traces it as the change wrote it. The evaluator runs from outside the tree, so those files are
+only read. An installed engine under `.specify/` stays protected.
 
 Continuous integration evaluates each change to the main branch on a machine that the author does not control. The evaluator for a change comes from the branch that the change targets. In this repository
-`.github/workflows/governance.yml` does both. Two settings are yours, because a file cannot make
-them: require the `ci` and `governance` checks on the main branch, and require a code-owner review
-for `.github/`, since GitHub runs the workflow file that the change itself holds.
+`.github/workflows/governance.yml` does both. Two rules are yours, because a file cannot make
+them:
+
+- Require the `ci` and `governance` checks on the main branch.
+- Have a person read each change to `.github/` before it merges. GitHub runs the workflow file
+  that the change itself holds.
+
+A code-owner review for `.github/` makes the second rule, when a code owner is not the author of
+the pull request. GitHub does not let the author of a pull request approve it. So when one person
+writes every pull request and is the only code owner, nothing enforces the rule.
 
 Evidence records are protected, so a record that a change brings is not read. Until a CI job
 writes them, a change inside the perimeter fails the conditions that score evidence.

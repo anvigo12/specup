@@ -25,7 +25,9 @@
 | Gate verdict | **FAIL**, on `acceptance_scenarios_passing` |
 
 Two earlier iterations exist in the graph: `ITER-C-01` (0.1.1, released) and `ITER-C-03`
-(0.1.3, planned and almost entirely undecomposed). Inception and Elaboration are absent
+(0.1.3, planned and almost entirely undecomposed). Two more hold the production-readiness
+work and are named for their scope: `ITER-C-04`, verdicts you can trust, and `ITER-C-05`, an
+evaluator outside the author's reach. Inception and Elaboration are absent
 because they happened before this tree existed, and reconstructing them now would be
 archaeology.
 
