@@ -1053,7 +1053,7 @@ computing coverage over nothing.
 
 ## 6. Check reference
 
-83 named checks across fourteen validators, plus `GATE-000`. Every one is listed here with what
+83 named checks across 14 scripts, plus `GATE-000`. Every one is listed here with what
 it checks, why it exists, and what to do when it fires. One more id, `CFG-001`, is not a check in
 a verdict. It ends a run before any check runs, and it is described at the end of this section.
 
@@ -1667,6 +1667,7 @@ Every git command of the evaluator ignores the user and system git settings. It 
 | `critical_contracts_defined` | ≥1 `CONTRACT-*` is registered and its declared `source` file exists. **The OpenAPI/AsyncAPI document itself is never parsed** |
 | `security_review_complete` | `.specify/evidence/security-review.json` exists, conforms to the evidence schema, is current for the perimeter, and its `status` is `passed` |
 | `wbs_valid` | `validate_wbs.py` reports no FAIL |
+| `human_approvals_witnessed` | `APV-000` **and** `APV-003` pass: the approval matrix names somebody, and nobody approved under a name that it does not record. It does not need a signature |
 | `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `GATE-INITIAL_OPERATIONAL_CAPABILITY` — Construction
@@ -1695,6 +1696,7 @@ Every git command of the evaluator ignores the user and system git settings. It 
 | `no_open_high_risks` | No risk at or above the high threshold is still open |
 | `traceability_final` | `validate_trace.py` reports no FAIL **and** ≥50% of edges are independently verifiable |
 | `security_validation_passed` | `.specify/evidence/security-validation.json` exists, conforms to the evidence schema, is current for the perimeter, passed, with zero critical findings |
+| `human_approvals_witnessed` | `APV-000` **and** `APV-003` pass: the approval matrix names somebody, and nobody approved under a name that it does not record. It does not need a signature |
 | `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `traceability_final` deserves its own paragraph
@@ -2239,6 +2241,20 @@ Every setting below is read by something. Nothing in this file is decorative.
 | Key | Default | Notes |
 |---|---|---|
 | `stores[]` | `.specify/traceability/requirements.yaml`, `specs/*/artifacts.yaml` | Per-feature registries merge into the same graph. An artifact defined in one feature is visible to all — the graph is one graph |
+
+### `approvals`
+
+| Key | Default | Read by | Change it when |
+|---|---|---|---|
+| `allowed_signers` | `.specify/governance/allowed-signers` | `APV-002` | You keep the trust root somewhere else. It must be a tracked file |
+| `require_witness_at_or_above` | `null` | `APV-005` | Your approvals carry signed commits. Set `BASELINED`, as a decision |
+
+### `docs`
+
+| Key | Default | Read by | Change it when |
+|---|---|---|---|
+| `enforce[]` | empty | `DOC-001`, `DOC-003`, `DOC-004` | A check that warns has nothing left to report, and must stay that way |
+| `max_docstring_lines` | `40` | `DOC-006` | Rarely — a longer docstring carries an argument that belongs in an ADR |
 
 ### `traceability`
 

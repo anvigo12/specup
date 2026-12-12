@@ -802,16 +802,10 @@ artifacts:
       - document: "docs/guide/using-specup.md"
         clause: "§6, the check reference"
         value: "every check id, its severity, and what it does and does not verify"
-    # THE ONE REQUIREMENT HERE THAT NOTHING VERIFIES, AND IT IS LEFT THAT WAY ON PURPOSE.
-    #
-    # It is implemented — by WBS-1.1.2.6, the release sweep, which is a person reading both
-    # sides. It is not verified: no test compares the manual with the code, so TRC-006 reports
-    # 17 of 18 requirements verified and `requirements_traceable` fails on this one.
-    #
-    # The cheap repair is to delete this requirement, and the graph would then report 100%
-    # verification over a project whose documentation has drifted four times in two releases.
-    # The obligation is real whether or not it is registered; registering it is what makes the
-    # gap appear in a number instead of in a memory. RISK-0002 is the same fact as a risk.
+    # Until 0.1.3 nothing verified this one, and TRC-006 said so. A person read both sides
+    # before each release (WBS-1.1.2.6). UNIT-DOC-0002 now compares the names in both directions,
+    # and it found two gate tables and two configuration sections that were not complete.
+    # It does not read a sentence, so RISK-0002 stays open.
 
   - id: NON-FR-DIST-0001
     type: non-functional-requirement
@@ -863,42 +857,49 @@ artifacts:
 
   - id: UNIT-CORE-0001
     type: unit-test
-    title: "Validator behaviour over a mutated good fixture (99 tests)"
+    title: "Validator behaviour over a mutated good fixture"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_validators.py
 
   - id: UNIT-DRV-0001
     type: unit-test
-    title: "Derivation rules and the derived store (25 tests)"
+    title: "Derivation rules and the derived store"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_derivers.py
 
   - id: UNIT-APV-0001
     type: unit-test
-    title: "Approval verification against a real signed commit (57 tests)"
+    title: "Approval verification against a real signed commit"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_approvals.py
 
   - id: UNIT-DOC-0001
     type: unit-test
-    title: "The docstring contract, DOC-000 to DOC-006 (33 tests)"
+    title: "The docstring contract, DOC-000 to DOC-006"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_docs.py
 
+  - id: UNIT-DOC-0002
+    type: unit-test
+    title: "The operating manual and the code name the same checks, commands, gate conditions and settings"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_manual.py
+
   - id: UNIT-INIT-0001
     type: unit-test
-    title: "Scaffolding and view generation over a populated tree (8 tests)"
+    title: "Scaffolding and view generation over a populated tree"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_init.py
 
   - id: UNIT-LIC-0001
     type: unit-test
-    title: "Manifest licence fields against the licence on disk (10 tests)"
+    title: "Manifest licence fields against the licence on disk"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_license.py
@@ -913,14 +914,14 @@ artifacts:
   # fails all three, and removing the shape checks in `_records()` fails the first.
   - id: UNIT-CORE-0002
     type: unit-test
-    title: "Exit-code contract: a failure to evaluate exits 2, for every command (37 tests)"
+    title: "Exit-code contract: a failure to evaluate exits 2, for every command"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_exit_contract.py
 
   - id: UNIT-CORE-0003
     type: unit-test
-    title: "Exit-code contract over generated damage to the good fixture (7 tests)"
+    title: "Exit-code contract over generated damage to the good fixture"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_exit_contract_properties.py
@@ -929,7 +930,7 @@ artifacts:
 
   - id: INTG-CORE-0001
     type: integration-test
-    title: "What a gate verdict, an override and an overlay do to a run under the Spec Kit engine (11 tests)"
+    title: "What a gate verdict, an override and an overlay do to a run under the Spec Kit engine"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_engine_scenarios.py
@@ -940,28 +941,28 @@ artifacts:
 
   - id: UNIT-GATE-0001
     type: unit-test
-    title: "The override record, and the override step of the four workflows (24 tests)"
+    title: "The override record, and the override step of the four workflows"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_record_override.py
 
   - id: UNIT-GATE-0002
     type: unit-test
-    title: "The enforcement check on installed workflows and their overlays (81 tests)"
+    title: "The enforcement check on installed workflows and their overlays"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_validate_workflows.py
 
   - id: UNIT-GATE-0003
     type: unit-test
-    title: "A gate that has no conditions fails (19 tests)"
+    title: "A gate that has no conditions fails"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_evaluate_gate.py
 
   - id: UNIT-CORE-0004
     type: unit-test
-    title: "No machine-local file changes the configuration or a verdict (28 tests)"
+    title: "No machine-local file changes the configuration or a verdict"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_openup_model.py
@@ -970,21 +971,21 @@ artifacts:
 
   - id: UNIT-GATE-0004
     type: unit-test
-    title: "The evidence schema, the freshness check, and the three conditions that read them (89 tests)"
+    title: "The evidence schema, the freshness check, and the three conditions that read them"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_validate_evidence.py
 
   - id: UNIT-CORE-0005
     type: unit-test
-    title: "The envelope on every verdict (42 tests)"
+    title: "The envelope on every verdict"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_verdict_envelope.py
 
   - id: UNIT-CORE-0006
     type: unit-test
-    title: "An unknown configuration key ends every command that reads the configuration (44 tests)"
+    title: "An unknown configuration key ends every command that reads the configuration"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_config_schema.py
@@ -995,7 +996,7 @@ artifacts:
 
   - id: UNIT-TRACE-0001
     type: unit-test
-    title: "An artifact entry that does not conform to the artifact schema fails ART-000 (23 tests)"
+    title: "An artifact entry that does not conform to the artifact schema fails ART-000"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_validate_trace.py
@@ -1004,7 +1005,7 @@ artifacts:
 
   - id: UNIT-CORE-0007
     type: unit-test
-    title: "The helper that writes a file whole, and the reader of the version (37 tests)"
+    title: "The helper that writes a file whole, and the reader of the version"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_bootstrap.py
@@ -1013,7 +1014,7 @@ artifacts:
 
   - id: UNIT-CORE-0008
     type: unit-test
-    title: "Every command that writes a file leaves it whole when interrupted (35 tests)"
+    title: "Every command that writes a file leaves it whole when interrupted"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_atomic_commands.py
@@ -1030,7 +1031,7 @@ artifacts:
     # that the list does not name. The same flag is run with PyYAML blocked.
   - id: UNIT-CORE-0010
     type: unit-test
-    title: "A gate and the audit build the graph once, and a validator given a graph builds none (4 tests)"
+    title: "A gate and the audit build the graph once, and a validator given a graph builds none"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_single_graph_load.py
@@ -1039,7 +1040,7 @@ artifacts:
 
   - id: UNIT-CORE-0011
     type: unit-test
-    title: "The perimeter listed by git holds the files a walk holds, and no local setting takes one out (14 tests)"
+    title: "The perimeter listed by git holds the files a walk holds, and no local setting takes one out"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_perimeter_listing.py
@@ -1048,14 +1049,14 @@ artifacts:
 
   - id: UNIT-GATE-0005
     type: unit-test
-    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface, and an unlisted path is protected (56 tests)"
+    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface, and an unlisted path is protected"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_evaluator_surface.py
     # One of the tests needs specify-cli and installs a real project. It skips without it.
   - id: UNIT-GATE-0006
     type: unit-test
-    title: "The tree a change is evaluated on holds the target branch's version of every protected path and the change's engine source (37 tests)"
+    title: "The tree a change is evaluated on holds the target branch's version of every protected path and the change's engine source"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_evaluation_tree.py
@@ -1070,7 +1071,7 @@ artifacts:
 
   - id: UNIT-CORE-0012
     type: unit-test
-    title: "No user, machine or environment setting changes what git tells the evaluator (7 tests)"
+    title: "No user, machine or environment setting changes what git tells the evaluator"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_git_settings.py

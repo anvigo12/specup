@@ -73,7 +73,8 @@ risks:
       digests, and `tests/test_extension_manifest.py`, which compares declared files with the
       files on disk — neither reads a sentence. A check renamed in code and not in the manual
       leaves a reader running a command that does not exist, and the 0.1.2 sweep found four
-      such drifts by hand.
+      such drifts by hand. Since 0.1.3 `tests/test_manual.py` compares the names, the counts and
+      the defaults in both directions. It does not read a sentence either.
     category: operational
     probability: 0.6
     impact: 0.5

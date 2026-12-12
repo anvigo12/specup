@@ -547,8 +547,10 @@ edges:
     to: REQ-INIT-0001
     provenance: asserted
 
-  # NON-FR-DOCS-0001 has no verifier and no edge here says otherwise. TRC-006 reports 17 of
-  # 18, and the missing one is the requirement that the documentation matches the code.
+  - from: UNIT-DOC-0002
+    relation: verifies
+    to: NON-FR-DOCS-0001
+    provenance: asserted
 
   # -- risk -----------------------------------------------------------------------------
 
@@ -613,8 +615,8 @@ edges:
   #
   # Three edges for one decision. The `implements` edge is the one that makes the licence an
   # obligation rather than a file, and the `verifies` edge is the one that stops it being an
-  # obligation nobody checks — which is the shape NON-FR-DOCS-0001 is still missing, and the
-  # difference between the two is visible in TRC-006 rather than in anyone's assurance.
+  # obligation nobody checks. TRC-006 shows the difference between the two, and not anyone's
+  # assurance.
 
   - from: WBS-1.1.2.7
     relation: implements
@@ -855,6 +857,10 @@ edges:
   - from: WBS-1.1.5.4
     relation: implements
     to: REQ-APV-0001
+    provenance: asserted
+  - from: WBS-1.1.5.6
+    relation: implements
+    to: NON-FR-DOCS-0001
     provenance: asserted
   - from: WBS-1.1.5.5
     relation: implements

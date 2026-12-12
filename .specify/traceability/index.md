@@ -24,7 +24,8 @@
 > edges. Re-run on 2026-12-11 after three nodes moved to ITER-C-05, which added an iteration, one
 > node and one edge. Re-run on 2026-12-11 after WBS-1.1.5.4, which added one node and two edges.
 > Re-run on 2026-12-12 after PR-18, which added two requirements, one node, one module, one test
-> artifact and eight edges.
+> artifact and eight edges. Re-run on 2026-12-12 after PR-16, which added one node, one test
+> artifact and three edges, and gave `NON-FR-DOCS-0001` a verifier.
 >
 > **Checked by** — `CTX-002` fails an id here that resolves to nothing. **Nothing checks what
 > this map leaves out**, and nothing checks that the commentary matches the run.
@@ -47,13 +48,13 @@ python3 extensions/openup/scripts/python/audit.py
 
 | Metric | Value | What it means here |
 |---|---|---|
-| `edges` | 210 | 43 `refines`, 62 `implements`, 58 `verifies`, 1 `mitigates`, 9 `evidences`, 11 `tests`, 26 `belongs-to` |
+| `edges` | 213 | 43 `refines`, 63 `implements`, 59 `verifies`, 1 `mitigates`, 9 `evidences`, 11 `tests`, 27 `belongs-to` |
 | `perimeter_files` | 24 | the Python modules under `extensions/openup/scripts/python/` |
 | `forward_coverage` | 100% | every requirement reaches an implementer |
 | `backward_coverage` | 100% | every in-perimeter file reaches a requirement |
-| `verification_coverage` | **98%** | 45 of 46 — `NON-FR-DOCS-0001` has no verifier |
+| `verification_coverage` | 100% | 46 of 46 requirements have a verifier, and each `verifies` edge is `asserted` |
 | `orphans` | 0 | |
-| `derived_verified` | 37 | reproduced from the filesystem this run |
+| `derived_verified` | 38 | reproduced from the filesystem this run |
 | `asserted_share` | **82%** | one person's judgement, unchecked |
 | `approved_verified` | 0 | nothing is signed; see `RISK-0001` |
 
@@ -65,9 +66,9 @@ the edges. `existing-project.md` says an existing project reporting 100% on day 
 been governed; it has been decorated" — the defence against that reading is not a lower
 number, it is this one printed beside it.
 
-Thirty-seven derived edges come from two rules:
+Thirty-eight derived edges come from two rules:
 
-- `wbs-iteration-field` — 26 `belongs-to` edges, one per WBS node carrying an `iteration:`.
+- `wbs-iteration-field` — 27 `belongs-to` edges, one per WBS node carrying an `iteration:`.
   A restatement of a field, which is exactly why it is derivable.
 - `test-file-naming-convention` — **11** edges. `UNIT-DRV-0001 --tests--> derivers.py` exists
   by coincidence: `tests/test_derivers.py` was named after its module. `UNIT-GATE-0001
@@ -78,7 +79,7 @@ Thirty-seven derived edges come from two rules:
   `UNIT-GATE-0006 --tests--> evaluation_tree.py` and `UNIT-GATE-0007 --tests--> validate_change.py`
   exist because their test files were named after
   the module on purpose. Those are the only eleven test files here whose names match the module
-  they exercise. The rule reports the other sixteen by name:
+  they exercise. The rule reports the other seventeen by name:
 
   ```
   INTG-CORE-0001: no in-perimeter file named 'engine_scenarios.py'            for tests/test_engine_scenarios.py
@@ -95,6 +96,7 @@ Thirty-seven derived edges come from two rules:
   UNIT-CORE-0011: no in-perimeter file named 'perimeter_listing.py'           for tests/test_perimeter_listing.py
   UNIT-CORE-0012: no in-perimeter file named 'git_settings.py'                for tests/test_git_settings.py
   UNIT-DOC-0001:  no in-perimeter file named 'docs.py'                        for tests/test_docs.py
+  UNIT-DOC-0002:  no in-perimeter file named 'manual.py'                      for tests/test_manual.py
   UNIT-INIT-0001: no in-perimeter file named 'init.py'                        for tests/test_init.py
   UNIT-LIC-0001:  no in-perimeter file named 'license.py'                     for tests/test_license.py
   ```
@@ -108,15 +110,16 @@ is a defensible naming choice and it costs the project its own machine-checkable
 `RISK-0003` records it; `WBS-1.1.3.1` is the work; the ADR has not been written, and the two
 candidate fixes are not equivalent.
 
-## The one requirement nothing verifies
+## The requirement that nothing verified until 0.1.3
 
 `NON-FR-DOCS-0001` — every check named in the manual exists in the code, and the reverse.
-It is implemented by `WBS-1.1.2.6`, which is a person reading both sides at release time, and
-verified by nothing. `TRC-006` fails on it and the audit's final gate fails with it.
+Until 0.1.3 a person read both sides at release time (`WBS-1.1.2.6`), and `TRC-006` failed on the
+requirement. `UNIT-DOC-0002` now compares the two in both directions. On its first run it found
+two gate tables that left out a condition, and two sections of the configuration reference that
+did not exist.
 
-Deleting it would report 100% verification over a project whose documentation drifted four
-times in two releases. The obligation exists either way; registering it is what turns a
-memory into a number. `RISK-0002` is the same fact.
+It compares names, counts and defaults. It does not read a sentence, so a wrong description of the
+right check still passes. `RISK-0002` stays open for that reason.
 
 ## What the Construction gate fails on
 
@@ -192,7 +195,7 @@ it buys no verification at all.
   `UNIT-GATE-0001`, `UNIT-GATE-0002`, `UNIT-GATE-0003`, `UNIT-CORE-0004`, `UNIT-GATE-0004`,
   `UNIT-CORE-0005`, `UNIT-CORE-0006`, `UNIT-TRACE-0001`, `UNIT-CORE-0007`, `UNIT-CORE-0008`,
   `UNIT-CORE-0009`, `UNIT-CORE-0010`, `UNIT-CORE-0011`, `UNIT-GATE-0005`, `UNIT-GATE-0006`, `UNIT-CORE-0012`,
-  `UNIT-CI-0001`, `UNIT-GATE-0007`
+  `UNIT-CI-0001`, `UNIT-GATE-0007`, `UNIT-DOC-0002`
 - Evidence: `EVID-0001` to `EVID-0009` — the last two are the runtime research documents,
   `EVID-0008` the component reading and `EVID-0009` the runtime shape synthesised from it
 - Iterations: `ITER-C-01`, `ITER-C-02`, `ITER-C-03`, `ITER-C-04`, `ITER-C-05`

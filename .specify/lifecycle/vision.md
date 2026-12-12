@@ -72,7 +72,6 @@ Three failures, stated so they can be looked for rather than argued about later.
 
 ## Where SpecUP itself stands against this
 
-Its own audit fails, in `CONSTRUCTION`, on `acceptance_scenarios_passing` and a verification
-coverage of 94%, and 84% of its own graph is `asserted`. Those numbers are in
-`.specify/traceability/index.md` rather than in a summary, and they are not being repaired to
-make this document read better.
+Its own audit fails, in `CONSTRUCTION`, on `acceptance_scenarios_passing`, and most of its own
+graph is `asserted`. The numbers are in `.specify/traceability/index.md` rather than in a summary,
+and they are not being repaired to make this document read better.

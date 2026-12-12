@@ -202,7 +202,7 @@ anti-bloat rule; the default `semantic` policy lets a leaf terminate early when 
 
 ## Validators
 
-Twenty CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
+20 CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
 could-not-evaluate. That dual contract is what lets one script serve both an agent and a
 workflow step. Each prints its SpecUP version and exits `0` on `--version`, and each writes a
 file whole or not at all, so an interrupt cannot leave half of one.
@@ -504,7 +504,7 @@ specup.md                          the original design document (unchanged)
 extensions/openup/
   extension.yml                    manifest: 9 commands, 18 templates, 24 scripts
   schemas/                         ID-GRAMMAR.md + 6 JSON Schemas
-  scripts/python/                  the validators (~4,800 lines)
+  scripts/python/                  the validators
   templates/                       starter WBS, risk, traceability, vision, index,
                                    architecture + MADR ADR, the three binding standards,
                                    6 capability contracts
@@ -717,12 +717,12 @@ evidence fails two.
   existence proof that the process terminates, and nothing more. The figures are in
   `.specify/traceability/index.md`.
 - **SpecUP's own audit fails, and the numbers are not flattering.** Backward coverage is 100%
-  over a perimeter its author chose, and **84% of its graph is `asserted`** — one person's
-  judgement, which no check can confirm. Its own `test-file-naming-convention` rule reproduces
-  six of its edges and reports nine test files it cannot match, because SpecUP names most
-  test files after the behaviour under test rather than after the module. `RISK-0003` records
-  that; the Construction gate fails on `acceptance_scenarios_passing`, and it is not being
-  repaired by hand.
+  over a perimeter its author chose, and **most of its graph is `asserted`** — one person's
+  judgement, which no check can confirm. Its own `test-file-naming-convention` rule matches few
+  of its test files, because SpecUP names most of them after the behaviour under test rather
+  than after the module. `RISK-0003` records that, and
+  [`.specify/traceability/index.md`](.specify/traceability/index.md) has the numbers. The
+  Construction gate fails on `acceptance_scenarios_passing`, and it is not being repaired by hand.
 
 ## License
 

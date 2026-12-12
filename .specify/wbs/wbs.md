@@ -54,6 +54,8 @@
         implements `REQ-APV-0001`
       - **`WBS-1.1.5.5`** Report what a change does to the governance state — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
         implements `REQ-GATE-0012`, `REQ-APV-0002`
+      - **`WBS-1.1.5.6`** Compare the operating manual with the code in a test — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `NON-FR-DOCS-0001`
 
 ## Declared early termination (semantic policy)
 
@@ -78,3 +80,4 @@
 - `WBS-1.1.5.3` — The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here would go stale.
 - `WBS-1.1.5.4` — One module, validate_approvals.py, and its tests. The work has no smaller part that a person would schedule on its own.
 - `WBS-1.1.5.5` — The steps are in .claude/plans/production-readiness.md under PR-18. A copy of them here would go stale.
+- `WBS-1.1.5.6` — The steps are in .claude/plans/production-readiness.md under PR-16. A copy of them here would go stale.
