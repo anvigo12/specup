@@ -74,3 +74,22 @@ def test_a_validator_given_a_graph_builds_none(project, graph_builds):
     Args.loaded = loaded
     validate_wbs.validate(Args())
     assert graph_builds == []
+
+
+@pytest.mark.parametrize("module, arguments", [
+    (evaluate_gate, ["--gate", "GATE-INITIAL_OPERATIONAL_CAPABILITY"]), (audit, [])])
+def test_the_perimeter_is_listed_once(project, monkeypatch, capsys, module, arguments):
+    """Three validators ask for it. Two answers could differ when a file appears between them."""
+    listings: list[int] = []
+    original = openup_model.Graph._git_listing
+    monkeypatch.setattr(openup_model.Graph, "_git_listing",
+                        lambda self: listings.append(1) or original(self))
+    monkeypatch.setattr(sys, "argv", [module.__file__, "--root", str(project.root), *arguments])
+    module.main()
+    assert len(listings) == 1
+
+
+def test_a_caller_cannot_edit_the_listed_perimeter(project):
+    graph, _ = openup_model.load_graph(str(project.root))
+    graph.perimeter_files().clear()
+    assert graph.perimeter_files()

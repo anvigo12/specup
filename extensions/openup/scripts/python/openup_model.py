@@ -31,8 +31,10 @@ Every command accepts `--version`, which prints the SpecUP version and exits 0
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import fnmatch
+import functools
 import glob
 import hashlib
 import json
@@ -336,6 +338,23 @@ def run(main_fn, parser: argparse.ArgumentParser) -> int:
         lambda: emit(main_fn(args), args.json, getattr(args, "out", None),
                      getattr(args, "root", None)),
         args, parser.prog)
+
+
+def write_then_report(write: Callable[[Any], int], report: Callable[[Any], Verdict],
+                      parser: argparse.ArgumentParser) -> int:
+    """Write the files, then give a verdict on them when `--json` or `--out` asks for one.
+
+    What `write` prints goes to stderr with `--json`, so stdout holds the verdict and nothing else.
+    With neither flag the exit code is the write's, and nothing is judged.
+    """
+    args = parser.parse_args()
+
+    def work() -> int:
+        with contextlib.redirect_stdout(sys.stderr if args.json else sys.stdout):
+            return write(args)
+
+    code = guarded(work, args, parser.prog)
+    return code if code or not (args.json or args.out) else run(report, parser)
 
 
 # --------------------------------------------------------------------------
@@ -981,8 +1000,13 @@ class Graph:
         nested repository is one entry to git, so it is walked too. No ignore rule is applied: an
         ignore file can be local to one machine, and a local file must not change the perimeter
         (NON-FR-CORE-0004). Only the config's `exclude` patterns narrow it. Does NOT list anything
-        under a directory named `.git`, because git cannot commit it.
+        under a directory named `.git`, because git cannot commit it, and does NOT see a file that
+        appears after the first call: one graph is one snapshot (NON-FR-CORE-0001).
         """
+        return list(self._perimeter)
+
+    @functools.cached_property
+    def _perimeter(self) -> list[str]:
         listed = self._git_listing()
         if listed is None:
             files = self._walk(self.root)

@@ -49,6 +49,7 @@ COMMANDS = [
     ("validate_docs.py", ()), ("validate_workflows.py", ()), ("validate_evidence.py", ()),
     ("select_work.py", ()), ("derive_edges.py", ()), ("render_views.py", ()), ("audit.py", ()),
     ("evaluate_gate.py", ("--gate", ARCHITECTURE)),
+    ("derive_edges.py", ("--write",)), ("render_views.py", ("--write",)),
 ]
 
 
@@ -72,13 +73,24 @@ def envelope_of(project, script: str = "validate_wbs.py", *argv: str, env: dict 
 # --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("script, argv", COMMANDS, ids=[script for script, _ in COMMANDS])
+@pytest.mark.parametrize("script, argv", COMMANDS, ids=[" ".join([s, *a]) for s, a in COMMANDS])
 def test_every_verdict_carries_the_envelope_on_stdout_and_in_the_file(project, script, argv):
     code, payload, written = run_verdict(project.root, script, *argv)
 
     assert code in (0, 1), payload
     assert all(key in payload for key in ENVELOPE), sorted(payload)
     assert written == payload
+
+
+def test_a_write_gives_the_verdict_on_what_it_wrote(project):
+    """`--write --json` used to print text and to leave the `--out` file unwritten."""
+    (project.root / ".specify" / "wbs" / "wbs.md").write_text("a stale view\n")
+    assert run_verdict(project.root, "render_views.py")[0] == 1, "the control: the view is stale"
+
+    code, payload, _ = run_verdict(project.root, "render_views.py", "--write")
+
+    assert code == 0 and payload["status"] == "PASS"
+    assert run_verdict(project.root, "render_views.py")[0] == 0
 
 
 def test_the_scaffold_carries_the_envelope_on_stdout(project):

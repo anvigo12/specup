@@ -12,7 +12,7 @@
       "repository": "https://github.com/anvigo12/specup",
       "category": "process",
       "download_url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/openup-0.1.3.zip",
-      "sha256": "6c030be6680ab909bcd421e9ca9835c1184e579a00e7bc724962c050a885d618",
+      "sha256": "03ec42cf314c46df2bb9b76ab8dc0486f5f61bb35c09a158457cb0216dc89c19",
       "requires": {
         "speckit_version": ">=1.0.0,<2.0.0"
       },

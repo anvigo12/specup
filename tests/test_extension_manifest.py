@@ -8,6 +8,7 @@ slow and confusing way to find out.
 from __future__ import annotations
 
 import pathlib
+import sys
 import re
 
 import pytest
@@ -251,20 +252,12 @@ def test_python_dependencies_are_declared():
     import re
 
     requirements = (EXTENSION_DIR / "requirements.txt").read_text().lower()
-    stdlib_or_local = {
-        "__future__", "argparse", "ast", "base64", "contextlib", "dataclasses", "datetime",
-        "fnmatch", "glob", "hashlib", "tempfile",
-        "json", "os", "pathlib", "re", "shutil", "subprocess", "sys", "typing", "importlib",
-        "bootstrap", "openup_model", "validate_wbs", "validate_risk", "validate_trace",
-        "evaluate_gate", "audit", "select_work", "init_openup", "derivers", "derive_edges",
-        "approve_edge", "render_views", "impact", "validate_done", "validate_context",
-        "validate_approvals", "validate_docs", "validate_workflows", "validate_evidence",
-        "posixpath", "evaluator_surface", "evaluation_tree", "collections",
-    }
+    scripts = list((EXTENSION_DIR / "scripts" / "python").glob("*.py"))
+    stdlib_or_local = sys.stdlib_module_names | {script.stem for script in scripts}
     package_names = {"yaml": "pyyaml", "jsonschema": "jsonschema", "referencing": "referencing"}
 
     imported: set[str] = set()
-    for script in (EXTENSION_DIR / "scripts" / "python").glob("*.py"):
+    for script in scripts:
         for line in script.read_text().splitlines():
             match = re.match(r"\s*(?:from|import)\s+([a-z_][a-z0-9_]*)", line)
             if match and match.group(1) not in stdlib_or_local:

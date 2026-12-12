@@ -65,3 +65,7 @@ one line with a count. A script that reads that line must be updated.
 
 **`traceability_final` always reports the share of edges that can be checked.** Before 0.1.3 it was
 silent about that share while another traceability check failed. The verdict does not change.
+
+**`derive_edges.py --write` and `render_views.py --write` obey `--json` and `--out`.** They write,
+and then they give the verdict on what they wrote. Before 0.1.3 they printed text and left the
+`--out` file as it was.

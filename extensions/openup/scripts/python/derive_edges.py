@@ -20,7 +20,7 @@ import sys
 
 import derivers
 from bootstrap import atomic_write_text
-from openup_model import SKIP, Verdict, base_parser, guarded, load_graph, run
+from openup_model import SKIP, Verdict, base_parser, load_graph, run, write_then_report
 
 DEFAULT_STORE = ".specify/traceability/derived.yaml"
 
@@ -128,8 +128,7 @@ def main() -> int:
     parser.add_argument("--write", action="store_true",
                         help="regenerate the machine-owned derived store instead of reporting")
     if "--write" in sys.argv[1:]:
-        args = parser.parse_args()
-        return guarded(lambda: write_store(args), args, parser.prog)
+        return write_then_report(write_store, validate, parser)
     return run(validate, parser)
 
 

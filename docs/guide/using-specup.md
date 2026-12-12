@@ -128,7 +128,8 @@ short used to be kept on the next run. A command that is killed outright (`kill 
 up, and can leave a file named `.<name>.<pid>.<hex>.tmp` beside the target. The target is still
 whole. Delete the stray file.
 
-Script-specific flags: `--write` (`derive_edges`, `render_views`), `--gate`
+Script-specific flags: `--write` (`derive_edges`, `render_views`), which with `--json` or `--out`
+also gives the verdict on what it wrote, `--gate`
 (`evaluate_gate`), `--of` (`impact`), `--iteration` and `--ids-only` (`select_work`),
 `--program` (`init_openup`), the `--from/--relation/--to/--by` set on `approve_edge`, and the
 `--gate/--verdict/--run-id` set on `record_override`, which also requires `--out`.
