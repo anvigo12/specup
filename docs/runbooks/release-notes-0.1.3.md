@@ -1,16 +1,51 @@
-# SpecUP 0.1.3 — draft
+# SpecUP 0.1.3
 
-> **Draft.** This file is written as the changes land. It is not complete, and 0.1.3 is not
-> released. The section below is the part that changes what an existing project sees, and it
-> must be in the notes when 0.1.3 is published.
+> **Not released.** This text is complete for the changes on the branch. Remove this note when the
+> release is published.
 
-## Upgrading from 0.1.2: install and workflows
+0.1.2 could report a pass that nobody earned: a workflow went on after a gate that had crashed, an
+empty gate passed, and any file with the right key was evidence. This release closes those cases. It
+also gives you a check on what a change does, and an install that works on a current system.
 
-**Install the four workflows again. The 0.1.2 workflows can pass a gate that gave no verdict.**
+## Upgrade from 0.1.2
+
+Do these steps in this order. Commit your work first.
+
+1. **Install [`uv`](https://docs.astral.sh/uv/getting-started/installation/) 0.4.30 or later.**
+2. **Update the bundle in place.**
+
+   ```bash
+   specify bundle update specup
+   ```
+
+   Do not use `specify bundle remove specup` and then `install`, which the 0.1.2 notes gave. That
+   route replaces `.specify/extensions/openup/openup-config.yml` with the defaults, and it does not
+   say so: a threshold you set to `0.33` is `0.40` again. If you used it, get your file back with
+   `git checkout -- .specify/extensions/openup/openup-config.yml`.
+3. **Add `- enforcement_intact` to `conditions` of each of your four gates.** Your list replaces the
+   shipped one, so the update does not add the condition.
+4. **Change the old command in your own files.** The update does not edit a file that you wrote.
+
+   ```bash
+   git grep -lz 'python3 .specify/extensions/openup/scripts/python/' -- ':!.specify/extensions' |
+     xargs -0 perl -pi -e 's{python3 \.specify/extensions/openup/scripts/python/}{sh .specify/extensions/openup/run.sh }g'
+   ```
+5. **Write the generated documents again, and read the audit.**
+
+   ```bash
+   sh .specify/extensions/openup/run.sh render_views.py --write
+   sh .specify/extensions/openup/run.sh audit.py
+   ```
+
+A project that was green can be red after this. The sections below say why, for each check.
+
+## Install and workflows
+
+**The 0.1.2 workflows can pass a gate that gave no verdict. Step 2 replaces them.**
 They stop a run only on exit code `2`. When the gate command timed out, was killed, or was not
 found, the exit code was another number, and the run went on to `advance-phase`. The 0.1.3
-workflows stop on every code except `0` and `1`. Until you install them, `WFL-003` fails each gate
-and names the workflow file.
+workflows stop on every code except `0` and `1`. Until you have them, `WFL-003` fails each gate that
+has the condition `enforcement_intact`, and names the workflow file.
 
 **`WFL-003` compares the two conditions whole.** Before 0.1.3 it searched for a part of the text, so
 `exit_code == 10` and `exit_code == 1 and false` also passed.
@@ -19,9 +54,8 @@ and names the workflow file.
 later, and no `pip install`.** Every command is now
 `sh .specify/extensions/openup/run.sh <script>.py`. The launcher gives the script the packages that
 `uv.lock` names. It does not change the system Python, and it makes no virtual environment in the
-project. The first run needs the network. Change `python3 .specify/extensions/openup/scripts/python/`
-in your own pipelines, skills and `AGENTS.md` files: `init_openup.py` does not edit a file that
-exists. The old command still works when its Python has the packages.
+project. The first run needs the network. The old command still works when its Python has the
+packages.
 
 **`requirements.txt` is gone.** `pyproject.toml` and `uv.lock` in the extension replace it.
 
@@ -31,7 +65,44 @@ when the machine has none in the range.
 **The lowest Spec Kit is 1.0.6.** The manifests declared `>=1.0.0`, and nothing older than 1.0.6 was
 ever tested. CI now runs the suite on the lowest and the highest version in the range.
 
-## Upgrading from 0.1.2: approvals
+**A workflow stops when it cannot record an override.** The record now holds the verdict that the gate
+step wrote, the run and the time.
+
+**An overlay cannot remove the enforcement in silence.** `validate_workflows.py` is new, with
+`WFL-001` to `WFL-004`. The gate condition `enforcement_intact` runs it.
+
+**Every command takes `--version`, and writes each file whole or not at all.**
+
+## Exit codes and configuration
+
+**Every run that cannot be evaluated exits `2`.** Some failures, such as a configuration that is not
+valid YAML, ended with exit `1` before 0.1.3, and a workflow then offered `override`. Such a run also
+replaces the `--out` file with an ERROR record.
+
+**An unknown configuration key stops every command, with exit `2` and the id `CFG-001`.** A misspelt
+threshold used to be one that nothing read. The message lists the keys that are allowed there.
+
+**`openup-config.local.yml` is not read.** It could empty a gate on one machine with no change to a
+tracked file. Move the values that you need into `openup-config.yml`.
+
+**A gate with no conditions fails `GATE-000`.** Before 0.1.3 it passed.
+
+## Evidence and the registry
+
+**A gate rejects evidence that names no commit, or names one that is not current.** The three records
+under `.specify/evidence/` need the envelope in `evidence.schema.json`. `EVD-000` checks the shape and
+`EVD-001` the commit. `acceptance-results.json` also needs `total`, `passed` and `failed`, and
+`security-validation.json` needs `critical_findings`. A missing count used to read as zero.
+
+**Each registry entry must conform to `artifact.schema.json`.** `ART-000` is new, and it gives the id
+of each entry that does not.
+
+**Every JSON verdict states its origin:** the commit, whether the tree was dirty, the configuration
+files and their digest, the SpecUP version and the time.
+
+**Git 2.32 or later is necessary.** Every git command ignores the user and system settings of git.
+
+## Approvals
 
 **Only SSH signatures witness an approval.** Before 0.1.3, git checked an OpenPGP signature
 against the keyring of the machine that ran the check, and not against `allowed-signers`. So any
@@ -78,10 +149,13 @@ The `approved_endpoints_hash` of an edge is part of its approval, so a change th
 endpoint and refreshes the hash fails too. `CHG-002` names each configuration key that a change
 edits, and says whether the new value is weaker or stricter.
 
-No gate and no audit calls it. An existing project sees nothing until it adds the command to its
+`evaluation_tree.py` and `evaluator-surface.yml` are new too. They let a pipeline judge a change with
+the evaluator of the branch that the change targets. The guide gives the commands in §7.
+
+No gate and no audit calls these. An existing project sees nothing until it adds the command to its
 own pipeline.
 
-## Upgrading from 0.1.2: gates and stores
+## Gates and stores
 
 **A store path must be inside the project.** The run ends with exit `2` when `wbs.store`,
 `risk.store`, `artifacts.stores`, `traceability.stores` or `gherkin.features_glob` is absolute or
@@ -105,3 +179,26 @@ silent about that share while another traceability check failed. The verdict doe
 **`derive_edges.py --write` and `render_views.py --write` obey `--json` and `--out`.** They write,
 and then they give the verdict on what they wrote. Before 0.1.3 they printed text and left the
 `--out` file as it was.
+
+## What ships
+
+| Component | Version | Changed |
+|---|---|---|
+| `openup` extension | 0.1.3 | `run.sh` and `uv.lock` in place of `requirements.txt`; `validate_workflows.py`, `validate_evidence.py`, `validate_change.py`, `evaluation_tree.py` and `record_override.py` are new |
+| `openup-governance` preset | 0.1.3 | the command that its guidance gives |
+| `specup` bundle | 0.1.3 | pins the above and the four workflows |
+| the four `openup-*` workflows | 0.1.3 | stop on every exit code that is not a verdict; record an override from the verdict |
+
+**83 named checks plus `GATE-000`**, up from 69. The new ones are `WFL-001` to `WFL-004`, `EVD-000` and
+`EVD-001`, `CHG-001` to `CHG-007`, and `ART-000`. No check was removed and none has a new number. A test
+now compares the manual with the code.
+
+## What this release does not do
+
+- **SpecUP's own audit still fails**, on `acceptance_scenarios_passing` only. There is no acceptance
+  evidence, and nobody wrote the file by hand to change that.
+- **No approval in this repository is witnessed.** There is one maintainer, and `allowed-signers` holds
+  no key.
+- **The upgrade was tested on Spec Kit 1.0.6, from the published 0.1.2 to the 0.1.3 archives.** It was not
+  tested on a newer Spec Kit, which refuses a local catalog without HTTPS.
+- A known limit has its own place in [§13 of the guide](../guide/using-specup.md#13-what-specup-does-not-do).

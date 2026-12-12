@@ -107,6 +107,18 @@ disagree, so the bundle can never document a combination that was never built.
 `tools/build_catalog.py` applies the same check at release time; `install.py` applies it at
 the moment the drift is introduced.
 
+## Update
+
+After a **catalog install**, update in place:
+
+```bash
+specify bundle update specup
+```
+
+This keeps `.specify/extensions/openup/openup-config.yml`. Do not remove the bundle and install it
+again: that replaces the file with the defaults, and nothing tells you. Read the release notes of the
+new version before you update.
+
 ## Uninstall
 
 After a **catalog install**, the bundle record owns its components and one command is

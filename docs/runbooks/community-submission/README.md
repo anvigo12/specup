@@ -72,45 +72,42 @@ Each posted body round-trips byte-identical to the file here, apart from one tra
 GitHub appends — 22, 23 and 18 `###` headings respectively, every required box `[x]`, none left
 unticked.
 
-All three are open and **unlabelled**, which is the correct state. The validation workflow does
-not start until a maintainer applies the label during triage, and the catalog pull request is
-opened by that workflow rather than by us. There is nothing to do in the meantime except answer
-questions on the issues.
+**Their state, read on 2026-12-12:**
 
-### They describe 0.1.0, and SpecUP is now at 0.1.1
+| Issue | State |
+|---|---|
+| #4567 extension | Validated, and closed as completed on 2026-09-15. `openup` 0.1.0 is in the community catalog |
+| #4568 preset | Validated, and closed as completed on 2026-09-15. `openup-governance` 0.1.0 is in the community catalog |
+| #4566 bundle | Open. Validation failed: the issue says 0.1.0, and `bundle.yml` on the main branch said 0.1.1. A Spec Kit maintainer asked for a repair on 2026-09-16. A bot marked the issue stale on 2026-11-17 and said that it closes after 30 days |
+
+### They describe 0.1.0, and SpecUP is at a later version
 
 Deliberately, not by neglect. The bodies here are the record of what was filed, so they keep
 the figures they were filed with, and every one of those figures still holds: the `v0.1.0`
 release is still published and its assets still resolve at the digests the issues cite.
 
-What is stale is only the version a reader of those issues sees. Refiling to say `0.1.1` costs
-three more issues through the same flow, for two install-ergonomics changes that alter nothing
-a catalog entry records beyond the version, URL and digest. The sensible moment to update is
-when a maintainer picks these up, or at the next release with real content in it — whichever
-comes first. Update the bodies then, from a fresh run of step 5, rather than editing the
-version string on top of the previous release's numbers.
+Do not update the bodies to a later version. 0.1.2 and later are under BUSL-1.1, and the extension
+publishing guide of Spec Kit asks for an open source licence.
 
-## Withdrawing the three open submissions
+## What to do about the two listings and the open issue
 
 The three bodies in this directory say `MIT` under **### License**, and they are not being
 changed. They are the record of what was filed on 2026-09-13 from the `v0.1.0` release, and
 `v0.1.0` was MIT and still is. Editing a filed record to match a later decision would make this
 directory stop being a record.
 
-What has changed is that **issues #4566, #4567 and #4568 are open, unlabelled, and now describe
-a licence SpecUP no longer ships under.** Nobody has been misled yet — they are accurate about
-0.1.0 — but a maintainer triaging them after 0.1.2 would validate a release whose terms differ
-from the body they are reading, and would be entitled to feel that a submission was made under
-one licence and quietly changed to another.
+The two listings name 0.1.0 and MIT, and both are true of 0.1.0. A reader who finds SpecUP there does
+not learn that 0.1.2 and later are under BUSL-1.1. An update of a listing to a later version would
+meet the open-source prerequisite, which BUSL-1.1 does not.
 
 **This is a decision for the maintainer, and it is outward-facing.** Three options, in rough
 order of how well they treat the reviewer:
 
 | | |
 |---|---|
-| **Close all three with a comment** | States the relicense, withdraws the request, costs nothing but the listing. The cleanest, and the one that would not need explaining later. |
-| **Comment without closing** | Leaves the choice with Spec Kit's maintainers. Honest, but parks three issues in a queue that cannot accept them. |
-| **Leave them** | Not defensible. The bodies attest `- [x] LICENSE file included` against a repository whose LICENSE has changed since. |
+| **Close #4566 with a comment, and tell Spec Kit about the two listings** | States the change of licence, and lets their maintainers keep or remove the listings. The cleanest. |
+| **Close #4566, and leave the listings** | The listings stay true of 0.1.0. Nobody at Spec Kit learns that later versions have another licence. |
+| **Do nothing** | The bot closes #4566. The question that a maintainer asked on 2026-09-16 stays with no answer. |
 
 Nothing here does this automatically. Filing, commenting on or closing an issue on
 `github/spec-kit` is an action on someone else's repository, and it is taken deliberately by a
