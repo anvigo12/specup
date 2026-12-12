@@ -25,7 +25,7 @@ import validate_done
 import validate_risk
 import validate_trace
 import validate_wbs
-from openup_model import Verdict, base_parser, envelope, guarded, load_graph, write_out
+from openup_model import Verdict, base_parser, envelope, guarded, resolve_graph, write_out
 
 FAIL_CONDITIONS = {
     "broken_references": ("validate-trace", "TRC-002"),
@@ -49,7 +49,7 @@ class _Args:
 
 
 def audit(args: Any) -> tuple[dict[str, Any], int]:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     sub = _Args(root=args.root, loaded=(graph, config))
 
     wbs = validate_wbs.validate(sub)

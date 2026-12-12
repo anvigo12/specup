@@ -752,8 +752,21 @@ def _records(document: dict[str, Any], key: str, rel: str, kind: str) -> list[di
     return items
 
 
+def inside(root: pathlib.Path, named: str) -> pathlib.Path:
+    """The path that the configuration names, or a GraphError when it leaves the project.
+
+    A store outside the project is in no commit, so nobody reviews an edit to it. Does NOT follow
+    a symbolic link.
+    """
+    path = pathlib.PurePath(named)
+    if path.is_absolute() or ".." in path.parts:
+        raise GraphError(f"the configuration names {named!r}, which is outside the project")
+    return root / path
+
+
 def expand_paths(root: pathlib.Path, patterns: Iterable[str]) -> Iterator[pathlib.Path]:
     for pattern in patterns:
+        inside(root, pattern)
         if any(ch in pattern for ch in "*?["):
             for match in sorted(glob.glob(str(root / pattern), recursive=True)):
                 path = pathlib.Path(match)
@@ -830,7 +843,7 @@ class Graph:
         store[identifier] = item
 
     def _load_wbs(self) -> None:
-        path = self.root / self.config["wbs"].get("store", ".specify/wbs/wbs.yaml")
+        path = inside(self.root, self.config["wbs"].get("store", ".specify/wbs/wbs.yaml"))
         if not path.is_file():
             return
         self.wbs_doc = load_yaml(path)
@@ -841,7 +854,7 @@ class Graph:
             self._register(self.wbs, declared_in, node.get("id"), node, "WBS node", rel)
 
     def _load_risks(self) -> None:
-        path = self.root / self.config["risk"].get("store", ".specify/risks/risk-register.yaml")
+        path = inside(self.root, self.config["risk"].get("store", ".specify/risks/risk-register.yaml"))
         if not path.is_file():
             return
         rel = self._rel(path)
@@ -1054,7 +1067,8 @@ def endpoint_fingerprint(graph: "Graph", identifier: str) -> str:
     for store in (graph.artifacts, graph.wbs, graph.risks):
         if identifier in store:
             body = {k: v for k, v in store[identifier].items() if k not in LIFECYCLE_KEYS}
-            return json.dumps(body, sort_keys=True, separators=(",", ":"))
+            # An unquoted date in YAML is a date, which JSON cannot hold.
+            return json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
     return identifier
 
 
@@ -1121,11 +1135,12 @@ def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SC
     return messages
 
 
-def load_graph(root_arg: str) -> tuple[Graph, dict[str, Any]]:
+def load_graph(root_arg: str, config: dict[str, Any] | None = None) -> tuple[Graph, dict[str, Any]]:
+    """Load the graph with the project's own configuration, or with the one the caller gives."""
     root = pathlib.Path(root_arg).resolve()
     if not root.is_dir():
         raise GraphError(f"project root does not exist: {root}")
-    config = load_config(root)
+    config = load_config(root) if config is None else config
     graph = Graph(root, config, Grammar())
     return graph, config
 

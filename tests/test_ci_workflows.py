@@ -23,6 +23,7 @@ import yaml
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORKFLOWS = {path.stem: path for path in (REPO_ROOT / ".github" / "workflows").glob("*.yml")}
 BUILD, JUDGE = "Build the tree to evaluate", "Audit the tree"
+REPORT = "Report what the change does"
 
 
 def document(name: str) -> dict:
@@ -110,8 +111,12 @@ def workspace(project, tmp_path):
     return area, base
 
 
-def run_governance(area: pathlib.Path, base: str):
-    """Check out the base as the workflow does, then run its two evaluating steps as written."""
+def run_governance(area: pathlib.Path, base: str, *names: str):
+    """Check out the base as the workflow does, then run its evaluating steps as written.
+
+    The two steps that audit the change run when no step is named.
+    """
+    names = names or (BUILD, JUDGE)
     change = area / "change"
     shutil.rmtree(area / "base", ignore_errors=True)
     shutil.rmtree(area.parent / "runner" / "tree", ignore_errors=True)
@@ -122,7 +127,7 @@ def run_governance(area: pathlib.Path, base: str):
            "GITHUB_STEP_SUMMARY": str(area.parent / "runner" / "summary.md")}
     commands = {step["name"]: step["run"] for step in steps("governance") if "name" in step
                 and "run" in step}
-    for name in (BUILD, JUDGE):
+    for name in names:
         done = subprocess.run(["bash", "-e", "-c", commands[name]], cwd=area, env=env,
                               capture_output=True, text=True)
         if done.returncode != 0:
@@ -133,7 +138,7 @@ def run_governance(area: pathlib.Path, base: str):
 def commit(area: pathlib.Path, message: str) -> None:
     git(area / "change", "add", "-A")
     git(area / "change", "-c", "user.name=t", "-c", "user.email=t@t.invalid",
-        "commit", "-q", "-m", message)
+        "commit", "-q", "--allow-empty", "-m", message)
 
 
 def remove_the_mitigations(change: pathlib.Path) -> None:
@@ -538,3 +543,207 @@ def test_an_audit_that_crashes_cannot_write_a_runner_command(monkeypatch, tmp_pa
     assert "all passed" in shown.err
     for line in (shown.out + shown.err).splitlines():
         assert not line.lstrip().startswith("::") and "##[" not in line, line
+
+
+# --------------------------------------------------------------------------
+# What the change does, and the lines that a newly open risk may add
+# --------------------------------------------------------------------------
+
+ACCEPTANCE = {"by": "product-owner", "at": "2026-12-12T09:00:00Z"}
+HIGH_RISK = {"id": "RISK-0099", "title": "Passwords are stored in clear text", "category": "security",
+             "probability": 0.9, "impact": 0.9, "exposure": 0.81, "phase_identified": "ELABORATION",
+             "status": "open", "owner": "security-team"}
+
+
+def edit_the_register(area: pathlib.Path, mutate) -> None:
+    path = area / "change" / ".specify" / "risks" / "risk-register.yaml"
+    register = yaml.safe_load(path.read_text())
+    mutate({risk["id"]: risk for risk in register["risks"]}, register["risks"])
+    path.write_text(yaml.safe_dump(register))
+
+
+def in_phase(area: pathlib.Path, phase: str) -> str:
+    """A target in that phase, with what its gate fails listed."""
+    path = area / "change" / ".specify" / "extensions" / "openup" / "openup-config.yml"
+    config = yaml.safe_load(path.read_text())
+    config["lifecycle"]["phase"] = phase
+    path.write_text(yaml.safe_dump(config))
+    commit(area, "the target is in that phase")
+    list_what_fails(area, git(area / "change", "rev-parse", "HEAD"))
+    commit(area, "and lists what fails there")
+    return git(area / "change", "rev-parse", "HEAD")
+
+
+def list_what_fails(area: pathlib.Path, base: str) -> list[str]:
+    """Copy every violation of the change into its list, as a person would from the log."""
+    lines = [line.split(": ", 1)[1] for line in run_governance(area, base).stdout.splitlines()
+             if line.startswith(("NEW: ", "known: ", "DECLARED: "))]
+    write_list(area, lines)
+    return lines
+
+
+def test_the_report_runs_also_when_the_audit_is_red():
+    [step] = [step for step in steps("governance") if step.get("name") == REPORT]
+    assert step["if"] == "${{ !cancelled() }}"
+    assert steps("governance")[-1] == step
+
+
+def test_an_approval_of_its_own_content_is_red_and_named_on_the_summary_page(workspace):
+    """The audit is green for this change: an accepted risk counts for nothing."""
+    area, base = workspace
+    edit_the_register(area, lambda _, risks: risks.append(
+        {**HIGH_RISK, "status": "accepted", "acceptance_approval": ACCEPTANCE}))
+    commit(area, "register a risk and accept it")
+
+    audited, reported = run_governance(area, base), run_governance(area, base, REPORT)
+
+    assert audited.returncode == 0, audited.stdout + audited.stderr
+    assert reported.returncode == 1, reported.stdout + reported.stderr
+    page = (area.parent / "runner" / "summary.md").read_text()
+    assert "**CHG-003 FAIL**" in page and "    RISK-0099 [absent -> accepted]" in page
+
+
+def test_a_weaker_threshold_is_named_on_the_summary_page(workspace):
+    area, base = workspace
+    path = area / "change" / ".specify" / "extensions" / "openup" / "openup-config.yml"
+    path.write_text(path.read_text().replace("high_exposure_threshold: 0.40",
+                                             "high_exposure_threshold: 0.99"))
+    commit(area, "raise a threshold")
+
+    done = run_governance(area, base, REPORT)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "risk.high_exposure_threshold: weaker: 0.4 -> 0.99" \
+        in (area.parent / "runner" / "summary.md").read_text()
+
+
+@pytest.mark.parametrize("phase, gate_line", [
+    ("INCEPTION", None),
+    ("ELABORATION", "all_high_risks_have_mitigation RISK-0099: "),
+    ("CONSTRUCTION", "no_open_critical_risks RISK-0099: exposure N >= 0.65 and still open"),
+    ("TRANSITION", "no_open_high_risks RISK-0099: exposure N >= "),
+])
+def test_a_high_risk_is_registered_in_one_change_and_accepted_in_the_next(workspace, phase, gate_line):
+    """Both changes are green, and neither one approves what it writes."""
+    area, _ = workspace
+    target = in_phase(area, phase)
+    edit_the_register(area, lambda _, risks: risks.append(dict(HIGH_RISK)))
+    commit(area, "register a risk")
+    lines = list_what_fails(area, target)
+    assert sum("RISK-0099" in line for line in lines) >= 3, lines
+    commit(area, "and declare what it fails")
+
+    registered = run_governance(area, target, BUILD, JUDGE, REPORT)
+    assert registered.returncode == 0, registered.stdout + registered.stderr
+    page = (area.parent / "runner" / "summary.md").read_text()
+    assert "Known audit failures that this change adds" in page
+    assert "    RISK-004 RISK-0099: " in page and (gate_line is None or f"    {gate_line}" in page)
+
+    target = git(area / "change", "rev-parse", "HEAD")
+    edit_the_register(area, lambda by_id, _: by_id["RISK-0099"].update(
+        status="accepted", acceptance_approval=ACCEPTANCE))
+    commit(area, "accept the risk")
+    list_what_fails(area, target)
+    commit(area, "and remove the lines")
+
+    accepted = run_governance(area, target, BUILD, JUDGE, REPORT)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    assert "RISK-0099 [open -> accepted]" in accepted.stdout
+
+
+def test_a_risk_that_is_reopened_may_declare_what_it_fails(workspace):
+    area, _ = workspace
+    edit_the_register(area, lambda _, risks: risks.append(
+        {**HIGH_RISK, "status": "accepted", "acceptance_approval": ACCEPTANCE}))
+    target = in_phase(area, "CONSTRUCTION")
+    edit_the_register(area, lambda by_id, _: (by_id["RISK-0099"].pop("acceptance_approval"),
+                                              by_id["RISK-0099"].update(status="open")))
+    commit(area, "reopen the risk")
+    list_what_fails(area, target)
+    commit(area, "and declare what it fails")
+
+    done = run_governance(area, target, BUILD, JUDGE, REPORT)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("mutate", [
+    # The mitigation of a risk that the target already had.
+    lambda by_id, risks: (risks.append(dict(HIGH_RISK)), by_id["RISK-0007"].pop("mitigation")),
+    # A risk that is new and is not open.
+    lambda by_id, risks: risks.append({**HIGH_RISK, "status": "mitigating"}),
+    # A risk that the target already had, and that grows.
+    lambda by_id, risks: by_id["RISK-0012"].update(probability=0.9, impact=0.9, exposure=0.81),
+])
+def test_a_change_may_not_declare_what_its_newly_open_risks_do_not_cause(workspace, mutate):
+    area, _ = workspace
+    target = in_phase(area, "CONSTRUCTION")
+    edit_the_register(area, mutate)
+    commit(area, "break something else")
+    list_what_fails(area, target)
+    commit(area, "and list it")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "ADDED: " in done.stdout
+
+
+def test_a_risk_that_grows_is_named_also_beside_a_declared_one(workspace):
+    """The gate names each open critical risk, so the declared one cannot stand for the other."""
+    area, _ = workspace
+    target = in_phase(area, "CONSTRUCTION")
+    edit_the_register(area, lambda by_id, risks: (
+        risks.append(dict(HIGH_RISK)),
+        by_id["RISK-0007"].update(probability=0.9, exposure=0.81)))
+    commit(area, "open a risk, and let another one grow past the critical threshold")
+    list_what_fails(area, target)
+    commit(area, "and declare both")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    added = [line for line in done.stdout.splitlines() if line.startswith("ADDED: ")]
+    assert added == ["ADDED: no_open_critical_risks RISK-0007: exposure N >= 0.65 and still open"]
+
+
+SECOND_RISK = {**HIGH_RISK, "id": "RISK-0098", "title": "Sessions do not end"}
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda by_id, risks: by_id["RISK-0099"].update(status="accepted", acceptance_approval=ACCEPTANCE),
+    lambda by_id, risks: (
+        by_id["RISK-0099"].update(status="accepted", acceptance_approval=ACCEPTANCE),
+        risks.append({**HIGH_RISK, "id": "RISK-0097"})),
+    lambda by_id, risks: by_id["RISK-0099"].update(probability=0.8, exposure=0.72),
+], ids=["accept-one-of-two", "accept-one-and-open-another", "assess-one-again"])
+@pytest.mark.parametrize("phase", ["CONSTRUCTION", "TRANSITION"])
+def test_a_list_with_two_open_risks_can_follow_an_edit_to_one(workspace, phase, mutate):
+    """The Transition gate also gives the number of violations of a check that fails."""
+    area, _ = workspace
+    edit_the_register(area, lambda _, risks: risks.extend([dict(HIGH_RISK), dict(SECOND_RISK)]))
+    target = in_phase(area, phase)
+    edit_the_register(area, mutate)
+    commit(area, "edit one risk")
+    list_what_fails(area, target)
+    commit(area, "and bring the list up to date")
+
+    done = run_governance(area, target, BUILD, JUDGE, REPORT)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_record_that_breaks_its_schema_may_not_be_declared(workspace):
+    """Acceptance would not repair it, so it is not what an open risk fails by itself."""
+    area, _ = workspace
+    target = in_phase(area, "CONSTRUCTION")
+    edit_the_register(area, lambda _, risks: risks.append({**HIGH_RISK, "category": "no-such-category"}))
+    commit(area, "open a risk that breaks the schema")
+    list_what_fails(area, target)
+    commit(area, "and declare it")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    added = [line for line in done.stdout.splitlines() if line.startswith("ADDED: ")]
+    assert len(added) == 1 and added[0].startswith("ADDED: RISK-000 ")

@@ -856,6 +856,30 @@ edges:
     relation: implements
     to: REQ-APV-0001
     provenance: asserted
+  - from: WBS-1.1.5.5
+    relation: implements
+    to: REQ-GATE-0012
+    provenance: asserted
+  - from: WBS-1.1.5.5
+    relation: implements
+    to: REQ-APV-0002
+    provenance: asserted
+  - from: extensions/openup/scripts/python/validate_change.py
+    relation: implements
+    to: REQ-GATE-0012
+    provenance: asserted
+  - from: extensions/openup/scripts/python/validate_change.py
+    relation: implements
+    to: REQ-APV-0002
+    provenance: asserted
+  - from: UNIT-GATE-0007
+    relation: verifies
+    to: REQ-GATE-0012
+    provenance: asserted
+  - from: UNIT-GATE-0007
+    relation: verifies
+    to: REQ-APV-0002
+    provenance: asserted
   - from: UNIT-GATE-0005
     relation: verifies
     to: REQ-GATE-0010

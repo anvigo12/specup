@@ -202,7 +202,7 @@ anti-bloat rule; the default `semantic` policy lets a leaf terminate early when 
 
 ## Validators
 
-Nineteen CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
+Twenty CLIs. Each emits a JSON verdict on stdout and exits `0` pass / `1` fail / `2`
 could-not-evaluate. That dual contract is what lets one script serve both an agent and a
 workflow step. Each prints its SpecUP version and exits `0` on `--version`, and each writes a
 file whole or not at all, so an interrupt cannot leave half of one.
@@ -224,6 +224,8 @@ file whole or not at all, so an interrupt cannot leave half of one.
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
 | `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and **what its overlays change** |
 | `validate_evidence.py` | 2 | each evidence record a gate scores conforms to its schema, and **names a commit that is current for the perimeter** |
+| `validate_change.py` | 7 | what a change does to the approvals, the configuration, the risks and the graph, compared with its target; **an approval of the change's own content fails** |
+| `evaluation_tree.py` | — | builds the tree that a change is evaluated on: protected paths from the target, the rest from the change |
 | `record_override.py` | — | records an override from the verdict the gate step wrote, and refuses when that verdict is not a failure of that gate |
 | `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate §33 report |
@@ -500,7 +502,7 @@ an unwrapped command, and `specify preset remove` left nothing behind.
 ```
 specup.md                          the original design document (unchanged)
 extensions/openup/
-  extension.yml                    manifest: 9 commands, 18 templates, 23 scripts
+  extension.yml                    manifest: 9 commands, 18 templates, 24 scripts
   schemas/                         ID-GRAMMAR.md + 6 JSON Schemas
   scripts/python/                  the validators (~4,800 lines)
   templates/                       starter WBS, risk, traceability, vision, index,
@@ -513,7 +515,7 @@ bundles/specup/                    bundle.yml + the working-tree installer
 catalog/                           the four published catalog documents (generated)
 tools/                             archive + catalog generators
 examples/                          a worked program + the deliverable it governs
-tests/                             1,186 tests + fixtures
+tests/                             the test suite + fixtures
 .specify/                          SpecUP's OWN governance tree — it governs itself with
                                    itself, fails its own Construction gate, and says why
 ```
@@ -564,17 +566,17 @@ happens to have installed proves less than it appears to.
 ```bash
 uv venv .venv-core
 uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
-.venv-core/bin/python -m pytest tests/ -q   # 1166 passed, 20 skipped
+.venv-core/bin/python -m pytest tests/ -q   # the engine tests are skipped
 ```
 
-The 20 skips are the engine tests: the engine-validation tests, the engine scenarios and the check
+The skips are the engine tests: the engine-validation tests, the engine scenarios and the check
 of a real installed project. To run
 them, use a second environment that has spec-kit:
 
 ```bash
 uv venv .venv
 uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
-.venv/bin/python -m pytest tests/ -q        # 1186 passed
+.venv/bin/python -m pytest tests/ -q        # nothing is skipped
 ```
 
 Hypothesis is a development dependency and never a runtime one. It is required: without it the
@@ -622,6 +624,7 @@ engine would be worse than an honest skip.
 | `test_atomic_commands.py` | Every command that writes a file leaves it as it was when interrupted, and no script writes a file another way |
 | `test_evaluator_surface.py` | Every file the gates open and every path they name is in the list of paths that decide a verdict, and an unlisted path is protected |
 | `test_evaluation_tree.py` | A change is evaluated on its own writable paths and engine source, and the target branch's everything else |
+| `test_validate_change.py` | A change that approves its own content fails, and each other edit that weakens governance is reported |
 | `test_git_settings.py` | No user, machine or environment setting changes what git tells the evaluator |
 | `test_ci_workflows.py` | The workflows' own steps judge a change that rewrites the evaluator with the target branch's |
 | `test_version_flag.py` | Every command prints the version and exits 0 on `--version`, without its other arguments, writing nothing, and with PyYAML missing |

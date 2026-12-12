@@ -52,6 +52,8 @@
         implements `NON-FR-CI-0001`, `NON-FR-CI-0002`, `REQ-GATE-0010`, `REQ-GATE-0011`, `NON-FR-CORE-0014`
       - **`WBS-1.1.5.4`** Count only SSH signatures as a witness — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
         implements `REQ-APV-0001`
+      - **`WBS-1.1.5.5`** Report what a change does to the governance state — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `REQ-GATE-0012`, `REQ-APV-0002`
 
 ## Declared early termination (semantic policy)
 
@@ -75,3 +77,4 @@
 - `WBS-1.1.5.2` — The steps are in .claude/plans/production-readiness.md under PR-19. A copy of them here would go stale.
 - `WBS-1.1.5.3` — The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here would go stale.
 - `WBS-1.1.5.4` — One module, validate_approvals.py, and its tests. The work has no smaller part that a person would schedule on its own.
+- `WBS-1.1.5.5` — The steps are in .claude/plans/production-readiness.md under PR-18. A copy of them here would go stale.

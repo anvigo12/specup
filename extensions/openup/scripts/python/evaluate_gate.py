@@ -318,12 +318,21 @@ def _high_risks(ctx: GateContext):
     return ok and ok2, "high-exposure risks are mitigated and verifiable", evidence + evidence2
 
 
+def _still_open(ctx: GateContext, *bands: str) -> list[str]:
+    """One line for each open risk of the bands. A count would hide which risks they are."""
+    names = [f"{band}_exposure_threshold" for band in bands]
+    # An empty register has no thresholds, and no risk to compare with one.
+    threshold = min((ctx.risk.metrics[name] for name in names if name in ctx.risk.metrics), default=0)
+    return [f"{identifier}: exposure {exposure:.2f} >= {threshold} and still open"
+            for identifier, exposure in validate_risk.open_exposures(ctx.graph).items()
+            if exposure >= threshold]
+
+
 @condition("no_open_critical_risks",
            'No risk at or above the critical exposure threshold is still open.')
 def _no_critical(ctx: GateContext):
-    count = ctx.risk.metrics.get("open_critical", 0)
-    return count == 0, f"{count} open critical risk(s)", \
-        [] if not count else [f"{count} risk(s) at or above the critical exposure threshold"]
+    found = _still_open(ctx, "critical")
+    return not found, f"{len(found)} open critical risk(s)", found
 
 
 @condition("no_open_high_risks",
@@ -332,7 +341,7 @@ def _no_high(ctx: GateContext):
     high = ctx.risk.metrics.get("open_high", 0)
     critical = ctx.risk.metrics.get("open_critical", 0)
     return high + critical == 0, f"{high} open high, {critical} open critical", \
-        [] if high + critical == 0 else [f"{high + critical} risk(s) still open above the high threshold"]
+        _still_open(ctx, "high", "critical")
 
 
 @condition("requirements_traceable",
@@ -383,7 +392,8 @@ def _trace_final(ctx: GateContext):
     # approved_verified rather than provenance_mix['approved'] closes the same hole one level up,
     # where 'approved' was a string anyone could type (TRC-013 owns the binding).
     verifiable = (reproduced + approved) / edges if edges else 0.0
-    if ok and verifiable < 0.5:
+    # Also when a check fails, or the first repair would bring up a failure that nobody saw.
+    if verifiable < 0.5:
         stale = metrics.get("approved_stale", 0)
         failures.append(
             f"only {verifiable:.0%} of edges are independently verifiable — {reproduced} "

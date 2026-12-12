@@ -241,6 +241,11 @@ provides:
       description: "Build the tree a change is evaluated on: protected paths from the target branch, the rest from the change"
       runtimes: [python]
 
+    - name: validate-change
+      file: scripts/python/validate_change.py
+      description: "Report what a change does to the governance state, and fail an approval of the change's own content"
+      runtimes: [python]
+
     - name: validate-evidence
       file: scripts/python/validate_evidence.py
       description: "Check that each evidence record a gate scores conforms to its schema and is current for its commit"

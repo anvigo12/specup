@@ -7,12 +7,19 @@ and the violation. A new violation is red, also under a check that already fails
 no longer happens is red too, unless the change also removes its line from the list.
 
 The list is the target branch's. With `--with-change-list`, the list of the evaluated commit is
-read as data: HEAD of the tree, which is the change merged into its target. It counts only where
-it removes lines from the target's list. So a change that repairs a violation and removes its line
+read as data: HEAD of the tree, which is the change merged into its target. It counts where it
+removes lines from the target's list. So a change that repairs a violation and removes its line
 is green, and the run names the line as `repaired`. Nothing checks that the repair is a real one:
-a person reads that line. A removed line whose violation still happens is red, and so is a line
-that the list adds: either one would make the next change red, and a new known violation is a
-person's decision.
+a person reads that line. A removed line whose violation still happens is red.
+
+A line that the list adds is red, with one exception. A risk that nobody has accepted yet fails
+the audit, and CHG-003 refuses an acceptance in the change that writes the risk. So a change may
+add the lines that its own newly open risks cause, and the run names each one as `DECLARED`. The
+audit runs a second time as if those risks were accepted, and only a line that is then gone may
+be added. A record that breaks its schema fails both times, so its line may not.
+
+The exposure of a risk and the count of violations are not compared. A risk that is assessed again
+is the same violation. A risk that grows into the next band fails a gate with a line of its own.
 
 Run the copy that belongs to the base branch. Exit 0 when the sets are equal, 1 when they differ,
 and 2 when the audit or the evaluated list could not be read.
@@ -24,6 +31,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -39,7 +47,10 @@ REGULAR = {"100644", "100755"}
 # The engine's git call, from the base branch: no user or system settings, no GIT_* variable and
 # no replacement refs (NON-FR-CORE-0014).
 sys.path.insert(0, str(SCRIPTS))
-from openup_model import GitUnavailable, git as engine_git  # noqa: E402
+import audit  # noqa: E402
+from openup_model import GitUnavailable, GraphError, git as engine_git, load_graph  # noqa: E402
+
+NUMBERS = re.compile(r"(?<=exposure )\d+\.\d+|\d+(?= violation\(s\))")
 
 
 class Unreadable(Exception):
@@ -49,7 +60,7 @@ class Unreadable(Exception):
 def parse(text: str) -> set[str]:
     """The lines of a list, as the log shows them, so a line copied from the log matches."""
     lines = (line.strip() for line in text.splitlines())
-    return {shown(line) for line in lines if line and not line.startswith("#")}
+    return {compared(line) for line in lines if line and not line.startswith("#")}
 
 
 def known_failures(path: pathlib.Path = KNOWN) -> set[str]:
@@ -98,6 +109,11 @@ def shown(text: str) -> str:
     return escaped.replace("##[", "## [")
 
 
+def compared(line: str) -> str:
+    """The line as the log shows it, with `N` for a number that does not name a violation."""
+    return NUMBERS.sub("N", shown(line))
+
+
 def violations(sections: dict) -> set[str]:
     """Each violation as `<check id> <line of evidence>`, or the id alone when there is none."""
     found: set[str] = set()
@@ -105,19 +121,35 @@ def violations(sections: dict) -> set[str]:
         for check in section["checks"]:
             if check["status"] == "FAIL":
                 lines = check.get("evidence") or [""]
-                found |= {shown(f"{check['id']} {line}".strip()) for line in lines}
+                found |= {compared(f"{check['id']} {line}".strip()) for line in lines}
     return found
 
 
-def summarize(repaired: list[str]) -> None:
-    """Name the removed lines on the run's summary page, where a person sees them."""
+def newly_open(tree: str) -> set[str]:
+    """The risks that the tree holds as `open` and the target does not hold, or holds accepted."""
+    before, after = (load_graph(str(root))[0].risks for root in (BASE, tree))
+    return {identifier for identifier, risk in after.items() if risk.get("status") == "open"
+            and before.get(identifier, {"status": "accepted"}).get("status") == "accepted"}
+
+
+def when_accepted(tree: str, risks: set[str]) -> set[str]:
+    """The violations that the tree would still have if somebody accepted `risks`."""
+    graph, config = load_graph(tree)
+    for identifier in risks:
+        graph.risks[identifier]["status"] = "accepted"
+    report, _code = audit.audit(argparse.Namespace(root=tree, loaded=(graph, config)))
+    return violations(report["sections"])
+
+
+def summarize(title: str, advice: str, lines: list[str]) -> None:
+    """Name the edited lines on the run's summary page, where a person sees them."""
     page = os.environ.get("GITHUB_STEP_SUMMARY")
-    if not (page and repaired):
+    if not (page and lines):
         return
     with open(page, "a", encoding="utf-8") as out:
-        out.write("### Known audit failures that this change removes\n\n"
-                  "No check confirms that each one is repaired. Read the change for each line.\n\n")
-        out.writelines(f"    {line}\n" for line in repaired)
+        out.write(f"### {title}\n\n{advice}\n\n")
+        out.writelines(f"    {line}\n" for line in lines)
+        out.write("\n")
 
 
 def main() -> int:
@@ -145,9 +177,21 @@ def main() -> int:
         print(shown(str(error)), file=sys.stderr)
         return 2
     added, expected = proposed - known, proposed & known
+    remains = failed
+    if added:
+        # The second audit is slow, so it waits for a line that asks for it.
+        try:
+            if risks := newly_open(args.root):
+                remains = when_accepted(args.root, risks)
+        except GraphError as error:
+            print(shown(str(error)), file=sys.stderr)
+            return 2
+    declared = added & (failed - remains)
+    added, expected = added - declared, expected | declared
     repaired = sorted(known - proposed - failed)
     for line in sorted(failed):
-        label = "known" if line in expected else "STILL FAILS" if line in known else "NEW"
+        label = ("DECLARED" if line in declared else "known" if line in expected
+                 else "STILL FAILS" if line in known else "NEW")
         print(f"{label}: {line}")
     for line in sorted(expected - failed):
         print(f"GONE: {line}")
@@ -155,7 +199,10 @@ def main() -> int:
         print(f"repaired: {line}")
     for line in sorted(added):
         print(f"ADDED: {line}")
-    summarize(repaired)
+    summarize("Known audit failures that this change removes", "No check confirms that each one is "
+              "repaired. Read the change for each line.", repaired)
+    summarize("Known audit failures that this change adds", "A risk that this change opens causes "
+              "each one. Read the risk. Nobody has accepted it yet.", sorted(declared))
     return 0 if failed == expected and not added else 1
 
 

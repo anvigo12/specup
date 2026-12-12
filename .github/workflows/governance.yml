@@ -71,3 +71,12 @@ jobs:
         run: >
           "$RUNNER_TEMP/venv/bin/python" -E -s
           base/.github/scripts/check_audit.py --root "$RUNNER_TEMP/tree" --with-change-list
+
+      # The audit reads one tree. This step reads what the change did to it, also when the audit is
+      # red, and puts each line on the summary page for a person (REQ-GATE-0012, REQ-APV-0002).
+      - name: Report what the change does
+        if: ${{ !cancelled() }}
+        run: >
+          "$RUNNER_TEMP/venv/bin/python" -E -s
+          base/extensions/openup/scripts/python/validate_change.py
+          --root change --base "$BASE" --head "$HEAD" --summary "$GITHUB_STEP_SUMMARY"

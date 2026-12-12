@@ -23,11 +23,11 @@
 #
 # WHAT IT DOES NOT DO
 #   By itself it enforces nothing. `evaluation_tree.py` reads it to decide what to take from a
-#   change, and names each protected path it keeps. A change to a protected path that no gate
-#   reads, such as the Taskfile, changes no verdict: nothing reports it yet but that line of the
-#   log. A test fails when a gate reads a file that no class matches. No test can show that the
-#   list is complete, which is why an unmatched path is protected.
-#   An edit that lowers a risk in a store is a legal write that no list can refuse.
+#   change, and `validate_change.py` reports each protected path that a change edits (CHG-001).
+#   A test fails when a gate reads a file that no class matches. No test can show that the list
+#   is complete, which is why an unmatched path is protected.
+#   An edit that lowers a risk in a store is a legal write that no list can refuse. CHG-005
+#   reports it.
 #   It does not cover what runs the evaluator: the interpreter, its installed packages and a
 #   virtual environment, `git` and `gpg` themselves, and the user's own git settings.
 

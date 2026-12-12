@@ -38,3 +38,30 @@ as witnessed when its commit existed, signed or not.
 
 **A witness floor that is not a governance state fails `APV-005`.** Before 0.1.3, a value such
 as `review` or `BASELINE` made `APV-005` check no approval and pass.
+
+## New: what a change does
+
+`validate_change.py --base <target commit>` compares a change with its target, with seven checks,
+`CHG-001` to `CHG-007`. One of them fails. `CHG-003` refuses an approval in the change that writes
+the content it approves, and it refuses an edit of content that keeps its old approval. So a new
+risk is registered in one change and accepted in the next, and a requirement is written in one and
+approved in the next. The other six are warnings, for a person to read before the merge.
+
+The `approved_endpoints_hash` of an edge is part of its approval, so a change that rewrites an
+endpoint and refreshes the hash fails too. `CHG-002` names each configuration key that a change
+edits, and says whether the new value is weaker or stricter.
+
+No gate and no audit calls it. An existing project sees nothing until it adds the command to its
+own pipeline.
+
+## Upgrading from 0.1.2: gates and stores
+
+**A store path must be inside the project.** The run ends with exit `2` when `wbs.store`,
+`risk.store`, `artifacts.stores`, `traceability.stores` or `gherkin.features_glob` is absolute or
+holds `..`. Before 0.1.3 such a path was read, and no review of the project showed an edit to it.
+
+**`no_open_critical_risks` and `no_open_high_risks` name each open risk.** Before 0.1.3 they gave
+one line with a count. A script that reads that line must be updated.
+
+**`traceability_final` always reports the share of edges that can be checked.** Before 0.1.3 it was
+silent about that share while another traceability check failed. The verdict does not change.

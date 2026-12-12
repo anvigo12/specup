@@ -389,6 +389,7 @@ Every one is backed by a validator you can run yourself. Nothing is agent-only:
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
 | `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and what its overlays change |
 | `validate_evidence.py` | 2 | each evidence record a gate scores conforms to its schema and is current for its commit |
+| `validate_change.py` | 7 | what a change does to the governance state, compared with its target; an approval of the change's own content fails |
 | `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate report |
 

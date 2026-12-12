@@ -367,6 +367,21 @@ artifacts:
     # amendment "and the engine's Python source files" on 2026-12-11: in a repository that develops
     # SpecUP, a protected engine source made the audit trace the target's engine, not the change's.
 
+  - id: REQ-GATE-0012
+    type: requirement
+    title: "A change that weakens a threshold, a perimeter, or a gate condition must be reported before it merges"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, what a change does"
+        value: "A change that weakens a threshold, a perimeter, or a gate condition is reported before it merges."
+    # PR-18 of .claude/plans/production-readiness.md, with wording the maintainer approved before
+    # it was registered. Reported, and not refused: on 2026-12-11 the maintainer chose that these
+    # checks stay green while one person writes and merges every change.
+
   - id: REQ-GATE-0008
     type: requirement
     title: "A gate must reject evidence for a commit that is not current for the perimeter"
@@ -442,6 +457,24 @@ artifacts:
     # docstring in approve_edge.py was not, and still claimed "which is not implemented"
     # until this workstream read it. That is what a requirement with no anchor costs: the
     # correction landed in the document a reader finds first and nowhere else.
+
+  - id: REQ-APV-0002
+    type: requirement
+    title: "An approval that the author of a change adds must not approve that change"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, what a change does"
+        value: "An approval that the author of a change adds does not approve that change."
+    # PR-18, with wording the maintainer approved before it was registered. "That change" is read
+    # as the content that the approval is for: the change that accepts a risk also moves it to
+    # `accepted`, and it may. Read strictly, no flow with one person meets the sentence. The
+    # maintainer chose on 2026-12-12 that this check fails. What it proves is that the content was
+    # on the target before its approval was. It does not prove that a second person looked, so
+    # RISK-0001 stays as it is.
 
   - id: REQ-IMPACT-0001
     type: requirement
@@ -989,7 +1022,7 @@ artifacts:
 
   - id: UNIT-CORE-0009
     type: unit-test
-    title: "Every command prints the version and exits 0 on --version (101 tests)"
+    title: "Every command prints the version and exits 0 on --version"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_version_flag.py
@@ -1028,6 +1061,13 @@ artifacts:
     source: tests/test_evaluation_tree.py
     # Keeping added files, keeping edits and reading the classes from the change each fail a test.
 
+  - id: UNIT-GATE-0007
+    type: unit-test
+    title: "A change's approval of its own content fails, and each other edit that weakens governance is reported"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_change.py
+
   - id: UNIT-CORE-0012
     type: unit-test
     title: "No user, machine or environment setting changes what git tells the evaluator (7 tests)"
@@ -1038,7 +1078,7 @@ artifacts:
 
   - id: UNIT-CI-0001
     type: unit-test
-    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's (35 tests)"
+    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_ci_workflows.py

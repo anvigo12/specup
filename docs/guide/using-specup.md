@@ -37,7 +37,7 @@ against that fixture, not an illustration.
 
 ### Everything is a script you can run yourself
 
-There are **18 command-line entry points** under
+There are **20 command-line entry points** under
 `.specify/extensions/openup/scripts/python/`. Nothing is agent-only. Whatever an agent or a
 workflow tells you about the state of the project, you can reproduce by typing the same
 command.
@@ -57,6 +57,7 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `validate_docs.py` | 7 checks on docstrings as the working context for one unit | `0` `1` `2` |
 | `validate_workflows.py` | 4 checks — an installed workflow still stops on a failed gate, and what its overlays change | `0` `1` `2` |
 | `validate_evidence.py` | 2 checks — each evidence record a gate scores conforms to its schema and is current for its commit | `0` `1` `2` |
+| `validate_change.py` | 7 checks — what a change does to the approvals, the configuration, the risks and the graph | `0` `1` `2` |
 | `evaluation_tree.py` | Builds the tree a change is evaluated on. It judges nothing | `0` `2` |
 | `derive_edges.py` | Reports (or with `--write`, regenerates) the mechanically-derivable edges | `0` `1` `2` |
 | `render_views.py` | Reports (or with `--write`, regenerates) the seven generated documents | `0` `1` `2` |
@@ -67,10 +68,10 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `approve_edge.py` | Records a human approval on one edge | `0` `1` `2` |
 | `record_override.py` | Records a human override of a failed gate, from the verdict the gate step wrote | `0` `2` |
 
-Fourteen of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
-`audit.py`, `impact.py`, `approve_edge.py` and `record_override.py` emit their own, because they
-answer different questions: an aggregate report, a traversal, a write confirmation, and an
-override record.
+Fifteen of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
+`audit.py`, `impact.py`, `approve_edge.py`, `record_override.py` and `evaluation_tree.py` emit
+their own, because they answer different questions: an aggregate report, a traversal, a write
+confirmation, an override record, and a list of paths.
 
 ### Three exit codes, not two
 
@@ -767,6 +768,9 @@ Accepting a live risk requires a named human:
     note: "Rewrite scheduled Q2; interim manual verification in place."
 ```
 
+Where CI runs `validate_change.py`, register the risk in one change and accept it in the next
+([§7](#what-a-change-does)).
+
 ### 4.4 `.specify/traceability/*.yaml` — the edges
 
 ```yaml
@@ -1049,7 +1053,7 @@ computing coverage over nothing.
 
 ## 6. Check reference
 
-76 named checks across thirteen validators, plus `GATE-000`. Every one is listed here with what
+83 named checks across fourteen validators, plus `GATE-000`. Every one is listed here with what
 it checks, why it exists, and what to do when it fires. One more id, `CFG-001`, is not a check in
 a verdict. It ends a run before any check runs, and it is described at the end of this section.
 
@@ -1333,6 +1337,29 @@ not built.
 
 Metrics: `present` and `absent`, the names of the records.
 
+### `validate_change.py` — 7 checks
+
+Reads three commits and not one tree: the target (`--base`), the commit of the change (`--head`,
+`HEAD` by default), and what a merge of the two holds. `--summary FILE` also adds the report to
+that file as Markdown. It reads commits, so commit before you run it. The audit and the gates do
+not call it, because they have no target to compare with.
+
+| Id | Sev | Reports a change that… | Why, and what to do |
+|---|---|---|---|
+| `CHG-001` | WARN | edits a protected path, with its class from `evaluator-surface.yml` | The change is judged without these edits, and the next one is judged with them. Read each one |
+| `CHG-002` | WARN | edits a configuration key, and says whether the new value is weaker, stricter, or of no known direction. Weaker is a higher exposure threshold, a lower coverage threshold, a smaller perimeter, one more exclusion, one condition fewer | A gate that passes after a weaker value can pass because of it. A stricter value judges the next change. It compares the configuration in force; an edit to the defaults that an extension ships is a `CHG-001` line |
+| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits content and keeps the approval it had; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Three things are a WARN: an approval of content that the target already has, an approved edge whose endpoint changed (`TRC-013` does not count it), and an edited file that an approved record names as its source |
+| `CHG-004` | WARN | moves an artifact to a state past `REVIEW`, and says so when it has no approval | With no approval there is nothing for `CHG-003` to refuse |
+| `CHG-005` | WARN | lowers the probability or the impact of a risk, or accepts, closes or removes it | It names the threshold that the exposure falls below |
+| `CHG-006` | WARN | removes a requirement or an edge, or gives an edge a label that claims more | Coverage is a ratio, and a removed requirement raises it |
+| `CHG-007` | WARN | removes a test or a scenario that verified a requirement: its record, its file, or the scenario's tag | A test that is removed from a file that stays is not seen |
+
+A WARN says that a class of edit is there. It does not say that the edit is wrong. When a change
+also edits the configuration, `CHG-003` reads the change a second time with the target's, so a
+store path that the change moves hides no approval.
+
+Metrics: `base`, `head` and `evaluated`, the three commits, and `changed_paths`.
+
 ### `select_work.py` — 3 checks and 9 readiness rules
 
 | Id | Sev | Meaning |
@@ -1499,7 +1526,7 @@ Three classes need a word, because the reason for each is not in its name:
   matches.
 
 A change to a protected path that no gate reads, such as the Taskfile, changes no verdict. The
-tree keeps the target's copy, and the log names the path. Nothing else reports it yet.
+tree keeps the target's copy, and `CHG-001` reports the path.
 
 A path that no class matches is protected. The list can miss a file, and this makes the omission one that a person looks
 at. The list does not cover the interpreter and its packages, or `git` itself.
@@ -1528,7 +1555,7 @@ traces it as the change wrote it. The evaluator runs from outside the tree, so t
 only read. An installed engine under `.specify/` stays protected.
 
 Continuous integration evaluates each change to the main branch on a machine that the author does not control. The evaluator for a change comes from the branch that the change targets. In this repository
-`.github/workflows/governance.yml` does both. Two rules are yours, because a file cannot make
+`.github/workflows/governance.yml` does both, and it runs `validate_change.py` last. Two rules are yours, because a file cannot make
 them:
 
 - Require the `ci` and `governance` checks on the main branch.
@@ -1542,10 +1569,71 @@ writes every pull request and is the only code owner, nothing enforces the rule.
 The audit of this repository fails for documented reasons, so the workflow compares its
 violations with a list of known ones, `.github/known-audit-failures.txt`, line by line. The list
 of the target branch decides. The list of the evaluated commit, which is the change merged into
-its target, can only remove lines from it. A line that it adds is red, and so is a removed line
-whose violation still happens. A removed line whose violation is gone is green. No check
-confirms that the repair is real, so the run names each such line on its summary page, for a
-person to read.
+its target, can remove lines from it. A removed line whose violation is gone is green, and one
+whose violation still happens is red. No check confirms that the repair is real, so the run names
+each such line on its summary page, for a person to read.
+
+A line that the change adds is red, with one exception. A high risk that is open and has no
+mitigation fails the audit, and `CHG-003` refuses its acceptance in the change that registers it.
+So a change can add the lines that a risk causes, when that change registers the risk as `open` or
+reopens it from `accepted`. The run audits the tree a second time as if those risks were accepted,
+allows only the lines that are then gone, and names them on the summary page.
+
+A line of the list shows `N` for the exposure of a risk, so a risk that you assess again keeps its
+line. A risk that grows past the critical threshold gets a new one, because the gate names each
+risk that is open.
+
+### What a change does
+
+The audit reads one tree, so a threshold that a change raises and one that was always there look
+the same to it. `validate_change.py` compares the change with its target
+([§6](#validate_changepy--7-checks)):
+
+```bash
+python3 <base>/.specify/extensions/openup/scripts/python/validate_change.py \
+  --root <change> --base <target commit> --head <change commit>
+```
+
+A change that weakens a threshold, a perimeter, or a gate condition is reported before it merges.
+It is not refused. While one person writes and merges every change, a check that refused it would
+have nobody who could clear it. When a second person can approve, require that person to read the
+report.
+
+An approval that the author of a change adds does not approve that change. `CHG-003` fails on one.
+It never compares names, because the author writes every name that a change holds. It compares
+content: an approval counts only for content that the target already has. So a new risk needs two
+changes:
+
+1. Register the risk as `open`. A high risk with no mitigation fails the audit until it is
+   accepted, and a person decides that merge. In this repository, add the lines that it fails to
+   `.github/known-audit-failures.txt`. SpecUP does not install that list or its script.
+2. Accept it, with its `acceptance_approval`, and remove those lines.
+
+A requirement or an edge needs two changes also: write it in one, and approve it in the next. To
+reword an approved requirement, withdraw its approval and put its state back in the same change.
+With `baseline_min_provenance: approved`, a new edge to a `BASELINED` requirement fails `TRC-009`
+until it is approved. So put the requirement back to `APPROVED` in the change that adds the edge,
+and set `BASELINED` again in the change that approves it.
+
+The two changes must reach the main branch in two pushes, because a push is judged as one change.
+A revert that brings an approval back with its old text is one change also, so leave the approval
+out of it and approve again.
+
+The target's engine reads the change. So a new configuration key needs two changes: merge the
+engine that knows it, and set it in the next. The project must be at the top of its repository.
+
+Limits, so that nobody trusts this for more than it does:
+
+- It proves that the content was on the target before its approval was. It does not prove that a
+  second person read it.
+- After a change is updated from its target, an approval in it can stand on a text that its author
+  did not read. Only a hash of the content in the approval would show that, and only an edge has one.
+- An approval in a comment or in prose is not seen.
+- A record's approval is for the record. When the file that it names as its source changes, the
+  approval stays, and the report names the file and the record.
+- The check judges a change. The audit does not repeat it for what is already on the target.
+
+### Evidence in a pipeline
 
 Evidence records are protected, so a record that a change brings is not read. Until a CI job
 writes them, a change inside the perimeter fails the conditions that score evidence.
@@ -2079,7 +2167,9 @@ python3 .specify/extensions/openup/scripts/python/approve_edge.py \
 
 ### 4. Re-baseline, then re-gate
 
-Increment `baseline.version` and collect a fresh approval. Do not delete the previous version
+Increment `baseline.version` and collect a fresh approval. Where CI runs `validate_change.py`, that
+is a change of its own: `CHG-003` fails an approval in the change that rewrites what it approves,
+and it fails the rewrite when the old approval stays ([§7](#what-a-change-does)). Do not delete the previous version
 — use `supersedes` so the history stays in the graph. The change is absorbed when the gate that
 covered the artifact passes again:
 
@@ -2328,7 +2418,7 @@ thing it was built to prevent.
   word table, `application/problem+json` on every failure response, the RFC 9457 member set —
   and a checker over that subset is the obvious next increment. Until it exists, a green audit
   says nothing about conformance to any of them.
-- **No pipeline for your project.** `evaluation_tree.py` and the validators are ready for CI, and
+- **No pipeline for your project.** `evaluation_tree.py`, `validate_change.py` and the validators are ready for CI, and
   the two workflows under `.github/` are this repository's own. You write yours.
 - **No commit-trailer validation and no pre-commit hook.** Nothing forces a change through
   change control.

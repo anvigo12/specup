@@ -31,7 +31,7 @@ COMMANDS = [
     "approve_edge.py", "audit.py", "derive_edges.py", "evaluate_gate.py", "evaluation_tree.py",
     "impact.py",
     "init_openup.py", "record_override.py", "render_views.py", "select_work.py",
-    "validate_approvals.py", "validate_context.py", "validate_docs.py", "validate_done.py",
+    "validate_approvals.py", "validate_change.py", "validate_context.py", "validate_docs.py", "validate_done.py",
     "validate_evidence.py", "validate_risk.py", "validate_trace.py", "validate_wbs.py",
     "validate_workflows.py",
 ]

@@ -570,11 +570,15 @@ nodes:
       The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here
       would go stale.
     # The `ci` and `governance` workflows of PR-05, the tree builder, protected-by-default and the
-    # git settings. Not built: `release.yml`, `canary.yml` and `scorecard.yml`, SARIF upload and the
-    # change checks of PR-18. Nothing is done until the workflows have run on GitHub.
+    # git settings. Not built: `release.yml`, `canary.yml` and `scorecard.yml`, and SARIF upload.
+    # Nothing is done until the workflows have run on GitHub.
     # The maintainer approved on 2026-12-11 that a change may remove lines from the known-failures
-    # list in the change that repairs them. It may not add a line. The list is read from the
-    # evaluated merge, so a change that is behind its target is not blamed for the target's edits.
+    # list in the change that repairs them. The list is read from the evaluated merge, so a change
+    # that is behind its target is not blamed for the target's edits. The rule was then that a
+    # change may not add a line. The maintainer amended it on 2026-12-12, for CHG-003: a change
+    # may add the lines that a risk causes, when the change registers that risk as open or reopens
+    # it from accepted. Without this, a new high risk had no green way to be registered first and
+    # accepted later.
     # The workflow passes an option that the target's check_audit.py must know. So this work is
     # green only once it is on the target: it lands with the first merge of this branch, which a
     # person decides because the target has no evaluator yet.
@@ -611,3 +615,29 @@ nodes:
     # commit, which a signed approval statement closes, and the lookup of git itself on PATH.
     requirements:
       - REQ-APV-0001
+
+  - id: WBS-1.1.5.5
+    name: "Report what a change does to the governance state"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-18. A copy of them here
+      would go stale.
+    # validate_change.py with CHG-001 to CHG-007, and its step in governance.yml. Only CHG-003
+    # fails, by the maintainer's decision of 2026-12-12. It compares content and not an author's
+    # name, because any name in an approval or a commit is one the author wrote. The plan has one
+    # direction wrong: a high_exposure_threshold that goes up is weaker, not one that goes down.
+    # The hash of an approved edge is part of its approval, and a change that edits the
+    # configuration is also read with the target's, because a review got past the check both ways.
+    # Limits that are known and not closed: after "Update branch", an approval can stand on a text
+    # its author did not read, which needs a content hash in the approval; an approval written in
+    # a comment is not seen; GitHub runs the workflow file that the change holds; and a violation
+    # is seen while the change is evaluated, and not by a later audit.
+    requirements:
+      - REQ-GATE-0012
+      - REQ-APV-0002

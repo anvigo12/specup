@@ -259,7 +259,7 @@ def test_python_dependencies_are_declared():
         "evaluate_gate", "audit", "select_work", "init_openup", "derivers", "derive_edges",
         "approve_edge", "render_views", "impact", "validate_done", "validate_context",
         "validate_approvals", "validate_docs", "validate_workflows", "validate_evidence",
-        "posixpath", "evaluator_surface",
+        "posixpath", "evaluator_surface", "evaluation_tree", "collections",
     }
     package_names = {"yaml": "pyyaml", "jsonschema": "jsonschema", "referencing": "referencing"}
 
