@@ -16,13 +16,13 @@ Provided*; do not hand-edit the workflow catalog to close the gap.
 
 > **Stop before refiling any of these. The 0.1.2 relicense makes SpecUP ineligible.**
 >
-> Spec Kit's [extension publishing guide](https://github.com/github/spec-kit/blob/main/extensions/EXTENSION-PUBLISHING-GUIDE.md)
+> Spec Kit's [extension publishing guide](https://github.com/github/spec-kit/blob/main/docs/extensions/publishing.md)
 > lists among its submission prerequisites: *"**License**: Open source license file (MIT,
 > Apache 2.0, etc.)"*, and under community standards: *"Extensions should be free and
 > open-source. Commercial support/services are allowed, but core functionality must be free."*
 >
 > From 0.1.2 SpecUP is BUSL-1.1, which is source-available and not OSI-approved. It fails that
-> prerequisite plainly. See [Withdrawing the three open submissions](#withdrawing-the-three-open-submissions).
+> prerequisite plainly. See [What to do about the two listings and the open issue](#what-to-do-about-the-two-listings-and-the-open-issue).
 
 ## How the flow works
 
