@@ -724,6 +724,11 @@ evidence fails two.
   [`.specify/traceability/index.md`](.specify/traceability/index.md) has the numbers. The
   Construction gate fails on `acceptance_scenarios_passing`, and it is not being repaired by hand.
 
+## Security
+
+Report a vulnerability in private: [`SECURITY.md`](SECURITY.md) says how, and which release gets a
+fix.
+
 ## License
 
 **[Business Source License 1.1](LICENSE)** from 0.1.2, with an Additional Use Grant that
