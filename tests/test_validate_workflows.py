@@ -24,6 +24,7 @@ from __future__ import annotations
 import copy
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -149,6 +150,19 @@ def test_the_protected_steps_are_the_eight_the_plan_names():
     import validate_workflows
 
     assert set(validate_workflows.PROTECTED) == set(ALL_PROTECTED)
+
+
+@pytest.mark.parametrize("document", ["README.md", "workflows/README.md", "docs/guide/README.md",
+                                      "docs/guide/using-specup.md"])
+def test_a_document_that_shows_the_gate_block_gives_the_shipped_conditions(document):
+    """A person copies this block. With `== 2` it goes on after a gate that gave no verdict."""
+    import validate_workflows
+
+    text = (REPO_ROOT / document).read_text()
+    shown = re.findall(r"^- id: (halt-if-unevaluable|enforce-gate)\b.*\n(?:  .*\n)*?"
+                       r"  condition: \"(.*)\"", text, re.M)
+    assert {name for name, _ in shown} == set(validate_workflows.CONDITIONS)
+    assert all(validate_workflows.CONDITIONS[name] == condition for name, condition in shown), shown
 
 
 def test_a_project_with_no_installed_workflow_passes(project):

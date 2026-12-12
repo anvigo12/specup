@@ -24,15 +24,15 @@ is made, the plan exists, the risks are sized, and nothing is built.
 # From the repository root.
 
 # Passes 6/6. Exit 0.
-python3 extensions/openup/scripts/python/evaluate_gate.py \
+sh extensions/openup/run.sh evaluate_gate.py \
     --gate GATE-LIFECYCLE_OBJECTIVES --root examples/my-program
 
 # Fails 5 of 8. Exit 1.
-python3 extensions/openup/scripts/python/evaluate_gate.py \
+sh extensions/openup/run.sh evaluate_gate.py \
     --gate GATE-LIFECYCLE_ARCHITECTURE --root examples/my-program
 
 # The whole picture, including the provenance mix.
-python3 extensions/openup/scripts/python/audit.py --root examples/my-program
+sh extensions/openup/run.sh audit.py --root examples/my-program
 ```
 
 ### The five it fails, and why each one is correct
@@ -61,8 +61,8 @@ watch the second:
 
 ```bash
 mkdir -p /tmp/fresh   # --root must already exist
-python3 extensions/openup/scripts/python/init_openup.py --root /tmp/fresh --program "Fresh"
-python3 extensions/openup/scripts/python/validate_approvals.py --root /tmp/fresh
+sh extensions/openup/run.sh init_openup.py --root /tmp/fresh --program "Fresh"
+sh extensions/openup/run.sh validate_approvals.py --root /tmp/fresh
 ```
 
 ## Using these

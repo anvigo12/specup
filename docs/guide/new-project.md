@@ -16,7 +16,7 @@ anyway, now written somewhere a validator can read.
 
 | Need | Why |
 |---|---|
-| [`uv`](https://docs.astral.sh/uv/getting-started/installation/) ≥ 0.4.30 | It gives each validator its packages. It also gets a Python 3.11 or later when the machine has none |
+| [`uv`](https://docs.astral.sh/uv/getting-started/installation/) ≥ 0.5.25 | It gives each validator its packages. It also gets a Python 3.11 or later when the machine has none |
 | `specify` CLI ≥ 1.0.6 | Spec Kit itself |
 | A git repo | Every governed artifact is a version-controlled file |
 

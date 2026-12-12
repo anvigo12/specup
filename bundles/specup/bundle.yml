@@ -19,7 +19,7 @@ requires:
   # could not evaluate. uv gets the packages of extensions/openup/uv.lock, and a Python
   # of 3.11 or later when the machine has none.
   tools:
-    - "uv >=0.4.30"
+    - "uv >=0.5.25"
 
 # No `integration:` key. SpecUP is integration-agnostic: every command is plain
 # markdown and every check is a shell step, so the bundle inherits whichever

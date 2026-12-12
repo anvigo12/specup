@@ -373,7 +373,8 @@ def graph_findings(change: Change) -> list[str]:
             found.append(f"{edge}: the edge is removed")
         elif strength.get(other.provenance, 0) > strength.get(edge.provenance, 0):
             found.append(f"{edge}: {edge.provenance} -> {other.provenance}")
-        elif edge.status != other.status and other.status in {"broken", "superseded"}:
+        if other and edge.status != other.status \
+                and {edge.status, other.status} & {"broken", "superseded"}:
             found.append(f"{edge}: {edge.status} -> {other.status}")
     return found
 

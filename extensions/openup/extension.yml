@@ -19,7 +19,7 @@ requires:
     # run.sh gives each script its packages through uv, from uv.lock, and the system Python does
     # not change. Without uv every script exits 2, so a workflow stops on its setup-fault branch.
     - name: uv
-      version: ">=0.4.30"
+      version: ">=0.5.25"
       required: true
     # uv downloads a Python when the machine has none in this range.
     - name: python

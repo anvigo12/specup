@@ -10,7 +10,7 @@ WHICH INSTALLER TO USE
 This one installs the working tree. `specify bundle install specup` installs a
 release. They are not alternatives -- they answer different questions:
 
-    this script              the code in front of you, unreleased, offline
+    this script              the code in front of you, unreleased, without GitHub
     specify bundle install   a published version, digest-verified, networked
 
 Use the published route for real projects. Use this one when you are developing

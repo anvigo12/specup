@@ -77,5 +77,5 @@ verdict one a person can rely on. Its first release is 0.1.3, which also carries
 |---|---|
 | What is the plan | `.specify/wbs/wbs.yaml` |
 | What does it look like | `.specify/wbs/wbs.md` — generated, never edit |
-| Is a `done` claim true | `python3 extensions/openup/scripts/python/validate_done.py` |
-| What is ready to start | `python3 extensions/openup/scripts/python/select_work.py` |
+| Is a `done` claim true | `sh extensions/openup/run.sh validate_done.py` |
+| What is ready to start | `sh extensions/openup/run.sh select_work.py` |

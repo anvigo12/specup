@@ -458,6 +458,22 @@ def test_advancing_the_lifecycle_does_not_void_an_approval(project):
     assert project.run("validate_trace").metrics["approved_stale"] == 0
 
 
+def test_the_evidence_of_a_finished_node_does_not_void_its_approvals(project):
+    """DOD-001 needs evidence on a done node, so the last step of a task voided what it worked under."""
+    project.artifact("REQ-AUTH-0014")(lambda a: a.update(
+        status="BASELINED",
+        approvals=[{"by": "product-owner", "at": "2026-09-10T09:00:00Z"}],
+    ))
+    project.node("WBS-1.2.3.4.1.1.1")(lambda n: n.update(status="in-progress", evidence=[]))
+    for triple in project.asserted_edges_touching("REQ-AUTH-0014"):
+        project.approve(*triple, by="product-owner")
+    project.node("WBS-1.2.3.4.1.1.1")(lambda n: n.update(status="done", evidence=["EVID-0001"]))
+    assert project.run("validate_trace").status == "PASS"
+
+    project.node("WBS-1.2.3.4.1.1.1")(lambda n: n.update(title="Other work"))
+    assert_fails(project.run("validate_trace"), "TRC-009")
+
+
 def test_a_relabelled_edge_does_not_count_as_verifiable(project):
     """The bypass G2 closes: before TRC-013, relabelling asserted edges 'approved' with any
     syntactically valid hash moved traceability_final from 38% to 81% verifiable."""

@@ -147,5 +147,5 @@ Against spec-kit 1.0.6, using the `tests/fixtures/good` project:
 
 ## Portability note
 
-Shell steps invoke `python3`. On Windows the interpreter is normally `python`; adjust the
-`run:` lines, or install a `python3` shim, before running these on a Windows host.
+Shell steps start `sh`. On Windows, use WSL or the `sh` that Git for Windows installs. SpecUP is not
+tested on Windows.

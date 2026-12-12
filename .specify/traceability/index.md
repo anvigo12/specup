@@ -43,8 +43,8 @@ records what governing itself actually produced — including the parts that do 
 Reproduce with:
 
 ```bash
-python3 extensions/openup/scripts/python/validate_trace.py --json
-python3 extensions/openup/scripts/python/audit.py
+sh extensions/openup/run.sh validate_trace.py --json
+sh extensions/openup/run.sh audit.py
 ```
 
 | Metric | Value | What it means here |
@@ -212,6 +212,6 @@ it buys no verification at all.
 | Relations, derived | `.specify/traceability/derived.yaml` | machine-owned; never hand-edit |
 
 ```bash
-python3 extensions/openup/scripts/python/derive_edges.py --write
-python3 extensions/openup/scripts/python/render_views.py --write
+sh extensions/openup/run.sh derive_edges.py --write
+sh extensions/openup/run.sh render_views.py --write
 ```

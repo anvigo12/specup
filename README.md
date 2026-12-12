@@ -147,7 +147,7 @@ and fails the Elaboration gate on five conditions, which is the state a real pro
 its first day:
 
 ```bash
-python3 extensions/openup/scripts/python/evaluate_gate.py \
+sh extensions/openup/run.sh evaluate_gate.py \
     --gate GATE-LIFECYCLE_ARCHITECTURE --root examples/my-program   # exit 1, 5 of 8 failed
 ```
 
@@ -157,7 +157,7 @@ boundary of what a filesystem check can establish, and the reason the audit prin
 provenance mix beside every coverage figure.
 
 To install this repository instead of a release — developing SpecUP, needing an unreleased
-change, or working offline — use
+change, or with no access to GitHub — use
 [`bundles/specup/install.py`](bundles/specup/README.md#install-a-working-tree) in place of
 steps 2 and 3.
 
@@ -394,9 +394,9 @@ Every phase workflow ends with the same block:
   run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE> --json --out <evidence>"
   continue_on_error: true          # so the branches below are reachable
 
-- id: halt-if-unevaluable          # exit 2 → setup fault, halt hard
+- id: halt-if-unevaluable          # no verdict → setup fault, halt hard
   type: if
-  condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+  condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
 
 - id: enforce-gate                 # exit 1 → governance failure, human decides
   type: if
@@ -646,7 +646,7 @@ evidence fails two.
   there is no `--dev` for bundles. That is fine for a release — the catalog route in the
   Quick start is exactly this — but it means an edit you have not released is unreachable
   through it. [`install.py`](bundles/specup/install.py) covers that case, and is also the
-  only offline route. See
+  only route that does not need GitHub. See
   [Why the two cannot be collapsed](bundles/specup/README.md#why-the-two-cannot-be-collapsed).
 - **Nothing validates a contract document.** `MICROCKS-TEST-*` ids and the `validates`
   relation are reserved in the grammar so nothing has to be renamed later, but no contract
@@ -707,8 +707,8 @@ evidence fails two.
 - **CI exists for this repository only, and is not yet required.** `.github/workflows/` runs the
   suite and the base-branch evaluator. Requiring them on `main` is a repository setting that
   nobody has turned on, and an adopting project writes its own pipeline (§62–63).
-- **`python3` in shell steps.** Windows hosts normally have `python`; adjust the `run:` lines
-  or provide a shim.
+- **A POSIX `sh` in shell steps.** The launcher needs one. On Windows, use WSL or the `sh` that Git
+  for Windows installs. SpecUP is not tested on Windows.
 - **Governance overhead is measured once, by its author, on itself.** `specup.md` §65 warns
   that process can outgrow its value, and §57 implies ~10 artifact fetches per task against
   §33's example of 421 tasks. There is now one data point: 0.1.2 governs SpecUP with SpecUP,

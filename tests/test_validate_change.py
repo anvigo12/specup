@@ -846,6 +846,23 @@ def test_the_command_changes_nothing_in_the_repository(project):
     assert before == (project.git("status", "--porcelain").stdout, project.git("worktree", "list").stdout)
 
 
+@pytest.mark.parametrize("before, after", [("active", "broken"), ("broken", "active"),
+                                           ("superseded", "active")])
+def test_an_edge_that_is_set_to_or_from_broken_is_reported(project, before, after):
+    """A broken edge fails the Definition of Done, so the edit back to active turns a check green."""
+    def status(value):
+        def mutate(document):
+            document["edges"][0]["status"] = value
+        return mutate
+
+    project.edges(status(before))
+    base = project.commit()
+    project.edges(status(after))
+    project.commit()
+
+    assert evidence(judged(project, base), "CHG-006").endswith(f": {before} -> {after}")
+
+
 def test_the_hash_of_an_approved_edge_did_not_change():
     """A date is now written as text. Any other content must keep the hash its approval stored."""
     graph, _config = load_graph(str(GOOD_FIXTURE))

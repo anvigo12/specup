@@ -71,7 +71,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:13", "ubuntu:24.04", "ubuntu:26.04"]
+        # An empty version is the latest uv. The other one is the lowest that run.sh accepts.
+        include:
+          - {image: "debian:13", uv: ""}
+          - {image: "ubuntu:24.04", uv: "0.5.25"}
+          - {image: "ubuntu:26.04", uv: ""}
     name: quick start on ${{ matrix.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -80,7 +84,8 @@ jobs:
 
       - env:
           IMAGE: ${{ matrix.image }}
-        run: docker run --rm -v "$PWD:/specup:ro" "$IMAGE" sh /specup/.github/scripts/quick_start.sh
+          UV: ${{ matrix.uv }}
+        run: docker run --rm -v "$PWD:/specup:ro" "$IMAGE" sh /specup/.github/scripts/quick_start.sh "$UV"
 
   # The one check to require on the main branch. Each leg above is named after its matrix values,
   # so a rule that named a leg would go stale when the matrix changes.

@@ -839,6 +839,65 @@ def test_one_more_edge_does_not_change_the_line_of_the_transition_gate(workspace
     assert done.returncode == 0, done.stdout + done.stderr
 
 
+def add_a_verified_requirement(area: pathlib.Path) -> None:
+    """One more requirement with each edge it needs, so each coverage share goes up."""
+    requirements = area / "change" / ".specify" / "traceability" / "requirements.yaml"
+    document = yaml.safe_load(requirements.read_text())
+    model = next(item for item in document["artifacts"] if item["id"] == "REQ-AUTH-0014")
+    document["artifacts"].append({**model, "id": "REQ-AUTH-0099", "title": "One more requirement"})
+    requirements.write_text(yaml.safe_dump(document))
+    path = area / "change" / ".specify" / "traceability" / "traceability.yaml"
+    store = yaml.safe_load(path.read_text())
+    store["edges"] += [
+        {"from": "WBS-1.2.3.4.1.1.1", "relation": "implements", "to": "REQ-AUTH-0099",
+         "provenance": "asserted"},
+        {"from": "UNIT-AUTH-0031", "relation": "verifies", "to": "REQ-AUTH-0099",
+         "provenance": "asserted"}]
+    path.write_text(yaml.safe_dump(store))
+
+
+def test_a_better_share_does_not_change_a_listed_line_of_the_transition_gate(workspace):
+    """The line held the percentage, so each change that moved it was red with any list."""
+    area, _ = workspace
+    path = area / "change" / ".specify" / "traceability" / "traceability.yaml"
+    store = yaml.safe_load(path.read_text())
+    store["edges"] = [edge for edge in store["edges"]
+                      if (edge["relation"], edge["to"]) != ("verifies", "NON-FR-AUTH-0017")]
+    path.write_text(yaml.safe_dump(store))
+    target = in_phase(area, "TRANSITION")
+    listed = (area / "change" / ".github" / "known-audit-failures.txt").read_text()
+    assert "traceability_final TRC-006: NON-FR-AUTH-0017" in listed, listed
+
+    add_a_verified_requirement(area)
+    commit(area, "one more requirement, implemented and verified")
+    done = run_governance(area, target)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_repair_of_one_of_many_violations_uncovers_no_new_line(workspace):
+    """The gate gave ten lines, so a repair brought up the eleventh, and no edit of the list was right."""
+    area, _ = workspace
+    path = area / "change" / ".specify" / "wbs" / "wbs.yaml"
+    document = yaml.safe_load(path.read_text())
+    leaf = next(node for node in document["nodes"] if node["id"] == "WBS-1.2.3.4.1.1.1")
+    document["nodes"] += [{**leaf, "id": f"WBS-1.2.3.4.1.1.{number}", "name": f"Task {number}",
+                           "evidence": []} for number in range(4, 17)]
+    path.write_text(yaml.safe_dump(document))
+    target = in_phase(area, "CONSTRUCTION")
+    known = area / "change" / ".github" / "known-audit-failures.txt"
+    assert known.read_text().count("definition_of_done_met DOD-001: WBS-") >= 13, known.read_text()
+
+    document["nodes"] = [node for node in document["nodes"] if node["id"] != "WBS-1.2.3.4.1.1.4"]
+    path.write_text(yaml.safe_dump(document))
+    known.write_text("".join(line for line in known.read_text().splitlines(True)
+                             if "WBS-1.2.3.4.1.1.4:" not in line))
+    commit(area, "one violation less")
+    done = run_governance(area, target)
+
+    assert [line for line in done.stdout.splitlines() if line.startswith(("NEW: ", "ADDED: "))] == []
+
+
 def test_a_gate_that_fails_for_a_declared_risk_hides_no_other_violation(workspace):
     """The Transition gate said only `<gate>: FAIL`, so one declared cause stood for each cause."""
     area, _ = workspace

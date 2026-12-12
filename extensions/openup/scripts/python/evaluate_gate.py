@@ -298,16 +298,25 @@ def _wbs_skeleton(ctx: GateContext):
     for check_id in ("WBS-001", "WBS-002", "WBS-003"):
         ok, evidence = ctx.check(ctx.wbs, check_id)
         if not ok:
-            problems += [f"{check_id}: {item}" for item in evidence[:5]]
+            problems += [f"{check_id}: {item}" for item in evidence]
     return not problems, f"WBS skeleton L1={levels[1]} L2={levels[2]} L3={levels[3]}", problems
+
+
+def _violations(verdict: Verdict) -> list[str]:
+    """Each violation of another verdict, whole and by itself.
+
+    A person compares two runs by these lines. A message holds a count or a share that moves, and a
+    list that is cut gives a new line when an older one is repaired. Both look like a new violation.
+    """
+    return [f"{check.id}: {line}" for check in verdict.checks if check.status == "FAIL"
+            for line in check.evidence or [check.message]]
 
 
 @condition("wbs_valid",
            'validate_wbs.py reports no FAIL.')
 def _wbs_valid(ctx: GateContext):
     ok = ctx.wbs.status != "FAIL"
-    failures = [f"{c.id}: {c.message}" for c in ctx.wbs.checks if c.status == "FAIL"]
-    return ok, f"WBS validation {ctx.wbs.status}", failures
+    return ok, f"WBS validation {ctx.wbs.status}", _violations(ctx.wbs)
 
 
 @condition("all_high_risks_have_mitigation",
@@ -377,7 +386,7 @@ def _no_orphans(ctx: GateContext):
            'validate_trace.py reports no FAIL, AND at least half of all edges are independently verifiable — reproduced by a derivation rule, or approved with a signature that still matches its endpoints.')
 def _trace_final(ctx: GateContext):
     ok = ctx.trace.status != "FAIL"
-    failures = [f"{c.id}: {c.message}" for c in ctx.trace.checks if c.status == "FAIL"]
+    failures = _violations(ctx.trace)
     metrics = ctx.trace.metrics
     edges = metrics.get("edges", 0)
     mix = metrics.get("provenance_mix", {})
@@ -411,12 +420,10 @@ def _trace_final(ctx: GateContext):
            'linked requirements are implemented and verified, acceptance criteria have '
            'scenarios, mitigated risks were reassessed with evidence.')
 def _definition_of_done(ctx: GateContext):
-    failures = [f"{c.id}: {c.message}" for c in ctx.done.checks if c.status == "FAIL"]
-    evidence = [item for c in ctx.done.checks if c.status == "FAIL" for item in c.evidence]
+    failures = _violations(ctx.done)
     claimed = ctx.done.metrics.get("done_claimed", 0)
     verified = ctx.done.metrics.get("done_verified", 0)
-    return not failures, f"{verified}/{claimed} node(s) marked done are actually done", \
-        failures + evidence[:10]
+    return not failures, f"{verified}/{claimed} node(s) marked done are actually done", failures
 
 
 @condition("all_gates_passed",
@@ -424,8 +431,6 @@ def _definition_of_done(ctx: GateContext):
 def _all_gates(ctx: GateContext):
     if ctx._depth > 0:
         return True, "nested gate evaluation skipped", []
-    # One line for each violation of the other gate. A line that said only that the gate fails would
-    # hide the next violation behind the first one.
     failures: list[str] = []
     failed = 0
     for name, spec in ctx.config.get("gates", {}).items():
@@ -434,8 +439,7 @@ def _all_gates(ctx: GateContext):
         nested = evaluate(name, ctx, depth=ctx._depth + 1)
         if nested.status == "FAIL":
             failed += 1
-            failures += [f"{name}: {check.id}: {line}" for check in nested.checks
-                         if check.status == "FAIL" for line in check.evidence or [check.message]]
+            failures += [f"{name}: {line}" for line in _violations(nested)]
     return not failed, f"{len(ctx.config.get('gates', {})) - 1 - failed} prior gate(s) passing", failures
 
 

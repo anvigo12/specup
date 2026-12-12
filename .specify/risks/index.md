@@ -66,5 +66,5 @@ happened. Lower one as a decision; never as a repair.
 |---|---|
 | The register | `.specify/risks/risk-register.yaml` |
 | Rendered | `.specify/risks/risk-register.md` — generated, never edit |
-| Are the rules met | `python3 extensions/openup/scripts/python/validate_risk.py` |
-| What does changing one reach | `python3 extensions/openup/scripts/python/impact.py --of RISK-0003` |
+| Are the rules met | `sh extensions/openup/run.sh validate_risk.py` |
+| What does changing one reach | `sh extensions/openup/run.sh impact.py --of RISK-0003` |

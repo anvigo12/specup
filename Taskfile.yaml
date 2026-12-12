@@ -85,6 +85,7 @@ tasks:
     desc: 'Lock the packages of the validators, for a project and for CI (task lock -- --upgrade)'
     cmds:
       - uv lock --project extensions/openup {{.CLI_ARGS}}
+      - uv lock --script bundles/specup/install.py {{.CLI_ARGS}}
       - |
         {
           echo "# Made from extensions/openup/uv.lock. After a change of that file:"

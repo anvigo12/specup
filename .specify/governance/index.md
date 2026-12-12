@@ -35,7 +35,7 @@
 | `quality-gates.md` | the gate conditions registered in `evaluate_gate.py` |
 
 ```bash
-python3 extensions/openup/scripts/python/render_views.py --write
+sh extensions/openup/run.sh render_views.py --write
 ```
 
 A governance document that disagrees with its check is worse than no document: people follow

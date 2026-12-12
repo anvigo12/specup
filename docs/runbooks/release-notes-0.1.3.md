@@ -9,9 +9,11 @@ also gives you a check on what a change does, and an install that works on a cur
 
 ## Upgrade from 0.1.2
 
-Do these steps in this order. Commit your work first.
+Do these steps in this order. Commit your work first, and finish or stop each workflow run that is
+paused. `specify workflow resume` uses the workflow that the run started with, so a run from 0.1.2 can
+still pass a gate that gave no verdict, and no check reads that copy. Start it again after the update.
 
-1. **Install [`uv`](https://docs.astral.sh/uv/getting-started/installation/) 0.4.30 or later.**
+1. **Install [`uv`](https://docs.astral.sh/uv/getting-started/installation/) 0.5.25 or later.**
 2. **Update the bundle in place.**
 
    ```bash
@@ -50,7 +52,7 @@ has the condition `enforcement_intact`, and names the workflow file.
 **`WFL-003` compares the two conditions whole.** Before 0.1.3 it searched for a part of the text, so
 `exit_code == 10` and `exit_code == 1 and false` also passed.
 
-**The validators need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) 0.4.30 or
+**The validators need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) 0.5.25 or
 later, and no `pip install`.** Every command is now
 `sh .specify/extensions/openup/run.sh <script>.py`. The launcher gives the script the packages that
 `uv.lock` names. It does not change the system Python, and it makes no virtual environment in the
@@ -167,8 +169,14 @@ read, so the change that repairs the path ends with exit `2` too.
 label, so an edge whose endpoint changed after the approval still met `baseline_min_provenance:
 approved`. Read the content again and run `approve_edge.py`.
 
+**The `evidence` of a WBS node is not part of what an approval covers.** The Definition of Done needs it
+on a node that is done, so the last step of a task would otherwise make its approvals void. An approval
+that you gave to an edge of a node that already held evidence is void once. Approve that edge again.
+
 **`all_gates_passed` gives each violation of the other gates.** Before 0.1.3 it gave one line,
-`<gate>: FAIL`, for any number of them.
+`<gate>: FAIL`, for any number of them. `wbs_valid`, `traceability_final`, `definition_of_done_met` and
+`wbs_levels_1_to_3_valid` also give each violation, with the id of its check. Before 0.1.3 they gave a
+count, or the first few.
 
 **`no_open_critical_risks` and `no_open_high_risks` name each open risk.** Before 0.1.3 they gave
 one line with a count. A script that reads that line must be updated.

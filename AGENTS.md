@@ -128,7 +128,7 @@ owns the decision.
 ## Checking where you stand
 
 ```bash
-python3 extensions/openup/scripts/python/audit.py
+sh extensions/openup/run.sh audit.py
 ```
 
 ---

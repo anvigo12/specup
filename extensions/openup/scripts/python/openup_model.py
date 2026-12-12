@@ -1078,6 +1078,10 @@ class Graph:
 # APPROVED -> BASELINED must not void a signature, but editing the requirement must.
 LIFECYCLE_KEYS = {"status", "approvals", "baseline"}
 
+# DOD-001 needs evidence on a node that is done. If that record voided the approvals of the node,
+# the last step of each task would fail TRC-009, and CHG-003 would refuse the repair beside it.
+NODE_LIFECYCLE_KEYS = LIFECYCLE_KEYS | {"evidence"}
+
 
 def endpoint_fingerprint(graph: "Graph", identifier: str) -> str:
     """Canonical text for one endpoint of an approved edge.
@@ -1093,7 +1097,8 @@ def endpoint_fingerprint(graph: "Graph", identifier: str) -> str:
     # otherwise stand in front of the risk, so an edit to the risk would void no approval.
     for store in (graph.wbs, graph.risks, graph.artifacts):
         if identifier in store:
-            body = {k: v for k, v in store[identifier].items() if k not in LIFECYCLE_KEYS}
+            lifecycle = NODE_LIFECYCLE_KEYS if store is graph.wbs else LIFECYCLE_KEYS
+            body = {k: v for k, v in store[identifier].items() if k not in lifecycle}
             # An unquoted date in YAML is a date, which JSON cannot hold.
             return json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
     return identifier

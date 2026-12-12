@@ -5,7 +5,8 @@
 #
 # The exit code is the script's: 0 pass, 1 a governance failure, 2 could not evaluate. uv itself
 # exits 1 when it cannot get a package, and a workflow reads 1 as a gate that failed. So the
-# packages are prepared first, and a failure there is 2 (NON-FR-CORE-0002).
+# packages are prepared first, and a failure there is 2 (NON-FR-CORE-0002). uv before 0.5.25 also
+# exits 1 when a signal ends the script, so the launcher refuses it.
 #
 # It makes no virtual environment in the project. uv keeps the packages in its own cache, so the
 # first run needs the network and the next ones do not.
@@ -28,13 +29,19 @@ refuse() {
     esac
     shift
   done
+  case $out in "" | /*) ;; *) out=./$out ;; esac
   if [ -n "$out" ]; then
-    { mkdir -p "$(dirname "$out")" \
+    { [ ! -d "$out" ] && mkdir -p "$(dirname "$out")" \
       && printf '{\n  "validator": "%s",\n  "status": "ERROR",\n  "error": "%s"\n}\n' \
         "$(escape "$script")" "$(escape "$message")" > "$out.$$.tmp" \
-      && mv "$out.$$.tmp" "$out"; } || echo "ERROR: could not write the verdict to --out" >&2
+      && replace "$out.$$.tmp" "$out"; } || echo "ERROR: could not write the verdict to --out" >&2
   fi
   exit 2
+}
+
+# A link stays a link, and the file that it names gets the record, as the scripts do it.
+replace() {
+  if [ -L "$2" ]; then cat "$1" > "$2" && rm "$1"; else mv "$1" "$2"; fi
 }
 
 escape() {
@@ -48,7 +55,20 @@ esac
 command -v uv >/dev/null 2>&1 \
   || refuse "uv is not on the PATH. See https://docs.astral.sh/uv/getting-started/installation/" "$@"
 
-uv run --quiet --isolated --frozen --project "$here" python -c "" \
+version=$(uv --version)
+case ${version%% (*} in
+  "uv 0."[0-4].* | "uv 0.5."[0-9] | "uv 0.5."1[0-9] | "uv 0.5."2[0-4])
+    refuse "$version is too old. The launcher needs uv 0.5.25 or later" "$@" ;;
+esac
+grep -q '^if __name__ == "__main__":' "$here/scripts/python/$script" \
+  || refuse "$script is a module of the engine and not a command" "$@"
+
+# The last line must find each package in the cache, so the cache must stay after this step.
+unset UV_NO_CACHE
+prepare() {
+  uv run --quiet --isolated --frozen "$@" --project "$here" python -E -s -c ""
+}
+prepare --offline 2>/dev/null || { prepare && prepare --offline; } \
   || refuse "uv could not prepare the packages that $here/uv.lock names" "$@"
 shift
 exec uv run --quiet --isolated --frozen --offline --project "$here" \

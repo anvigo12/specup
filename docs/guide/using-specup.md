@@ -106,7 +106,7 @@ exception becomes exit `2` and never a `FAIL` verdict. It does not catch `System
 |---|---|---|
 | `--root PATH` | `.` | Run against a project other than the working directory |
 | `--json` | off | Machine-readable verdict on stdout, for agents and pipelines |
-| `--out PATH` | none | *Also* write the JSON verdict to a file |
+| `--out PATH` | none | *Also* write the JSON verdict to a file. `init_openup.py` does not have this flag |
 | `--version` | — | Print `<command> (SpecUP <version>)` and exit `0`. It is answered before any other argument is checked, so a command with required arguments prints it without them. Nothing is run and nothing is written. It is answered when PyYAML is missing, too |
 
 `--out` looks redundant next to `--json` and is not. A workflow shell step cannot pipe
@@ -118,8 +118,12 @@ The file always describes the run that wrote it. A run that ends with exit `2` r
 file with an ERROR record, whatever the cause was, so a stale `PASS` from an earlier run never
 survives a run that could not be evaluated. That includes a wrong argument, a missing PyYAML and a
 launcher that finds no `uv`. If the file cannot be written, the command says so on stderr and still
-exits `2`. One case is left: a command that a timeout or `kill -9` ends writes nothing, so the old
-file stays. Its exit code is not `0` or `1`, and a workflow stops on it.
+exits `2`.
+
+A timeout and `kill -9` are different. The exit code is not `0` or `1`, and a workflow stops on it,
+but no ERROR record is written. A script that `kill -9` ends leaves the old file. After a timeout, or
+after `kill -9` of the launcher, the script can go on and write the file later. So before you use a
+file from such a run, evaluate again.
 
 **A file that a command writes is written whole.** The text goes to a temporary file beside the
 target, and a rename puts it in place. An interrupt, or any error before the rename, leaves the
@@ -170,9 +174,11 @@ The validators run on a supported Python without a change to the system interpre
 `uv.lock` names, through [`uv`](https://docs.astral.sh/uv/). It makes no virtual environment in the
 project, and it does not change the system Python. It ignores `PYTHONPATH` and the packages of the
 user, so a `yaml.py` in the directory you start from cannot replace the package. The exit code is
-the script's. When `uv` is missing, or cannot get a package, the exit code is `2`.
+the script's. When `uv` is missing, is older than 0.5.25, or cannot get a package, the exit code is
+`2`. The older versions exit `1` when a signal ends the script, and `1` means a failed gate.
 
-Only the first run needs the network. After that `uv` has the packages in its cache. The script
+Only the first run needs the network. After that `uv` has the packages in its cache, so the launcher
+ignores `UV_NO_CACHE`. With `no-cache = true` in a `uv.toml` it cannot start, and it says so. The script
 needs a POSIX `sh`: on Windows, use WSL or the `sh` that Git for Windows installs.
 
 There is no second path to keep in sync, and nothing that could drift between what the agent
@@ -204,7 +210,7 @@ it has not been changed in a way that removes the stop, and records the change w
 
 | Need | Why |
 |---|---|
-| [`uv`](https://docs.astral.sh/uv/getting-started/installation/) ≥ 0.4.30 | It gives each validator its packages. It also gets a Python 3.11 or later when the machine has none |
+| [`uv`](https://docs.astral.sh/uv/getting-started/installation/) ≥ 0.5.25 | It gives each validator its packages. It also gets a Python 3.11 or later when the machine has none |
 | `specify` CLI ≥ 1.0.6 | Spec Kit itself |
 | A git repository | Every governed artifact is a version-controlled file |
 
@@ -248,7 +254,8 @@ refuses nothing. Installed alone, the preset reads as fully authoritative while 
 it names silently does not run.
 
 To install a working tree instead of a release — developing SpecUP, needing an unreleased
-change, or with no network — use the repository's own installer:
+change, or with no access to GitHub — use the repository's own installer. Its first run needs the
+Python package index, or a `uv` cache that has PyYAML:
 
 ```bash
 uv run /path/to/specup/bundles/specup/install.py --project .
@@ -260,7 +267,7 @@ route `specify bundle list` shows 0 components, which is correct and explained i
 [`bundles/specup/README.md`](../../bundles/specup/README.md#why-the-two-cannot-be-collapsed).
 
 **`uv` is not optional.** `bundle install` says so itself — it prints
-`! Requires external tools: uv >=0.4.30` from the bundle manifest — but a warning you scrolled
+`! Requires external tools: uv >=0.5.25` from the bundle manifest — but a warning you scrolled
 past and an exit code you can see are different things, so check:
 
 ```bash
@@ -961,7 +968,8 @@ Two decisions inside that are worth knowing before you rely on it.
 **`status`, `approvals` and `baseline` are excluded from the fingerprint.** An approval is
 about *what* was approved, not where the artifact sits in the state machine. Advancing
 `APPROVED → BASELINED` must not void a signature; editing the requirement's title or owner
-must.
+must. The `evidence` of a WBS node is excluded too, because the Definition of Done needs it on a node
+that is done: the last step of a task must not void the approvals that the task worked under.
 
 **A source path fingerprints as the path, not the file's bytes.** An approved edge to a file
 records *which file was approved for this role*. Source churn is continuous and expected, and
@@ -1124,7 +1132,7 @@ better.
 | `TRC-010` | FAIL | Every `derived` edge is reproduced by the rule it names | **Never fixable by relabelling.** Either the claim is wrong or the filesystem is. Edges naming an unimplemented rule are counted, not failed |
 | `TRC-011` | FAIL | Every edge an implemented rule produces is present in some store | The one check here with a mechanical fix: `derive_edges.py --write` |
 | `TRC-012` | FAIL / SKIP | Every acceptance criterion has ≥1 scenario executing it. **SKIP** if `require_scenario_per_ac: false` | A criterion nobody wrote a scenario for has not been specified, only asserted |
-| `TRC-013` | **WARN** | Every `approved` edge still matches its `approved_endpoints_hash` | Warns rather than fails, and demotes the edge out of `approved_verified`. A stale hash after a legitimate edit is a normal event, and failing the whole validator would make people avoid `approved` entirely — which is how the feature dies a second time |
+| `TRC-013` | **WARN** | Every `approved` edge still matches its `approved_endpoints_hash` | Warns rather than fails, and demotes the edge out of `approved_verified`. On a baselined requirement `TRC-009` also fails, when `baseline_min_provenance` is `approved`. A stale hash after a legitimate edit is a normal event, and failing the whole validator would make people avoid `approved` entirely — which is how the feature dies a second time |
 
 `TRC-008` orphan categories:
 
@@ -1349,10 +1357,10 @@ not call it, because they have no target to compare with.
 |---|---|---|---|
 | `CHG-001` | WARN | edits a protected path, with its class from `evaluator-surface.yml` | The change is judged without these edits, and the next one is judged with them. Read each one |
 | `CHG-002` | WARN | edits a configuration key, and says whether the new value is weaker, stricter, or of no known direction. Weaker is a higher exposure threshold, a lower coverage threshold, a smaller perimeter, one more exclusion, one condition fewer | A gate that passes after a weaker value can pass because of it. A stricter value judges the next change. It compares the configuration in force; an edit to the defaults that an extension ships is a `CHG-001` line |
-| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits content and keeps the approval it had; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Four things are a WARN: an approval of content that the target already has, an approval that is withdrawn, an edit under an approved edge whose approval was for other content already (`TRC-009` and `TRC-013` do not count it), and an edited file that an approved record names as its source |
+| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits an artifact and keeps its own record of approval; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Four things are a WARN: an approval of content that the target already has, an approval that is withdrawn, an edit of an endpoint of an approved edge, which makes the approval void (`TRC-009` and `TRC-013` do not count it), and an edited file that an approved record names as its source |
 | `CHG-004` | WARN | moves an artifact to a state past `REVIEW`, and says so when it has no approval | With no approval there is nothing for `CHG-003` to refuse |
 | `CHG-005` | WARN | lowers the probability or the impact of a risk, or accepts, closes or removes it | It names the threshold that the exposure falls below |
-| `CHG-006` | WARN | removes a requirement or an edge, or gives an edge a label that claims more | Coverage is a ratio, and a removed requirement raises it |
+| `CHG-006` | WARN | removes a requirement or an edge, gives an edge a label that claims more, or sets an edge to or from `broken` or `superseded` | Coverage is a ratio, and a removed requirement raises it |
 | `CHG-007` | WARN | removes a test or a scenario that verified a requirement: its record, its file, or the scenario's tag | A test that is removed from a file that stays is not seen |
 
 A WARN says that a class of edit is there. It does not say that the edit is wrong. When a change
@@ -1586,9 +1594,9 @@ reopens it from `accepted`. The run audits the tree a second time as if those ri
 allows only the lines that are then gone, and names them on the summary page.
 
 A line of the list shows `N` for the exposure of a risk and for the threshold beside it, so a risk
-that you assess again keeps its line. In the `CONSTRUCTION` phase, a risk that grows past the critical
-threshold gets a new one, because that gate names each open critical risk. In the other phases no
-line reports it.
+that you assess again keeps its line. In the `CONSTRUCTION` and `TRANSITION` phases, a risk that grows
+past the critical threshold gets a new one, because the gate names each open critical risk. In
+`INCEPTION` and `ELABORATION` no line reports it.
 
 ### What a change does
 
@@ -1859,6 +1867,20 @@ Context hierarchy
   Dangling refs:   0
   Status: PASS
 
+Approvals
+  witnessed:    0  (0%)  a signature git verified
+  claimed:      3  (100%)  a name, and nothing tying it to a person
+  Named approvers: architect, backend-lead, iteration-owner, product-owner, qa-lead, release-owner, security-team
+  Witness floor:   not set (approvals.require_witness_at_or_above)
+  Status: PASS
+
+Docstrings
+  Analysed:        0 of 2 perimeter file(s)  (2 not analysed)
+  Documented:      0/0 exported symbol(s)  (0%)
+  Anchored:        0/0 file(s) name a governing artifact
+  Enforced:        DOC-002, DOC-005  (the rest warn; docs.enforce is the ratchet)
+  Status: PASS
+
 Gate GATE-LIFECYCLE_ARCHITECTURE
   [PASS] architecture_baselined  1 ADR(s), 0 not yet approved
   ...
@@ -1980,6 +2002,9 @@ installed workflow no longer holds its gate block. The failure names the file.
   names the overlay, so a reviewer who reads it sees the change.
 - An overlay that removes `evaluate-gate` itself leaves the run with no step that evaluates the
   gate. The next direct run of `evaluate_gate.py` fails on it.
+- A paused run keeps the workflow that it started with, in `.specify/workflows/runs/<run-id>/`, and
+  `specify workflow resume` uses that copy. The check does not read it. After you update SpecUP,
+  start a paused run again and do not resume it.
 - A project with no installed OpenUP workflow passes. Deleting the workflow leaves nothing to
   check, and the condition cannot tell that from a project that never installed one.
 - A file in the working tree cannot anchor its own enforcement. The anchor has to be a check that
@@ -2165,7 +2190,9 @@ Per `.specify/governance/change-control.md`:
 ### 3. Expect the approvals to withdraw themselves
 
 Editing the artifact voids the signatures on edges touching it. `TRC-013` recomputes the hash,
-warns, and moves the edge out of `approved_verified` — the count the release gate scores.
+warns, and moves the edge out of `approved_verified` — the count the release gate scores. With
+`baseline_min_provenance: approved`, which is the default, `TRC-009` also fails until each edge of the
+baselined requirement is approved again.
 
 That is the mechanism working, not a problem to route around. Re-approve deliberately:
 
@@ -2260,7 +2287,7 @@ Every setting below is read by something. Nothing in this file is decorative.
 
 | Key | Default | Read by | Change it when |
 |---|---|---|---|
-| `enforce[]` | empty | `DOC-001`, `DOC-003`, `DOC-004` | A check that warns has nothing left to report, and must stay that way |
+| `enforce[]` | `[]` | `DOC-001`, `DOC-003`, `DOC-004` | A check that warns has nothing left to report, and must stay that way |
 | `max_docstring_lines` | `40` | `DOC-006` | Rarely — a longer docstring carries an argument that belongs in an ADR |
 
 ### `traceability`
@@ -2318,7 +2345,7 @@ not run that check. See [§7](#enforcement_intact-is-on-all-four-gates).
 
 | Key | Default | Notes |
 |---|---|---|
-| `fail_on[]` | `broken_references`, `orphan_requirements`, `orphan_wbs_nodes`, `unmitigated_high_risk`, `coverage_below_threshold` | Each maps to a specific check (`TRC-002`, `TRC-008` ×2, `RISK-004`, `TRC-005`) |
+| `fail_on[]` | `broken_references`, `orphan_requirements`, `orphan_wbs_nodes`, `unmitigated_high_risk`, `coverage_below_threshold`, `dangling_docstring_anchor` | Each maps to a specific check (`TRC-002`, `TRC-008` ×2, `RISK-004`, `TRC-005`, `DOC-002`) |
 
 The provenance mix is always emitted and is deliberately **not** configurable.
 
@@ -2445,8 +2472,8 @@ thing it was built to prevent.
   the two workflows under `.github/` are this repository's own. You write yours.
 - **No commit-trailer validation and no pre-commit hook.** Nothing forces a change through
   change control.
-- **`python3` in shell steps.** Windows hosts normally have `python`; adjust the `run:` lines
-  or provide a shim.
+- **A POSIX `sh` in shell steps.** The launcher needs one. On Windows, use WSL or the `sh` that Git
+  for Windows installs. SpecUP is not tested on Windows.
 - **Governance overhead is unmeasured**, and it is the thing most likely to sink the approach.
   Track it from your first Construction iteration. If governed work is slower than ungoverned
   work without a corresponding drop in defects or audit effort, cut scope — reduce the

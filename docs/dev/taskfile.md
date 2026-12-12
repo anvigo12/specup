@@ -202,9 +202,8 @@ Two supporting reasons:
 
 ### One thing not verified
 
-The README lists `python3` in shell steps as a portability limitation (Windows hosts normally
-have `python`). Taskfile's embedded `mvdan/sh` interpreter is the documented fix for that class
-of problem, but it has not been tested here and it trades a portability problem for a
-distribution one — every Windows user would then need `task` as well. A `python3` shim, or
-resolving the interpreter in the workflow, is the cheaper fix and stays inside the boundary
-above.
+The README lists the POSIX `sh` in shell steps as a limitation on Windows. Taskfile's embedded
+`mvdan/sh` interpreter is the documented fix for that class of problem, but it has not been tested
+here and it trades a portability problem for a distribution one — every Windows user would then need
+`task` as well. The `sh` of WSL or of Git for Windows is the cheaper fix and stays inside the
+boundary above.

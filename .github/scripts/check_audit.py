@@ -19,8 +19,9 @@ audit runs a second time as if those risks were accepted, and only a line that i
 be added. A record that breaks its schema fails both times, so its line may not.
 
 The exposure of a risk, the threshold beside it and the count of violations are not compared. A risk
-that is assessed again is the same violation. Only the Construction gate has a line of its own for a
-risk that becomes critical. In another phase, nothing here reports that a listed risk grew.
+that is assessed again is the same violation. The gates of Construction and Transition have a line of
+their own for a risk that becomes critical. In Inception and Elaboration, nothing here reports that a
+listed risk grew.
 
 Run the copy that belongs to the base branch. Exit 0 when the sets are equal, 1 when they differ,
 and 2 when the audit or the evaluated list could not be read.

@@ -41,7 +41,8 @@ sh .specify/extensions/openup/run.sh approve_edge.py \
 
 `TRC-013` recomputes that hash from the endpoints as they now stand. If either endpoint has been
 edited since, the edge is WARNed and drops out of `approved_verified` — the count
-`traceability_final` actually scores — until someone approves it again. An approval binds the
+`traceability_final` actually scores — until someone approves it again. On a baselined requirement
+`TRC-009` also fails, when `baseline_min_provenance` is `approved`. An approval binds the
 *content* it was given for; it does not prove a human ran the command.
 
 This exists because you are writing both the code and the proof that it was traced. Marking a

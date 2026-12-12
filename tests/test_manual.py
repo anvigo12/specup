@@ -4,7 +4,8 @@ Implements the tests of NON-FR-DOCS-0001, in both directions. The code is read w
 check id that only a docstring or a comment mentions does not count as a check.
 
 They do NOT read a sentence. A description that is wrong about the right id still passes, and so
-does a severity: the manual's `Sev` column is prose to this test.
+does a severity: the manual's `Sev` column is prose to this test. The defaults in IN_WORDS are
+sentences too.
 """
 
 from __future__ import annotations
@@ -17,8 +18,10 @@ import re
 import pytest
 import yaml
 
+import audit
 import evaluate_gate
 from conftest import REPO_ROOT, SCRIPTS
+from good_repository import copy_good_repository
 from openup_model import DEFAULT_CONFIG, _deep_merge
 
 MANUAL = (REPO_ROOT / "docs" / "guide" / "using-specup.md").read_text()
@@ -29,6 +32,8 @@ CONFIG = yaml.safe_load((SCRIPTS.parent.parent / "openup-config.yml").read_text(
 CHECK_ID = re.compile(r"(?<![A-Z-])(?!SHA-)[A-Z]{3,4}-\d{3}\b")
 # The manual says of each of these that it is not built.
 NOT_BUILT = {"EVD-002"}
+# The manual describes the default of each of these and does not list it.
+IN_WORDS = {"traceability.stores", "traceability.perimeter.exclude"}
 
 
 def section(title: str, level: int = 2, text: str = MANUAL) -> str:
@@ -122,6 +127,35 @@ def test_every_command_is_in_the_list_of_commands_and_in_the_readme():
     assert f"{len(COMMANDS)} CLIs." in README
 
 
+def test_the_table_of_commands_gives_the_number_of_checks():
+    counts = dict(COUNTED)
+    compared = 0
+    for script, purpose, *_ in rows(section("Everything is a script you can run yourself", 3)):
+        written = re.match(r"(\d+) checks?\b", purpose)
+        if written:
+            assert written[1] == counts[script.strip("`")], script
+            compared += 1
+    assert compared > 3
+
+
+def test_the_manual_describes_the_gates_that_exist_each_in_its_phase():
+    described = re.findall(r"^### `(GATE-\w+)` — (\w+)$", section("7. Gates"), re.M)
+    assert [(gate, phase.upper()) for gate, phase in described] \
+        == [(gate, declared["phase"]) for gate, declared in CONFIG["gates"].items()]
+
+
+def test_the_audit_report_in_the_manual_is_the_real_one(tmp_path, monkeypatch, capsys):
+    """It said `Real output from the fixture`, and two of its sections were absent."""
+    root = copy_good_repository(tmp_path / "project")
+    monkeypatch.setattr("sys.argv", ["audit.py", "--root", str(root)])
+    assert audit.main() == 0
+    real = capsys.readouterr().out.strip().splitlines()
+    start = MANUAL.index("OPENUP AI ENGINEERING AUDIT")
+    shown = MANUAL[start:MANUAL.index("```", start)].strip().splitlines()
+    cut = shown.index("  ...")
+    assert shown[:cut] == real[:cut] and shown[cut + 1:] == real[cut + 1 - len(shown):]
+
+
 def test_each_gate_table_lists_the_conditions_of_the_shipped_configuration():
     for gate, declared in CONFIG["gates"].items():
         listed = [row[0].strip("`") for row in rows(section(f"`{gate}` — ", 3))]
@@ -157,13 +191,12 @@ def test_the_configuration_reference_has_every_key_that_the_configuration_can_ho
 
 
 def test_a_default_in_the_configuration_reference_is_the_shipped_one():
-    compared = 0
     for key, written in settings().items():
-        one = re.fullmatch(r"`([^`]+)`", written)
         shipped = _deep_merge(DEFAULT_CONFIG, CONFIG)
         for part in key.split("."):
             shipped = shipped.get(part) if isinstance(shipped, dict) else None
-        if one and not isinstance(shipped, list):
-            assert yaml.safe_load(one.group(1)) == shipped, key
-            compared += 1
-    assert compared > 15
+        values = [yaml.safe_load(value) for value in re.findall(r"`([^`]+)`", written)]
+        if key in IN_WORDS:
+            assert values != shipped, f"{key} is listed now, so take it out of IN_WORDS"
+        else:
+            assert values in (shipped, [shipped]), (key, written)

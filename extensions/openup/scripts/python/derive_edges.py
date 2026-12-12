@@ -67,8 +67,7 @@ def write_store(args) -> int:
 
     atomic_write_text(target, "\n".join(lines) + "\n")
 
-    relative = target.relative_to(pathlib.Path(args.root).resolve()) if target.is_absolute() else target
-    print(f"wrote {total} derived edge(s) to {relative}")
+    print(f"wrote {total} derived edge(s) to {target.relative_to(args.root)}")
     for rule in sorted(derivations):
         for note in derivations[rule].notes:
             print(f"  [{rule}] {note}")

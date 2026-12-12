@@ -29,7 +29,7 @@ it cannot reproduce. Writing one in by hand does not make it true, it makes the 
 To see what the rules can and cannot recover here:
 
 ```bash
-python3 extensions/openup/scripts/python/derive_edges.py --root examples/my-program
+sh extensions/openup/run.sh derive_edges.py --root examples/my-program
 ```
 
 Two things in that output are worth reading. `by_rule` shows `gherkin-tag-scan` and
