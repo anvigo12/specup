@@ -251,7 +251,7 @@ def _definition_of_ready(graph, config) -> str:
                  "These are applied, not advised. `select_work.py` refuses to return a task "
                  "that fails any of them, and each refusal is tagged with the rule id above:",
                  "", "```bash",
-                 "python3 .specify/extensions/openup/scripts/python/select_work.py --json",
+                 "sh .specify/extensions/openup/run.sh select_work.py --json",
                  "```", "",
                  "A task that is not ready is not blocked forever — it is blocked until the "
                  "missing link exists. The reasons are the work.")
@@ -266,7 +266,7 @@ def _definition_of_done(graph, config) -> str:
                  "s29 asks for `status: done` to be *a computed governance state rather than a "
                  "casual AI declaration*. These are the computations:",
                  "", "```bash",
-                 "python3 .specify/extensions/openup/scripts/python/validate_done.py --json",
+                 "sh .specify/extensions/openup/run.sh validate_done.py --json",
                  "```", "",
                  "Two of s29's clauses are missing on purpose. Contract tests and Microcks "
                  "conformance have nothing behind them yet (see the project README's "
@@ -301,7 +301,7 @@ def _quality_gates(graph, config) -> str:
                  "`evaluate_gate.py`, from which these descriptions are taken. A gate "
                  "passes only if all of its conditions pass; absence of evidence fails a "
                  "condition rather than skipping it.", "", "```bash",
-                 "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py "
+                 "sh .specify/extensions/openup/run.sh evaluate_gate.py "
                  "--gate GATE-LIFECYCLE_ARCHITECTURE --json", "```", "", *blocks)
 
 

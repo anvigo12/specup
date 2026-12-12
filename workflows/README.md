@@ -35,12 +35,12 @@ Every phase workflow ends with the same three-step block, and the shape is delib
 ```yaml
 - id: evaluate-gate
   type: shell
-  run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <GATE> --json --out <evidence path>"
+  run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE> --json --out <evidence path>"
   continue_on_error: true      # so the branches below are reachable
 
 - id: halt-if-unevaluable
   type: if
-  condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+  condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
   then:
     - id: cannot-evaluate
       type: shell

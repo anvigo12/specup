@@ -7,6 +7,7 @@ twenty, and each test states exactly which invariant it is breaking.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import pathlib
@@ -34,6 +35,29 @@ os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
 from good_repository import copy_good_repository  # noqa: E402
 from good_repository import git as run_git  # noqa: E402
 from good_repository import head as git_head  # noqa: E402
+
+
+def pytest_addoption(parser):
+    parser.addoption("--strict-skips", action="store_true", help=(
+        "Fail when a test skips, unless it needs Spec Kit and Spec Kit is not installed. CI uses it: "
+        "a skip on a runner is a test that nobody ran, in a report that is green."))
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Does NOT judge a run that failed already, or one without the option."""
+    if not session.config.getoption("--strict-skips") or exitstatus != pytest.ExitCode.OK:
+        return
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+    missing = importlib.util.find_spec("specify_cli") is None
+    skipped = [f"{report.nodeid}: {report.longrepr[2]}" for report in reporter.stats.get("skipped", [])]
+    wrong = [line for line in skipped
+             if not (missing and line.endswith(": Skipped: specify-cli is not installed"))]
+    if wrong or (missing and not skipped):
+        reporter.write_line("\n--strict-skips: these tests must run here:" if wrong else
+                            "\n--strict-skips: the tests that need Spec Kit did not say that they skip")
+        for line in wrong:
+            reporter.write_line(f"  {line}")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 class Project:

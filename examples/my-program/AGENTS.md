@@ -132,7 +132,7 @@ owns the decision.
 ## Checking where you stand
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh audit.py
 ```
 
 

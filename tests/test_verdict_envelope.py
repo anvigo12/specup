@@ -12,9 +12,9 @@ verdict, and each of the five statements the maintainer approved is one test cla
     specup_version, schema_version, generated_at                           NON-FR-CORE-0009
 
 When git cannot answer, the commit and the dirty flag are `null` and the run goes on. The ERROR
-record of a run that could not be evaluated carries the envelope too. Two records are written
-before a project root exists, and they carry none: the one for an argument error and the one for a
-missing PyYAML.
+record of a run that could not be evaluated carries the envelope too. Three records are written
+before a project root exists, and they carry none: the one for an argument error, the one for a
+missing PyYAML, and the one that `run.sh` writes (`test_launcher.py`).
 
 They do NOT test that the fields are true outside git: a `null` states that git could not say.
 """

@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 
 import pytest
 import yaml
@@ -34,6 +35,10 @@ def document(name: str) -> dict:
 
 def steps(name: str) -> list[dict]:
     return [step for job in document(name)["jobs"].values() for step in job["steps"]]
+
+
+def manifest(path: str) -> dict:
+    return yaml.safe_load((REPO_ROOT / path).read_text())
 
 
 class TestTheFiles:
@@ -59,13 +64,57 @@ class TestTheFiles:
     def test_the_check_named_ci_passes_only_when_every_leg_passed(self, result):
         jobs = document("ci")["jobs"]
         job = jobs["ci"]
-        assert job["if"] == "always()" and {job["needs"]} == set(jobs) - {"ci"}
+        assert job["if"] == "always()" and set(job["needs"]) == set(jobs) - {"ci"}
         [step] = job["steps"]
-        assert step["env"] == {"RESULT": f"${{{{ needs.{job['needs']}.result }}}}"}
+        assert step["env"] == {"RESULTS": "${{ join(needs.*.result, ' ') }}"}
 
-        done = subprocess.run(["bash", "-e", "-c", step["run"]], env={**os.environ, "RESULT": result})
+        for place in range(len(job["needs"])):
+            results = ["success"] * len(job["needs"])
+            results[place] = result
+            done = subprocess.run(["bash", "-e", "-c", step["run"]],
+                                  env={**os.environ, "RESULTS": " ".join(results)})
+            assert (done.returncode == 0) == (result == "success")
 
-        assert (done.returncode == 0) == (result == "success")
+    def test_both_ends_of_the_spec_kit_range_are_installed(self, tmp_path):
+        """NON-FR-CI-0003. The step reads the range that a user gets, and uv finds each end of it."""
+        job = document("ci")["jobs"]["tests"]
+        legs = job["strategy"]["matrix"]["include"]
+        assert {leg["spec-kit"] for leg in legs} == {"none", "lowest-direct", "highest"}
+        [step] = [step for step in job["steps"] if "specify-cli" in step.get("run", "")]
+        assert step["env"] == {"RESOLUTION": "${{ matrix.spec-kit }}"}
+
+        recorder = tmp_path / "uv"
+        recorder.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$RECORD"\n')
+        recorder.chmod(0o755)
+        record = tmp_path / "record"
+        subprocess.run(["bash", "-e", "-c", step["run"]], check=True, cwd=REPO_ROOT, env={
+            "PATH": f"{tmp_path}:{os.environ['PATH']}", "RECORD": str(record),
+            "RESOLUTION": "lowest-direct", "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")})
+        declared = manifest("extensions/openup/extension.yml")["requires"]["speckit_version"]
+        assert record.read_text().splitlines()[:5] == [
+            "pip", "install", "--resolution", "lowest-direct", f"specify-cli{declared}"]
+
+    def test_every_manifest_declares_the_range_that_ci_tests(self):
+        declared = {path: manifest(path)["requires"]["speckit_version"] for path in (
+            "extensions/openup/extension.yml", "bundles/specup/bundle.yml",
+            "presets/openup-governance/preset.yml",
+            *(f"workflows/openup-{phase}/workflow.yml"
+              for phase in ("inception", "elaboration", "construction", "transition")))}
+        assert len(set(declared.values())) == 1, declared
+
+    def test_the_lowest_python_that_is_declared_is_a_leg(self):
+        tools = manifest("extensions/openup/extension.yml")["requires"]["tools"]
+        [floor] = [tool["version"] for tool in tools if tool["name"] == "python"]
+        assert floor == f">={document('ci')['jobs']['tests']['strategy']['matrix']['python'][0]}"
+
+    def test_the_quick_start_runs_the_steps_of_the_readme(self):
+        """One step differs, the installation, because the catalog holds the last release."""
+        readme = (REPO_ROOT / "README.md").read_text().split("## Quick start")[1].split("```")[1]
+        steps = [line for line in readme.splitlines()
+                 if line.startswith(("specify init", "sh "))]
+        script = (REPO_ROOT / ".github" / "scripts" / "quick_start.sh").read_text()
+        assert len(steps) == 3 and all(step in script for step in steps), steps
+        assert "pip install" not in script
 
     def test_retargeting_a_pull_request_evaluates_it_again(self):
         assert "edited" in document("governance")["on"]["pull_request"]["types"]
@@ -77,13 +126,18 @@ class TestTheFiles:
             for script in re.findall(r"\S+\.py\b", run):
                 assert script.startswith("base/"), script
 
-    def test_the_lock_names_each_requirement_with_a_hash(self):
-        lock = (REPO_ROOT / ".github" / "requirements-governance.lock").read_text().lower()
-        wanted = (REPO_ROOT / "extensions" / "openup" / "requirements.txt").read_text()
-        for line in wanted.splitlines():
-            if line and not line.startswith("#"):
-                assert re.search(rf"^{re.split(r'[<>=~ ]', line)[0].lower()}==\S+", lock, re.M)
-        assert "--hash=sha256:" in lock
+    def test_the_lock_of_the_evaluator_is_the_lock_a_project_gets(self):
+        """The same versions and the same hashes, so CI judges with what `run.sh` runs."""
+        text = (REPO_ROOT / ".github" / "requirements-governance.lock").read_text()
+        ours = {name.lower(): (version, set(re.findall(r"sha256:(\w+)", rest)))
+                for name, version, rest in re.findall(
+                    r"^([\w-]+)==([\w.]+)(.*?)(?=^[\w-]+==|\Z)", text, re.M | re.S)}
+        lock = tomllib.loads((REPO_ROOT / "extensions" / "openup" / "uv.lock").read_text())
+        theirs = {package["name"]: (package["version"], {
+            item["hash"].removeprefix("sha256:")
+            for item in [package["sdist"], *package["wheels"]]})
+            for package in lock["package"] if "wheels" in package}
+        assert len(theirs) > 3 and ours == theirs
 
 
 def git(root: pathlib.Path, *args: str) -> str:

@@ -31,6 +31,6 @@ Certificate-based authentication for vehicles joining the platform.
 ## Checking state
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of REQ-AUTH-0014
-python3 .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh impact.py --of REQ-AUTH-0014
+sh .specify/extensions/openup/run.sh audit.py
 ```

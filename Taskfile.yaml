@@ -69,7 +69,7 @@ tasks:
     cmds:
       - uv venv --clear {{.VENV}}
       - uv pip install --python {{.VENV_PY}} specify-cli=={{.SPECKIT_VERSION}} pytest hypothesis
-      - uv pip install --python {{.VENV_PY}} -r extensions/openup/requirements.txt
+      - uv pip install --python {{.VENV_PY}} -r extensions/openup/pyproject.toml
 
   venv:core:
     desc: Create the venv for the suite without spec-kit, with Hypothesis and the validator dependencies
@@ -79,7 +79,18 @@ tasks:
     cmds:
       - uv venv --clear {{.CORE_VENV}}
       - uv pip install --python {{.CORE_PY}} pytest hypothesis
-      - uv pip install --python {{.CORE_PY}} -r extensions/openup/requirements.txt
+      - uv pip install --python {{.CORE_PY}} -r extensions/openup/pyproject.toml
+
+  lock:
+    desc: 'Lock the packages of the validators, for a project and for CI (task lock -- --upgrade)'
+    cmds:
+      - uv lock --project extensions/openup {{.CLI_ARGS}}
+      - |
+        {
+          echo "# Made from extensions/openup/uv.lock. After a change of that file:"
+          echo "#   task lock"
+          uv export -q --frozen --project extensions/openup --no-emit-project --no-annotate --no-header
+        } > .github/requirements-governance.lock
 
   # -- the bundle ----------------------------------------------------------
 
@@ -101,14 +112,14 @@ tasks:
     requires:
       vars: [PROJECT]
     cmds:
-      - python3 bundles/specup/install.py --project {{.PROJECT}}
+      - uv run bundles/specup/install.py --project {{.PROJECT}}
 
   install:dry:
     desc: 'Show what install would do: task install:dry PROJECT=/path/to/project'
     requires:
       vars: [PROJECT]
     cmds:
-      - python3 bundles/specup/install.py --project {{.PROJECT}} --dry-run
+      - uv run bundles/specup/install.py --project {{.PROJECT}} --dry-run
 
   # -- release -------------------------------------------------------------
 

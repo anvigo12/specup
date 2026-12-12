@@ -78,7 +78,7 @@ INDEX_TEMPLATE = "index-template.md"
 
 GENERATED_NEXT = (
     "Generated governance and view documents are not seeded. Produce them with:\n"
-    "  python3 .specify/extensions/openup/scripts/python/render_views.py --write"
+    "  sh .specify/extensions/openup/run.sh render_views.py --write"
 )
 
 

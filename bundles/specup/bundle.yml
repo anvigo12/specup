@@ -11,20 +11,15 @@ bundle:
   repository: "https://github.com/anvigo12/specup"
 
 requires:
-  # The same floor every component declares, and for the same reason. 1.0.6 is the
-  # only Spec Kit any of this has been run against. The bundler surface
-  # (`bundle.yml` schema_version "1.0", the install/validate/build commands, the
-  # preset priority+strategy requirement) was verified there and nothing older was
-  # ever exercised, so an earlier floor would state what might work rather than what
-  # was tested — the exact defect this project's gates exist to reject. Widen it
-  # after testing the wider range, not before.
-  speckit_version: ">=1.0.0,<2.0.0"
-  # Surfaced as an install-time warning, not a check. The validators exit 2 without
-  # these, which halts a workflow on its setup-fault branch rather than passing a
-  # gate it could not evaluate. See extensions/openup/requirements.txt.
+  # CI runs the suite on the lowest and the highest Spec Kit version in this range, and reads the
+  # range from extension.yml (NON-FR-CI-0003). So both ends are tested and not only claimed.
+  speckit_version: ">=1.0.6,<2.0.0"
+  # Surfaced as an install-time warning, not a check. Every validator exits 2 without
+  # uv, which halts a workflow on its setup-fault branch rather than passing a gate it
+  # could not evaluate. uv gets the packages of extensions/openup/uv.lock, and a Python
+  # of 3.11 or later when the machine has none.
   tools:
-    - "python3 >=3.10"
-    - "pip: PyYAML>=6.0, jsonschema>=4.18, referencing>=0.30"
+    - "uv >=0.4.30"
 
 # No `integration:` key. SpecUP is integration-agnostic: every command is plain
 # markdown and every check is a shell step, so the bundle inherits whichever
@@ -44,7 +39,7 @@ provides:
 
   presets:
     - id: openup-governance
-      version: "0.1.2"
+      version: "0.1.3"
       # Lower priority wins in the 4-layer resolution stack. 10 is Spec Kit's
       # own DEFAULT_PRIORITY, which keeps a project's explicit overrides in
       # `.specify/templates/overrides/` ahead of this preset — governance should

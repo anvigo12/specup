@@ -106,7 +106,7 @@ evidence at a gate. The rules live in
 machine-owned store:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
+sh .specify/extensions/openup/run.sh derive_edges.py --write
 ```
 
 ---
@@ -137,12 +137,12 @@ Each phase workflow ends with the same block:
 ```yaml
 - id: evaluate-gate
   type: shell
-  run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <GATE> --json --out <evidence>"
+  run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE> --json --out <evidence>"
   continue_on_error: true          # so the branches below are reachable
 
-- id: halt-if-unevaluable          # exit 2 -> setup fault, halt hard
+- id: halt-if-unevaluable          # no verdict -> setup fault, halt hard
   type: if
-  condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+  condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
 
 - id: enforce-gate                 # exit 1 -> governance failure, human decides
   type: if
@@ -393,7 +393,7 @@ Every one is backed by a validator you can run yourself. Nothing is agent-only:
 | `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate report |
 
-They live at `.specify/extensions/openup/scripts/python/` and take `--json` and `--out`. Every
+They live at `.specify/extensions/openup/scripts/python/`. `run.sh` starts them, and they take `--json` and `--out`. Every
 one also takes `--version`, and writes each file whole or not at all.
 Because extension commands get no `{SCRIPT}` substitution, **the path an agent runs and the
 path a workflow runs are the same string** — there is no second thing to keep in sync.

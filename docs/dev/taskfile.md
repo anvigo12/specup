@@ -60,6 +60,13 @@ task venv --force
 task venv:core --force
 ```
 
+`task lock` locks the packages of the validators again, after an edit of
+`extensions/openup/pyproject.toml`. It writes `extensions/openup/uv.lock`, which a project gets, and
+`.github/requirements-governance.lock`, which CI uses. `task lock -- --upgrade` takes newer packages.
+
+CI runs the suite with `--strict-skips`. A test that skips there fails the run, unless it needs
+Spec Kit and the job has none.
+
 The release tooling (`tools/build_archives.py`, `tools/build_catalog.py`) runs in `.venv` too.
 `task install` is the exception, on purpose: it installs into somebody else's project with the
 `specify` on your `PATH`, which is the one that project uses.

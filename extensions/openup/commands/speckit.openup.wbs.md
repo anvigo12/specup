@@ -54,7 +54,7 @@ Read, in this order — stop and say so if any is missing:
 After every edit:
 
 ```bash
-python .specify/extensions/openup/scripts/python/validate_wbs.py --json
+sh .specify/extensions/openup/run.sh validate_wbs.py --json
 ```
 
 Fix every `FAIL` before reporting success. The common ones:
@@ -74,7 +74,7 @@ Fix every `FAIL` before reporting success. The common ones:
 renderer:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/render_views.py --write
+sh .specify/extensions/openup/run.sh render_views.py --write
 ```
 
 Transcribing YAML into Markdown by hand is the manual maintenance s47 exists to remove, and

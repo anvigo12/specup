@@ -53,7 +53,7 @@
 #             approved_endpoints_hash binds the signature to the endpoints as they stand, and
 #             TRC-013 recomputes it, so editing either endpoint downgrades the edge out of the
 #             count the release gate scores. Record one with:
-#               python3 .specify/extensions/openup/scripts/python/approve_edge.py \
+#               sh .specify/extensions/openup/run.sh approve_edge.py \
 #                 --from REQ-DOMAIN-0001 --relation refines --to BUS-OBJ-0001 --by product-owner
 
 schema_version: "1.0"
@@ -80,4 +80,4 @@ edges: []
 # No `derived` example here on purpose. To add derived edges, tag the filesystem the rules read
 # (a @SCEN-/@AC- tag, a test file named after its subject, an `iteration:` on a WBS node) and run:
 #
-#   python .specify/extensions/openup/scripts/python/derive_edges.py --write
+#   sh .specify/extensions/openup/run.sh derive_edges.py --write

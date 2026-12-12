@@ -647,3 +647,43 @@ nodes:
     # guarantee and leaves the reasons in the manual to their author.
     requirements:
       - NON-FR-DOCS-0001
+
+  - id: WBS-1.1.5.7
+    name: "Run the validators with locked packages, and stop a run that has no verdict"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-04. A copy of them here
+      would go stale.
+    # On 2026-12-12 the maintainer chose uv with one lock file. The plan's `uv run --script` needs
+    # metadata in each script, so a launcher, run.sh, reads one lock instead. It also turns the exit
+    # code 1 of uv into 2, because a workflow reads 1 as a gate that failed.
+    # The same work repairs a defect against REQ-GATE-0005, found on 2026-12-12: the four workflows
+    # stopped on exit code 2 only. A timeout, a missing command or a killed process went on to the
+    # next phase. WFL-003 now fails an installed workflow that has the old condition.
+    # Not done: an offline install route and the distro packages of Debian and Ubuntu.
+    requirements:
+      - NON-FR-DIST-0002
+      - REQ-GATE-0005
+
+  - id: WBS-1.1.5.8
+    name: "Test the lowest and the highest Spec Kit version"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-07. A copy of them here
+      would go stale.
+    # The floor rises from 1.0.0 to 1.0.6, the oldest version that the suite ever ran on. Not built:
+    # the nightly canary, COMPATIBILITY.md, `strict: true` shell steps and verdict inputs for a gate.
+    requirements:
+      - NON-FR-CI-0003

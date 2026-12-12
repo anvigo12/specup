@@ -25,7 +25,8 @@
 > node and one edge. Re-run on 2026-12-11 after WBS-1.1.5.4, which added one node and two edges.
 > Re-run on 2026-12-12 after PR-18, which added two requirements, one node, one module, one test
 > artifact and eight edges. Re-run on 2026-12-12 after PR-16, which added one node, one test
-> artifact and three edges, and gave `NON-FR-DOCS-0001` a verifier.
+> artifact and three edges, and gave `NON-FR-DOCS-0001` a verifier. Re-run on 2026-12-12 after PR-04
+> and PR-07, which added two requirements, two nodes, one test artifact and nine edges.
 >
 > **Checked by** — `CTX-002` fails an id here that resolves to nothing. **Nothing checks what
 > this map leaves out**, and nothing checks that the commentary matches the run.
@@ -48,13 +49,13 @@ python3 extensions/openup/scripts/python/audit.py
 
 | Metric | Value | What it means here |
 |---|---|---|
-| `edges` | 213 | 43 `refines`, 63 `implements`, 59 `verifies`, 1 `mitigates`, 9 `evidences`, 11 `tests`, 27 `belongs-to` |
+| `edges` | 222 | 45 `refines`, 66 `implements`, 61 `verifies`, 1 `mitigates`, 9 `evidences`, 11 `tests`, 29 `belongs-to` |
 | `perimeter_files` | 24 | the Python modules under `extensions/openup/scripts/python/` |
 | `forward_coverage` | 100% | every requirement reaches an implementer |
 | `backward_coverage` | 100% | every in-perimeter file reaches a requirement |
-| `verification_coverage` | 100% | 46 of 46 requirements have a verifier, and each `verifies` edge is `asserted` |
+| `verification_coverage` | 100% | 48 of 48 requirements have a verifier, and each `verifies` edge is `asserted` |
 | `orphans` | 0 | |
-| `derived_verified` | 38 | reproduced from the filesystem this run |
+| `derived_verified` | 40 | reproduced from the filesystem this run |
 | `asserted_share` | **82%** | one person's judgement, unchecked |
 | `approved_verified` | 0 | nothing is signed; see `RISK-0001` |
 
@@ -66,9 +67,9 @@ the edges. `existing-project.md` says an existing project reporting 100% on day 
 been governed; it has been decorated" — the defence against that reading is not a lower
 number, it is this one printed beside it.
 
-Thirty-eight derived edges come from two rules:
+Forty derived edges come from two rules:
 
-- `wbs-iteration-field` — 27 `belongs-to` edges, one per WBS node carrying an `iteration:`.
+- `wbs-iteration-field` — 29 `belongs-to` edges, one per WBS node carrying an `iteration:`.
   A restatement of a field, which is exactly why it is derivable.
 - `test-file-naming-convention` — **11** edges. `UNIT-DRV-0001 --tests--> derivers.py` exists
   by coincidence: `tests/test_derivers.py` was named after its module. `UNIT-GATE-0001
@@ -79,7 +80,7 @@ Thirty-eight derived edges come from two rules:
   `UNIT-GATE-0006 --tests--> evaluation_tree.py` and `UNIT-GATE-0007 --tests--> validate_change.py`
   exist because their test files were named after
   the module on purpose. Those are the only eleven test files here whose names match the module
-  they exercise. The rule reports the other seventeen by name:
+  they exercise. The rule reports the other eighteen by name:
 
   ```
   INTG-CORE-0001: no in-perimeter file named 'engine_scenarios.py'            for tests/test_engine_scenarios.py
@@ -95,6 +96,7 @@ Thirty-eight derived edges come from two rules:
   UNIT-CORE-0010: no in-perimeter file named 'single_graph_load.py'           for tests/test_single_graph_load.py
   UNIT-CORE-0011: no in-perimeter file named 'perimeter_listing.py'           for tests/test_perimeter_listing.py
   UNIT-CORE-0012: no in-perimeter file named 'git_settings.py'                for tests/test_git_settings.py
+  UNIT-DIST-0001: no in-perimeter file named 'launcher.py'                    for tests/test_launcher.py
   UNIT-DOC-0001:  no in-perimeter file named 'docs.py'                        for tests/test_docs.py
   UNIT-DOC-0002:  no in-perimeter file named 'manual.py'                      for tests/test_manual.py
   UNIT-INIT-0001: no in-perimeter file named 'init.py'                        for tests/test_init.py
@@ -189,13 +191,14 @@ it buys no verification at all.
 - Quality attributes: `NON-FR-CORE-0001`, `NON-FR-CORE-0002`, `NON-FR-CORE-0003`,
   `NON-FR-CORE-0004`, `NON-FR-CORE-0005`, `NON-FR-CORE-0006`, `NON-FR-CORE-0007`,
   `NON-FR-CORE-0008`, `NON-FR-CORE-0009`, `NON-FR-CORE-0010`, `NON-FR-CORE-0011`,
-  `NON-FR-CORE-0012`, `NON-FR-CORE-0013`, `NON-FR-CORE-0014`, `NON-FR-CI-0001`, `NON-FR-CI-0002`, `NON-FR-DOCS-0001`, `NON-FR-DIST-0001`
+  `NON-FR-CORE-0012`, `NON-FR-CORE-0013`, `NON-FR-CORE-0014`, `NON-FR-CI-0001`, `NON-FR-CI-0002`,
+  `NON-FR-CI-0003`, `NON-FR-DOCS-0001`, `NON-FR-DIST-0001`, `NON-FR-DIST-0002`
 - Test artifacts: `UNIT-CORE-0001`, `UNIT-DRV-0001`, `UNIT-APV-0001`, `UNIT-DOC-0001`,
   `UNIT-INIT-0001`, `UNIT-LIC-0001`, `UNIT-CORE-0002`, `UNIT-CORE-0003`, `INTG-CORE-0001`,
   `UNIT-GATE-0001`, `UNIT-GATE-0002`, `UNIT-GATE-0003`, `UNIT-CORE-0004`, `UNIT-GATE-0004`,
   `UNIT-CORE-0005`, `UNIT-CORE-0006`, `UNIT-TRACE-0001`, `UNIT-CORE-0007`, `UNIT-CORE-0008`,
   `UNIT-CORE-0009`, `UNIT-CORE-0010`, `UNIT-CORE-0011`, `UNIT-GATE-0005`, `UNIT-GATE-0006`, `UNIT-CORE-0012`,
-  `UNIT-CI-0001`, `UNIT-GATE-0007`, `UNIT-DOC-0002`
+  `UNIT-CI-0001`, `UNIT-GATE-0007`, `UNIT-DOC-0002`, `UNIT-DIST-0001`
 - Evidence: `EVID-0001` to `EVID-0009` — the last two are the runtime research documents,
   `EVID-0008` the component reading and `EVID-0009` the runtime shape synthesised from it
 - Iterations: `ITER-C-01`, `ITER-C-02`, `ITER-C-03`, `ITER-C-04`, `ITER-C-05`

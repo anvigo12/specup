@@ -77,8 +77,8 @@ and will not bind.
 4. Regenerate the derived edges, then validate:
 
    ```bash
-   python .specify/extensions/openup/scripts/python/derive_edges.py --write
-   python .specify/extensions/openup/scripts/python/validate_trace.py --json
+   sh .specify/extensions/openup/run.sh derive_edges.py --write
+   sh .specify/extensions/openup/run.sh validate_trace.py --json
    ```
 
    `SCEN-* → executes → AC-*` is produced by `gherkin-tag-scan`. **Never write it by hand** — it

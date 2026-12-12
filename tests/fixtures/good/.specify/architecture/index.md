@@ -37,5 +37,5 @@ Never edit a generated view; regenerate it with `/speckit.openup.wbs`,
 ## Checking state
 
 ```bash
-python .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh audit.py
 ```

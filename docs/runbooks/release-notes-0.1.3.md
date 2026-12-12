@@ -4,6 +4,33 @@
 > released. The section below is the part that changes what an existing project sees, and it
 > must be in the notes when 0.1.3 is published.
 
+## Upgrading from 0.1.2: install and workflows
+
+**Install the four workflows again. The 0.1.2 workflows can pass a gate that gave no verdict.**
+They stop a run only on exit code `2`. When the gate command timed out, was killed, or was not
+found, the exit code was another number, and the run went on to `advance-phase`. The 0.1.3
+workflows stop on every code except `0` and `1`. Until you install them, `WFL-003` fails each gate
+and names the workflow file.
+
+**`WFL-003` compares the two conditions whole.** Before 0.1.3 it searched for a part of the text, so
+`exit_code == 10` and `exit_code == 1 and false` also passed.
+
+**The validators need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) 0.4.30 or
+later, and no `pip install`.** Every command is now
+`sh .specify/extensions/openup/run.sh <script>.py`. The launcher gives the script the packages that
+`uv.lock` names. It does not change the system Python, and it makes no virtual environment in the
+project. The first run needs the network. Change `python3 .specify/extensions/openup/scripts/python/`
+in your own pipelines, skills and `AGENTS.md` files: `init_openup.py` does not edit a file that
+exists. The old command still works when its Python has the packages.
+
+**`requirements.txt` is gone.** `pyproject.toml` and `uv.lock` in the extension replace it.
+
+**The lowest Python is 3.11.** Python 3.10 had its end of life in October 2026. `uv` gets a Python
+when the machine has none in the range.
+
+**The lowest Spec Kit is 1.0.6.** The manifests declared `>=1.0.0`, and nothing older than 1.0.6 was
+ever tested. CI now runs the suite on the lowest and the highest version in the range.
+
 ## Upgrading from 0.1.2: approvals
 
 **Only SSH signatures witness an approval.** Before 0.1.3, git checked an OpenPGP signature

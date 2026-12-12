@@ -32,7 +32,7 @@ Read `lifecycle.phase` and `lifecycle.iteration` from
 `.specify/extensions/openup/openup-config.yml`, then run the audit:
 
 ```bash
-python .specify/extensions/openup/scripts/python/audit.py --json
+sh .specify/extensions/openup/run.sh audit.py --json
 ```
 
 Report the phase, the iteration, the gate for that phase, and its current status.
@@ -44,7 +44,7 @@ Report the phase, the iteration, the gate for that phase, and its current status
 2. Evaluate it:
 
    ```bash
-   python .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <CURRENT_PHASE_GATE> --json
+   sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <CURRENT_PHASE_GATE> --json
    ```
 
 3. If the gate **fails**, do not change the phase. Report each failing condition and what

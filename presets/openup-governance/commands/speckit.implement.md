@@ -39,7 +39,7 @@ Concretely, stop rather than proceed when:
 Confirm the task is genuinely ready:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/select_work.py --json
+sh .specify/extensions/openup/run.sh select_work.py --json
 ```
 
 ### Before touching a baselined artifact, compute the impact
@@ -49,7 +49,7 @@ graph what the change reaches before you make it (s52) — never assess impact f
 reading around the code:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of REQ-AUTH-0014
+sh .specify/extensions/openup/run.sh impact.py --of REQ-AUTH-0014
 ```
 
 Present that fan-out to the user and let them decide. Traversal is undirected, so the same
@@ -99,8 +99,8 @@ to match the implementation inverts the relationship this whole workflow rests o
 ### 2. Update traceability
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh derive_edges.py --write
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```
 
 The first command regenerates every mechanically-recoverable edge. Write the judgment links by
@@ -123,7 +123,7 @@ Mark a task `done` only when the Definition of Done holds in full: implementatio
 traceability, evidence, no orphans, no broken references. Verify rather than assume:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py --json
+sh .specify/extensions/openup/run.sh audit.py --json
 ```
 
 If the audit fails, fix the graph. Do not lower a threshold, widen the traceability perimeter,

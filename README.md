@@ -12,9 +12,9 @@ traceability.
 > **BUSL-1.1** — source-available, not open source; read
 > [Licensing](docs/dev/licensing.md) before you adopt it. Verified against spec-kit **1.0.6**
 > and **1.0.8.dev0**, and installed end to end from the published catalog into a clean project
-> — see [Quick start](#quick-start). Spec Kit's `default` catalog carries only components
-> vendored into its wheel, so a self-hosted catalog is the supported route for any third-party
-> project, not a workaround.
+> — see [Quick start](#quick-start). From 0.1.3, CI also runs the suite on the newest 1.x
+> release. Spec Kit's `default` catalog carries only components vendored into its wheel, so a
+> self-hosted catalog is the supported route for any third-party project, not a workaround.
 
 ---
 
@@ -95,7 +95,7 @@ authoritative while every check it names silently does not run.
 
 A useful consequence: **the path an agent runs and the path a workflow runs are the same
 string.** Extension commands get no `{SCRIPT}` substitution, so they reference
-`.specify/extensions/openup/scripts/python/<validator>.py` literally — exactly what the
+`sh .specify/extensions/openup/run.sh <validator>.py` literally — exactly what the
 workflow `shell` steps invoke. There is no second thing to keep in sync.
 
 ---
@@ -117,22 +117,21 @@ done
 
 # 3. All three layers, in dependency order, each archive verified against its digest
 specify bundle install specup
-python3 -m pip install -r .specify/extensions/openup/requirements.txt
 
 # 4. Scaffold the governance tree, and generate the documents derived from the checks
-python3 .specify/extensions/openup/scripts/python/init_openup.py --program "My Product"
+sh .specify/extensions/openup/run.sh init_openup.py --program "My Product"
 
 # 5. See where you stand (it will FAIL — an empty plan is not a valid plan)
-python3 .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh audit.py
 ```
 
 Step 3 installs the extension, then the preset, then the four workflows. The order is not
 cosmetic: the preset's guidance calls validators the extension installs.
 
-**Do not skip the `pip install`.** Without `PyYAML` every validator exits 2; without the two
-schema libraries, five of the eleven do — `audit.py` among them. A workflow then halts on its
-setup-fault branch rather than passing a gate it could not evaluate. That is the designed
-behaviour, and a confusing way to discover a missing dependency.
+**You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/), and no `pip install`.**
+`run.sh` starts each script with the packages that `uv.lock` names. It makes no virtual environment
+in your project and does not change the system Python. The first run needs the network, and later runs use the cache of `uv`. Without `uv`
+every script exits 2, and a workflow then halts on its setup-fault branch.
 
 Then drive a phase:
 
@@ -392,7 +391,7 @@ Every phase workflow ends with the same block:
 ```yaml
 - id: evaluate-gate
   type: shell
-  run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <GATE> --json --out <evidence>"
+  run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE> --json --out <evidence>"
   continue_on_error: true          # so the branches below are reachable
 
 - id: halt-if-unevaluable          # exit 2 → setup fault, halt hard
@@ -435,6 +434,7 @@ Run against spec-kit 1.0.6 with the real engine, using `tests/fixtures/good`:
 | Healthy | `Status: completed` — runs to the final step |
 | High-exposure risk stripped of its mitigation | `Status: paused` at `[gate-failed]` — **final step never reached** |
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
+| The gate command times out, is killed, or is not found | `Status: failed`, `exited with code 2` — **final step never reached** |
 | The same failing gate, then `override` | `Status: completed`; the override record holds the verdict, the run id and the time |
 | The same, but the override cannot be written | `Status: failed`, `exited with code 2` — **final step never reached** |
 | A healthy graph, and an overlay that removes `halt-if-unevaluable` and `enforce-gate` | `Status: completed`. The verdict fails `enforcement_intact` and names the overlay file |
@@ -489,6 +489,8 @@ and `jsonschema` present, so the `pip install -r requirements.txt` step was not 
 a genuinely bare interpreter. The `exit 1` above is a real governance verdict rather than a
 masked setup fault — the audit named `WBS-004`, `TRC-000` and three failing gate conditions —
 but the missing-dependency path itself is covered only by the validators' own exit-2 contract.
+From 0.1.3 there is no such step. The `quick-start` job of `ci.yml` runs the steps above on clean
+Debian and Ubuntu images, and installs the checkout in place of the release.
 
 The preset was likewise installed into a real `specify init` project: all four core templates
 gained their `[append]` layer, the composed `speckit-tasks` skill had zero literal
@@ -565,7 +567,7 @@ happens to have installed proves less than it appears to.
 
 ```bash
 uv venv .venv-core
-uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/requirements.txt
+uv pip install --python .venv-core/bin/python pytest hypothesis -r extensions/openup/pyproject.toml
 .venv-core/bin/python -m pytest tests/ -q   # the engine tests are skipped
 ```
 
@@ -575,7 +577,7 @@ them, use a second environment that has spec-kit:
 
 ```bash
 uv venv .venv
-uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/requirements.txt
+uv pip install --python .venv/bin/python specify-cli==1.0.6 pytest hypothesis -r extensions/openup/pyproject.toml
 .venv/bin/python -m pytest tests/ -q        # nothing is skipped
 ```
 

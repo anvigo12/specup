@@ -10,10 +10,9 @@ workflow:
   description: "Establish intent, ownership, scope and initial risk, then hold the Lifecycle Objectives milestone against evidence."
 
 requires:
-  # 1.0.6 is the only Spec Kit this workflow has been run against. 0.8.5 was the first
-  # release that resolves integration "auto" engine-side, but nothing here was ever
-  # exercised on it, so the floor states what was tested rather than what might work.
-  speckit_version: ">=1.0.0,<2.0.0"
+  # CI runs the suite on the lowest and the highest Spec Kit version in this range, and reads the
+  # range from extension.yml (NON-FR-CI-0003). So both ends are tested and not only claimed.
+  speckit_version: ">=1.0.6,<2.0.0"
 
 # SECURITY: no `{{ inputs.* }}` value appears inside any `run:` field in this file.
 # Shell steps interpolate expressions as raw text with no quoting or escaping, so a value
@@ -39,7 +38,7 @@ steps:
   # -- establish the governed tree ----------------------------------------
   - id: scaffold
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/init_openup.py --json"
+    run: "sh .specify/extensions/openup/run.sh init_openup.py --json"
     timeout: 120
 
   - id: register-intent
@@ -97,17 +96,19 @@ steps:
   # checks `wbs_levels_1_to_3_valid` instead, which is the right question at this milestone.
   - id: evaluate-gate
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate GATE-LIFECYCLE_OBJECTIVES --json --out .specify/evidence/gates/lifecycle-objectives.json"
+    run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate GATE-LIFECYCLE_OBJECTIVES --json --out .specify/evidence/gates/lifecycle-objectives.json"
     continue_on_error: true
     timeout: 900
 
+  # Every exit code that is not a verdict stops the run: 2, and also a timeout, a command that was
+  # not found and a killed process. With `== 2` those went on to advance-phase.
   - id: halt-if-unevaluable
     type: if
-    condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+    condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
     then:
       - id: cannot-evaluate
         type: shell
-        run: "echo 'GATE-LIFECYCLE_OBJECTIVES could not be evaluated - the governed graph failed to load. This is a setup fault, not a governance failure. Fix it and re-run.' >&2; exit 2"
+        run: "echo 'GATE-LIFECYCLE_OBJECTIVES could not be evaluated. This is a setup fault, not a governance failure. The output of the step evaluate-gate says why. Fix it and run again.' >&2; exit 2"
 
   - id: enforce-gate
     type: if
@@ -133,7 +134,7 @@ steps:
       # recorded must stop the run, and a step that hid its own failure would let the run go on.
       - id: record-override
         type: shell
-        run: "python3 .specify/extensions/openup/scripts/python/record_override.py --gate GATE-LIFECYCLE_OBJECTIVES --verdict .specify/evidence/gates/lifecycle-objectives.json --run-id {{ context.run_id }} --out .specify/evidence/overrides/{{ context.run_id }}.json"
+        run: "sh .specify/extensions/openup/run.sh record_override.py --gate GATE-LIFECYCLE_OBJECTIVES --verdict .specify/evidence/gates/lifecycle-objectives.json --run-id {{ context.run_id }} --out .specify/evidence/overrides/{{ context.run_id }}.json"
         timeout: 60
 
   # -- advance -------------------------------------------------------------

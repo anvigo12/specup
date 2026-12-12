@@ -44,7 +44,7 @@ KIND_LAYOUT = {
 
 # The version this bundle was actually exercised against. requires.speckit_version
 # must admit it, or the bundle refuses to install on the only setup known to work.
-VERIFIED_SPECKIT_VERSION = "1.0.6"
+VERIFIED_SPECKIT_VERSION = "1.0.6"  # the floor of the range. CI also runs the highest.
 
 # Spec Kit moved its bundle package, so there are two places to import it from. Only a Spec Kit that
 # is not installed skips the engine tests. One with a third layout is an error here, and not a skip.

@@ -40,5 +40,5 @@ Maintain a risk register that reaches into the plan as real work, rather than a 
 ## Validation
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_risk.py --json
+sh .specify/extensions/openup/run.sh validate_risk.py --json
 ```

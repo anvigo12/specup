@@ -4,16 +4,16 @@
   "presets": {
     "openup-governance": {
       "id": "openup-governance",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "OpenUP Governance",
       "description": "Composes OpenUP lifecycle governance into Spec Kit's own constitution, spec, plan and tasks templates, and wraps /tasks and /implement with the governed execution contract.",
       "author": "Aniket Gore",
       "license": "BUSL-1.1",
       "repository": "https://github.com/anvigo12/specup",
-      "download_url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/openup-governance-0.1.2.zip",
-      "sha256": "09899322a974bf2f8dd8e0439157aa3b2f3c0f0831df8ad763c9d53f82d257f7",
+      "download_url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/openup-governance-0.1.3.zip",
+      "sha256": "9fdc2f7aa6e00cec4384d4f423718249cb03e30cac55cd1eb6aefe273aad35b9",
       "requires": {
-        "speckit_version": ">=1.0.0,<2.0.0"
+        "speckit_version": ">=1.0.6,<2.0.0"
       },
       "tags": [
         "openup",

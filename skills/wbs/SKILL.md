@@ -41,6 +41,6 @@ Generate and maintain the seven-level OpenUP Work Breakdown Structure.
 ## Validation
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_wbs.py --json
-python3 .specify/extensions/openup/scripts/python/render_views.py --write
+sh .specify/extensions/openup/run.sh validate_wbs.py --json
+sh .specify/extensions/openup/run.sh render_views.py --write
 ```

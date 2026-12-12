@@ -105,7 +105,7 @@ except ImportError:
     if "--version" in sys.argv[1:]:
         print(version_line(pathlib.Path(sys.argv[0]).name or "openup"))
         raise SystemExit(0)
-    _MISSING = "PyYAML is required (pip install pyyaml)"
+    _MISSING = "PyYAML is required. Start this script with run.sh, which gives it the packages"
     print(f"ERROR: {_MISSING}", file=sys.stderr)
     write_error_record(_out_argument(sys.argv[1:]), {
         "validator": pathlib.Path(sys.argv[0]).name or "openup", "status": "ERROR",

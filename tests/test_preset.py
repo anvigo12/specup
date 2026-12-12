@@ -237,7 +237,7 @@ def test_referenced_validators_exist_at_their_installed_path(entries):
     script_dir = REPO_ROOT / "extensions" / "openup" / "scripts" / "python"
     for entry in entries:
         text = (PRESET_DIR / entry["file"]).read_text()
-        for script in re.findall(r"\.specify/extensions/openup/scripts/python/([a-z_]+\.py)", text):
+        for script in re.findall(r"\.specify/extensions/openup/run\.sh ([a-z_]+\.py)", text):
             assert (script_dir / script).is_file(), (
                 f"{entry['file']} references {script}, which does not exist"
             )

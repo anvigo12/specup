@@ -11,6 +11,9 @@ on:
 permissions: {}
 
 jobs:
+  # `spec-kit` and `packages` name an end of a declared range, and uv finds the version when the job
+  # runs. So the highest Spec Kit is the newest release in the range and not a number that goes
+  # stale here (NON-FR-CI-0003). A new release can then fail a change that did not cause it.
   tests:
     runs-on: ubuntu-24.04
     permissions:
@@ -18,34 +21,76 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.13"]
-        engine: [false, true]
-    name: python ${{ matrix.python }}, spec-kit ${{ matrix.engine }}
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        spec-kit: [none]
+        packages: [highest]
+        include:
+          - {python: "3.11", spec-kit: none, packages: lowest-direct}
+          - {python: "3.11", spec-kit: lowest-direct, packages: highest}
+          - {python: "3.13", spec-kit: lowest-direct, packages: highest}
+          - {python: "3.13", spec-kit: highest, packages: highest}
+          - {python: "3.15", spec-kit: highest, packages: highest}
+    name: python ${{ matrix.python }}, spec-kit ${{ matrix.spec-kit }}, packages ${{ matrix.packages }}
+    env:
+      # The launcher takes this Python too, so each leg runs it on the Python that it is named for.
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          python-version: ${{ matrix.python }}
+          enable-cache: false
 
-      - run: python -m pip install pytest hypothesis -r extensions/openup/requirements.txt
+      - name: Install the packages of the validators, and the test tools
+        env:
+          RESOLUTION: ${{ matrix.packages }}
+        run: |
+          uv venv .venv
+          uv pip install --resolution "$RESOLUTION" -r extensions/openup/pyproject.toml
+          uv pip install pytest hypothesis
 
-      - if: matrix.engine
-        run: python -m pip install specify-cli==1.0.6
+      - name: Install one end of the declared Spec Kit range
+        if: matrix.spec-kit != 'none'
+        env:
+          RESOLUTION: ${{ matrix.spec-kit }}
+        run: |
+          range=$(sed -n 's/^  speckit_version: "\(.*\)"$/\1/p' extensions/openup/extension.yml)
+          uv pip install --resolution "$RESOLUTION" "specify-cli$range"
+          uv pip show specify-cli | sed -n 's/^Version: /Spec Kit /p' >> "$GITHUB_STEP_SUMMARY"
 
-      - run: python -m pytest tests/ -q
+      - run: .venv/bin/python -m pytest tests/ -q -rs --strict-skips
+
+  # The steps of the README on a machine that has only what a new user has. Debian and Ubuntu refuse
+  # a `pip install` into their own Python, and that is where the old quick start stopped.
+  quick-start:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:13", "ubuntu:24.04", "ubuntu:26.04"]
+    name: quick start on ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - env:
+          IMAGE: ${{ matrix.image }}
+        run: docker run --rm -v "$PWD:/specup:ro" "$IMAGE" sh /specup/.github/scripts/quick_start.sh
 
   # The one check to require on the main branch. Each leg above is named after its matrix values,
   # so a rule that named a leg would go stale when the matrix changes.
   ci:
     if: always()
-    needs: tests
+    needs: [tests, quick-start]
     runs-on: ubuntu-24.04
     permissions: {}
     steps:
       - name: Stop unless every leg passed
         env:
-          RESULT: ${{ needs.tests.result }}
-        run: test "$RESULT" = success
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = "success success"

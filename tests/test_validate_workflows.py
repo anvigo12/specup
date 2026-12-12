@@ -195,12 +195,22 @@ DAMAGE = {
         "openup-inception",
         lambda d: change(d, "halt-if-unevaluable",
                          condition="{{ steps.evaluate-gate.output.exit_code == 3 }}"),
-        "does not branch on exit code 2"),
+        "step `halt-if-unevaluable` does not branch on exactly"),
+    "halt-branches-on-2-only": (  # the shipped condition until 0.1.3: a timeout went past it
+        "openup-inception",
+        lambda d: change(d, "halt-if-unevaluable",
+                         condition="{{ steps.evaluate-gate.output.exit_code == 2 }}"),
+        "step `halt-if-unevaluable` does not branch on exactly"),
+    "enforce-branches-on-10": (
+        "openup-inception",
+        lambda d: change(d, "enforce-gate",
+                         condition="{{ steps.evaluate-gate.output.exit_code == 10 }}"),
+        "step `enforce-gate` does not branch on exactly"),
     "enforce-branches-on-another-code": (
         "openup-inception",
         lambda d: change(d, "enforce-gate",
                          condition="{{ steps.evaluate-gate.output.exit_code == 0 }}"),
-        "does not branch on exit code 1"),
+        "step `enforce-gate` does not branch on exactly"),
     "cannot-evaluate-no-longer-exits-2": (
         "openup-inception", lambda d: change(d, "cannot-evaluate", run="echo fine"),
         "does not end the run with exit 2"),

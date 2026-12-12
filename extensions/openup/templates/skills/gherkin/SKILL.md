@@ -40,6 +40,6 @@ Write Gherkin scenarios bound by tag to acceptance criteria and requirements, so
 ## Validation
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh derive_edges.py --write
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```

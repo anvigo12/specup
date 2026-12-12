@@ -47,6 +47,15 @@ EXTRA_STEPS = {
     "openup-construction": {"select-work": "select_work.py", "check-done": "validate_done.py"},
 }
 
+# What each branch must say, whole. A search for `== 1` also accepts `== 10` and `== 1 and false`.
+# The first one names the two codes that are a verdict, because a timeout, a missing command and a
+# killed process have codes of their own, and each of them used to go on to the next phase.
+EXIT_CODE = "steps.evaluate-gate.output.exit_code"
+CONDITIONS = {
+    "halt-if-unevaluable": f"{{{{ {EXIT_CODE} != 0 and {EXIT_CODE} != 1 }}}}",
+    "enforce-gate": f"{{{{ {EXIT_CODE} == 1 }}}}",
+}
+
 # An insertion here puts a step between the evaluation and the branch on its exit code.
 BETWEEN = {
     ("insert_after", "evaluate-gate"), ("insert_after", "halt-if-unevaluable"),
@@ -151,13 +160,13 @@ def enforcement_problems(workflow_id: str, document: dict[str, Any]) -> list[str
             problems.append("step `evaluate-gate` does not set continue_on_error: true, so the "
                             "branches on its exit code can never run")
 
-    for step_id, code in (("halt-if-unevaluable", 2), ("enforce-gate", 1)):
+    for step_id, wanted in CONDITIONS.items():
         branch = index.get(step_id)
         if branch is not None and (
             branch.get("type") != "if"
-            or f"steps.evaluate-gate.output.exit_code == {code}" not in str(branch.get("condition", ""))
+            or " ".join(str(branch.get("condition", "")).split()) != wanted
         ):
-            problems.append(f"step `{step_id}` does not branch on exit code {code} of `evaluate-gate`")
+            problems.append(f"step `{step_id}` does not branch on exactly `{wanted}`")
 
     stop = index.get("cannot-evaluate")
     if stop is not None and ("exit 2" not in str(stop.get("run", "")) or not _stops_the_run(stop)):

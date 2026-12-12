@@ -33,7 +33,7 @@ enforces that.
 4. **Select the work, risk first.** Run:
 
    ```bash
-   python .specify/extensions/openup/scripts/python/validate_risk.py --json
+   sh .specify/extensions/openup/run.sh validate_risk.py --json
    ```
 
    Order candidate WBS nodes so that architectural validation and high-exposure risk
@@ -62,7 +62,7 @@ from 0.54 to 0.10, evidenced by EVID-0001".
 1. Evaluate the iteration's work:
 
    ```bash
-   python .specify/extensions/openup/scripts/python/audit.py --json
+   sh .specify/extensions/openup/run.sh audit.py --json
    ```
 
 2. Every L7 node in the iteration must satisfy the Definition of Done

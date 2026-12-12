@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["PyYAML>=6.0"]
+# ///
 """Install the SpecUP bundle into a Spec Kit project from *this working tree*.
 
 WHICH INSTALLER TO USE
@@ -233,12 +237,9 @@ def main() -> int:
             "and `specify workflow remove openup-<phase>`."
         )
 
-    say("\nOne step remains, and the validators do not work without it:")
-    say(f"  python3 -m pip install -r {project}/.specify/extensions/openup/requirements.txt")
-    say(
-        "\nWithout those packages every validator exits 2, so a workflow halts on its\n"
-        "setup-fault branch rather than passing a gate it could not evaluate."
-    )
+    say("\nThe validators need uv on the PATH, and nothing else. Check it in the project:")
+    say("  sh .specify/extensions/openup/run.sh audit.py")
+    say("Exit 1 is correct for a new project. Exit 2 means that the audit could not run.")
     return 0
 
 

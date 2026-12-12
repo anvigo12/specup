@@ -12,21 +12,19 @@ extension:
   license: "BUSL-1.1"
 
 requires:
-  # 1.0.6 is the only Spec Kit this has ever been run against, and the floor states what
-  # was exercised rather than what might work. An earlier floor (0.9.0 was the first
-  # release whose bundle manifest could compose this extension with the preset and the
-  # phase workflows) would be an untested claim, which is the exact defect the gates in
-  # this extension exist to reject. Widen it after testing the wider range, not before.
-  speckit_version: ">=1.0.0,<2.0.0"
+  # CI runs the suite on the lowest and the highest Spec Kit version in this range, and reads it
+  # from this line (NON-FR-CI-0003). So both ends are tested and not only claimed.
+  speckit_version: ">=1.0.6,<2.0.0"
   tools:
-    - name: python
-      version: ">=3.10"
+    # run.sh gives each script its packages through uv, from uv.lock, and the system Python does
+    # not change. Without uv every script exits 2, so a workflow stops on its setup-fault branch.
+    - name: uv
+      version: ">=0.4.30"
       required: true
-  # Python packages the validators need. Install with:
-  #   python3 -m pip install -r .specify/extensions/openup/requirements.txt
-  # into the interpreter the workflow shell steps invoke. If they are absent every
-  # validator exits 2, so a workflow halts on its setup-fault branch rather than
-  # treating the gate as passed.
+    # uv downloads a Python when the machine has none in this range.
+    - name: python
+      version: ">=3.11"
+      required: false
 
 provides:
   commands:

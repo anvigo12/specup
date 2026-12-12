@@ -103,7 +103,7 @@ def test_no_user_input_is_interpolated_into_a_shell_command(path):
 def test_referenced_scripts_exist_at_their_installed_path(path):
     for step in all_steps(path):
         run = step.get("run", "")
-        for script in re.findall(r"\.specify/extensions/openup/scripts/python/([a-z_]+\.py)", run):
+        for script in re.findall(r"\.specify/extensions/openup/run\.sh ([a-z_]+\.py)", run):
             assert (SCRIPT_DIR / script).is_file(), (
                 f"{path.parent.name}/{step['id']} runs {script}, which does not exist"
             )
@@ -152,7 +152,7 @@ def test_every_workflow_distinguishes_setup_faults_from_governance_failures(path
     would present a broken setup to a human as if the project had failed its milestone."""
     conditions = [s.get("condition", "") for s in all_steps(path) if s.get("type") == "if"]
     joined = " ".join(conditions)
-    assert "exit_code == 2" in joined, f"{path.parent.name} does not handle the exit-2 setup fault"
+    assert "exit_code != 0 and" in joined, f"{path.parent.name} does not handle a setup fault"
     assert "exit_code == 1" in joined, f"{path.parent.name} does not branch on the exit-1 gate failure"
 
 

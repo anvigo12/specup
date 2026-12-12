@@ -45,7 +45,7 @@ Every file inside the traceability perimeter must be reachable from a requiremen
 (`TRC-007`). Before you edit one, know which:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of src/auth/authentication_service.ts
+sh .specify/extensions/openup/run.sh impact.py --of src/auth/authentication_service.ts
 ```
 
 If that returns nothing, the file is an orphan. Adding an edge to silence the check is not the
@@ -60,13 +60,13 @@ fix — find the requirement it actually serves, or raise that there is not one.
 2. **Re-derive, do not hand-write.** New test files and scenarios produce new edges:
 
    ```bash
-   python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
+   sh .specify/extensions/openup/run.sh derive_edges.py --write
    ```
 3. **Record evidence**, register it as `EVID-nnnn`, and reference it from the WBS node.
 4. **Check before claiming done:**
 
    ```bash
-   python3 .specify/extensions/openup/scripts/python/validate_done.py --json
+   sh .specify/extensions/openup/run.sh validate_done.py --json
    ```
 
 ## The perimeter

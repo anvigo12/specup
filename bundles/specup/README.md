@@ -6,7 +6,7 @@ Installs the whole OpenUP governance stack as one unit: the `openup` extension, 
 | Component | Version | Kind | Why it is here |
 |---|---|---|---|
 | `openup` | 0.1.3 | extension | The validators, JSON Schemas, config and `/speckit.openup.*` commands |
-| `openup-governance` | 0.1.2 | preset | Composes governance into Spec Kit's own constitution, spec, plan, tasks, `/tasks` and `/implement` |
+| `openup-governance` | 0.1.3 | preset | Composes governance into Spec Kit's own constitution, spec, plan, tasks, `/tasks` and `/implement` |
 | `openup-inception` | 0.1.3 | workflow | Lifecycle Objectives gate |
 | `openup-elaboration` | 0.1.3 | workflow | Lifecycle Architecture gate |
 | `openup-construction` | 0.1.3 | workflow | Initial Operational Capability gate, with a risk-first fan-out over ready work |
@@ -47,7 +47,6 @@ done
 
 ```bash
 specify bundle install specup
-python3 -m pip install -r .specify/extensions/openup/requirements.txt
 ```
 
 `specify <primitive> catalog add` is the other route and is per project, not per machine — it
@@ -66,8 +65,7 @@ bytes do not match.
 `install.py` installs *this checkout*, unreleased edits and all:
 
 ```bash
-python3 bundles/specup/install.py --project /path/to/your/spec-kit-project
-python3 -m pip install -r /path/to/your/spec-kit-project/.specify/extensions/openup/requirements.txt
+uv run bundles/specup/install.py --project /path/to/your/spec-kit-project
 ```
 
 Add `--dry-run` to see the commands and the version-pin check without changing anything.
@@ -139,6 +137,5 @@ Nothing in `bundle.yml` changes shape — it is already what the catalog serves.
 versions, rebuild, regenerate, and cut the release:
 [`docs/runbooks/publishing-to-spec-kit.md`](../../docs/runbooks/publishing-to-spec-kit.md).
 
-Re-check `requires.speckit_version` each time. It pins `>=1.0.0,<2.0.0`, which is narrower
-than the components' own `>=0.9.0`/`>=0.8.5` floors, because 1.0.6 is the only version this
-has been exercised against.
+`requires.speckit_version` is `>=1.0.6,<2.0.0` in every manifest. CI runs the suite on the lowest and
+the highest version in that range.

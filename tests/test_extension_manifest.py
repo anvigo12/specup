@@ -221,37 +221,28 @@ def test_the_security_standard_documents_the_records_the_gate_reads():
         assert fragment in text, f"security-practices-template.md never states {fragment!r}"
 
 
-def test_commands_reference_scripts_at_their_installed_path(manifest):
-    """Extension commands get no {SCRIPT} substitution, so the path written in the command
-    must be the path the script actually installs to — and the same one a workflow shell
-    step will use."""
-    installed_prefix = ".specify/extensions/openup/scripts/python/"
+def test_commands_start_only_declared_scripts(manifest):
+    """Extension commands get no {SCRIPT} substitution, so each one holds the whole command, the
+    same one that a workflow shell step runs. tests/test_launcher.py checks the form of it."""
     script_files = {pathlib.Path(s["file"]).name for s in manifest["provides"].get("scripts", [])}
 
     for command in manifest["provides"]["commands"]:
         text = (EXTENSION_DIR / command["file"]).read_text()
-        for referenced in re.findall(r"scripts/python/([a-z_]+\.py)", text):
+        for referenced in re.findall(r"run\.sh ([a-z_]+\.py)", text):
             assert referenced in script_files, (
                 f"{command['file']} references undeclared script {referenced}"
             )
-        for line in text.splitlines():
-            if "scripts/python/" in line and ".py" in line and "`" in line or line.startswith("python "):
-                if "scripts/python/" in line:
-                    assert installed_prefix in line, (
-                        f"{command['file']} references a script by a path other than its "
-                        f"installed one:\n  {line.strip()}"
-                    )
 
 
 def test_python_dependencies_are_declared():
-    """Every third-party module the validators import must appear in requirements.txt.
+    """Every third-party module the validators import must appear in pyproject.toml.
 
     A missing dependency makes every validator exit 2, which halts a workflow safely — but
     it is a confusing way to discover the requirement, so keep the list honest.
     """
     import re
 
-    requirements = (EXTENSION_DIR / "requirements.txt").read_text().lower()
+    requirements = (EXTENSION_DIR / "pyproject.toml").read_text().lower()
     scripts = list((EXTENSION_DIR / "scripts" / "python").glob("*.py"))
     stdlib_or_local = sys.stdlib_module_names | {script.stem for script in scripts}
     package_names = {"yaml": "pyyaml", "jsonschema": "jsonschema", "referencing": "referencing"}
@@ -267,5 +258,5 @@ def test_python_dependencies_are_declared():
         distribution = package_names.get(module, module)
         assert distribution in requirements, (
             f"{module!r} is imported by a validator but {distribution!r} is not in "
-            f"requirements.txt"
+            f"pyproject.toml"
         )

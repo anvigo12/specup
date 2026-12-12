@@ -7,7 +7,7 @@
 Every condition below is a named predicate implemented in `evaluate_gate.py`, from which these descriptions are taken. A gate passes only if all of its conditions pass; absence of evidence fails a condition rather than skipping it.
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate GATE-LIFECYCLE_ARCHITECTURE --json
+sh .specify/extensions/openup/run.sh evaluate_gate.py --gate GATE-LIFECYCLE_ARCHITECTURE --json
 ```
 
 ## GATE-LIFECYCLE_OBJECTIVES

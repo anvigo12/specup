@@ -9,6 +9,7 @@ The consequences that must hold:
   * exit 0   the run goes on, and the last step runs;
   * exit 1   the run pauses at the gate step, and the last step does not run;
   * exit 2   the run fails on the setup-fault branch, and the last step does not run;
+  * any other code, from a timeout, a missing command or a killed process, does what exit 2 does;
   * override a person who answers `override` at the gate leaves a record of the verdict they
              were shown, and a run that cannot leave that record stops;
   * overlay an overlay that removes the branches on the exit code lets the run complete. The
@@ -42,6 +43,7 @@ from engine_harness import (
     ENGINE_AVAILABLE,
     GATE,
     VERDICT_FILE,
+    WORKFLOW_ID,
     EngineRun,
     add_overlay,
     edit_yaml,
@@ -57,6 +59,28 @@ pytestmark = pytest.mark.skipif(not ENGINE_AVAILABLE, reason="specify-cli is not
 @pytest.fixture
 def project(tmp_path: pathlib.Path) -> pathlib.Path:
     return engine_project(tmp_path)
+
+
+def edit_the_evaluation(project: pathlib.Path, **edits) -> None:
+    """Change fields of the installed `evaluate-gate` step."""
+    def edit(document):
+        next(s for s in document["steps"] if s["id"] == "evaluate-gate").update(edits)
+    edit_yaml(project / ".specify" / "workflows" / WORKFLOW_ID / "workflow.yml", edit)
+
+
+@pytest.mark.parametrize("edits", [
+    {"run": "no-such-command --gate G"}, {"run": "sleep 30", "timeout": 1},
+    {"run": "sh -c 'kill -9 $$'"}], ids=["command-not-found", "timeout", "killed"])
+def test_a_gate_that_ends_with_no_verdict_stops_the_run(project, edits):
+    """Until 0.1.3 the run stopped on exit 2 only, so each of these went on to the next phase."""
+    edit_the_evaluation(project, **edits)
+
+    run = run_workflow(project)
+
+    assert run.exit_code("evaluate-gate") not in (0, 1, 2)
+    assert run.status == "failed", run.process.stdout + run.process.stderr
+    assert run.exit_code("cannot-evaluate") == 2
+    stopped_before_advancing(run)
 
 
 STALE_PASS = {"validator": "gate:GATE-LIFECYCLE_ARCHITECTURE", "status": "PASS", "checks": [],

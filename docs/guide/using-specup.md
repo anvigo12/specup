@@ -116,8 +116,10 @@ durable evidence rather than terminal scrollback.
 
 The file always describes the run that wrote it. A run that ends with exit `2` replaces the
 file with an ERROR record, whatever the cause was, so a stale `PASS` from an earlier run never
-survives a run that could not be evaluated. That includes a wrong argument and a missing
-PyYAML. If the file cannot be written, the command says so on stderr and still exits `2`.
+survives a run that could not be evaluated. That includes a wrong argument, a missing PyYAML and a
+launcher that finds no `uv`. If the file cannot be written, the command says so on stderr and still
+exits `2`. One case is left: a command that a timeout or `kill -9` ends writes nothing, so the old
+file stays. Its exit code is not `0` or `1`, and a workflow stops on it.
 
 **A file that a command writes is written whole.** The text goes to a temporary file beside the
 target, and a rename puts it in place. An interrupt, or any error before the rename, leaves the
@@ -151,16 +153,27 @@ produced it. Compare two verdicts by these fields before you compare their check
 
 A project that is not a git repository still runs: both git fields are `null`, and the verdict
 says so by stating nothing. The ERROR record of a run that could not be evaluated carries the
-fields as well. Two records do not: the one for an argument error and the one for a missing
-PyYAML. Both are written before the project root, or a YAML reader, exists. The text report does
+fields as well. Three records do not: the one for an argument error, the one for a missing PyYAML,
+and the one that `run.sh` writes when it cannot start the script. Each is written before the project
+root, or a YAML reader, exists. The text report does
 not print the fields.
 
 ### One path, not two
 
 Spec Kit substitutes `{SCRIPT}` into *core* command templates, but not into extension
 commands. So every `/speckit.openup.*` command references
-`.specify/extensions/openup/scripts/python/<name>.py` **literally** — exactly the string a
+`sh .specify/extensions/openup/run.sh <name>.py` **literally** — exactly the string a
 workflow `shell` step runs, and exactly the string you type.
+
+The validators run on a supported Python without a change to the system interpreter.
+`run.sh` starts one script of `.specify/extensions/openup/scripts/python/` with the packages that
+`uv.lock` names, through [`uv`](https://docs.astral.sh/uv/). It makes no virtual environment in the
+project, and it does not change the system Python. It ignores `PYTHONPATH` and the packages of the
+user, so a `yaml.py` in the directory you start from cannot replace the package. The exit code is
+the script's. When `uv` is missing, or cannot get a package, the exit code is `2`.
+
+Only the first run needs the network. After that `uv` has the packages in its cache. The script
+needs a POSIX `sh`: on Windows, use WSL or the `sh` that Git for Windows installs.
 
 There is no second path to keep in sync, and nothing that could drift between what the agent
 runs and what the gate runs.
@@ -191,7 +204,7 @@ it has not been changed in a way that removes the stop, and records the change w
 
 | Need | Why |
 |---|---|
-| Python 3.10+ | The validators |
+| [`uv`](https://docs.astral.sh/uv/getting-started/installation/) ≥ 0.4.30 | It gives each validator its packages. It also gets a Python 3.11 or later when the machine has none |
 | `specify` CLI ≥ 1.0.6 | Spec Kit itself |
 | A git repository | Every governed artifact is a version-controlled file |
 
@@ -225,7 +238,6 @@ four primitives, so the file route does once what the command route does per pro
 ```bash
 specify init --here --integration claude          # if not already a Spec Kit project
 specify bundle install specup
-python3 -m pip install -r .specify/extensions/openup/requirements.txt
 ```
 
 The bundle installs the extension, then the preset, then the four workflows. **The order is
@@ -239,7 +251,7 @@ To install a working tree instead of a release — developing SpecUP, needing an
 change, or with no network — use the repository's own installer:
 
 ```bash
-python3 /path/to/specup/bundles/specup/install.py --project .
+uv run /path/to/specup/bundles/specup/install.py --project .
 ```
 
 Useful flags: `--dry-run` prints what would happen and checks the version pins without
@@ -247,28 +259,16 @@ touching anything; `--skip-record` omits the final provenance-recording call. Af
 route `specify bundle list` shows 0 components, which is correct and explained in
 [`bundles/specup/README.md`](../../bundles/specup/README.md#why-the-two-cannot-be-collapsed).
 
-**The `pip install` line is not optional.** `bundle install` says so itself — it prints
-`! Requires external tools: python3 >=3.10, pip: PyYAML>=6.0, jsonschema>=4.18,
-referencing>=0.30` from the bundle manifest — but a warning you scrolled past and an exit
-code you can see are different things, so check:
+**`uv` is not optional.** `bundle install` says so itself — it prints
+`! Requires external tools: uv >=0.4.30` from the bundle manifest — but a warning you scrolled
+past and an exit code you can see are different things, so check:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py; echo "exit=$?"
+sh .specify/extensions/openup/run.sh audit.py; echo "exit=$?"
 ```
 
 Exit `1` is the correct result on a fresh project — an empty plan is not a valid plan. Exit
-`2` means the dependencies are missing.
-
-`audit.py` is the right probe because it is one of the validators that needs all three.
-Missing `PyYAML` takes every validator to `2`; missing only the schema libraries is narrower,
-and the split is worth knowing when you are diagnosing a partial install:
-
-| Needs `jsonschema` + `referencing` | Runs on `PyYAML` alone |
-|---|---|
-| `validate_wbs`, `validate_risk`, `validate_trace`, `render_views`, `audit` | `validate_done`, `validate_context`, `select_work`, `derive_edges` |
-
-Either way the failure is an honest `2` rather than a gate that passes without evaluating,
-which is the property that matters.
+`2` means that the audit could not run, and the message on stderr says why.
 
 ### If you would rather scope the catalogs to one project
 
@@ -303,7 +303,7 @@ project, so `bundle-catalogs.yml` never needs the built-ins restated.
 ### Scaffold
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/init_openup.py --program "My Product"
+sh .specify/extensions/openup/run.sh init_openup.py --program "My Product"
 ```
 
 This creates seven directories and seeds seventeen authored files plus six capability
@@ -425,27 +425,27 @@ Most days you do not run a whole workflow. You run five commands.
 
 ```bash
 cd <project root>
-P=.specify/extensions/openup/scripts/python
+R=.specify/extensions/openup/run.sh
 
 # 1. What am I allowed to work on?
-python3 $P/select_work.py
+sh $R select_work.py
 
 # ... do the work ...
 
 # 2. Pick up what the filesystem changed under you
-python3 $P/derive_edges.py --write
+sh $R derive_edges.py --write
 
 # 3. Is the graph still sound?
-python3 $P/validate_wbs.py
-python3 $P/validate_risk.py
-python3 $P/validate_trace.py
-python3 $P/validate_done.py
+sh $R validate_wbs.py
+sh $R validate_risk.py
+sh $R validate_trace.py
+sh $R validate_done.py
 
 # 4. Keep the generated documents in step
-python3 $P/render_views.py --write
+sh $R render_views.py --write
 
 # 5. Where do we stand overall?
-python3 $P/audit.py
+sh $R audit.py
 ```
 
 Why in that order:
@@ -924,7 +924,7 @@ recorded as `derived` would be worse than no edge at all.
 Regenerate, never hand-write:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
+sh .specify/extensions/openup/run.sh derive_edges.py --write
 ```
 
 Real output from the fixture, in report mode:
@@ -979,7 +979,7 @@ Nobody can compute that hash by hand, so there is a tool. Shipping the check wit
 have recreated the defect it closes — a required field nobody can write correctly.
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/approve_edge.py \
+sh .specify/extensions/openup/run.sh approve_edge.py \
   --from REQ-AUTH-0014 --relation refines --to BUS-OBJ-0017 \
   --by product-owner --note "Scope confirmed at the Elaboration review"
 ```
@@ -1006,7 +1006,7 @@ name"*, never as *"a human checked this"*.
 ### What the numbers actually say
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json \
+sh .specify/extensions/openup/run.sh validate_trace.py --json \
   | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['metrics'], indent=2))"
 ```
 
@@ -1306,7 +1306,7 @@ Two are in `openup-construction` only: `select-work` and `check-done`.
 |---|---|---|---|
 | `WFL-001` | FAIL | No overlay removes or replaces a protected step, or a step that holds one | Removing `enforce-gate` lets a run complete over a FAIL. Remove the edit from the overlay |
 | `WFL-002` | FAIL | No overlay inserts a step between `evaluate-gate` and the branches on its exit code | A step there can change what the branches read. Insert it somewhere else |
-| `WFL-003` | FAIL | Every installed OpenUP workflow still holds its gate block: the steps are present and in order, `evaluate-gate` sets `continue_on_error`, the two `if` steps branch on exit codes `2` and `1`, `cannot-evaluate` ends with exit `2`, `gate-failed` offers `reject` with `on_reject: abort`, and `record-override` runs `record_override.py` with no `continue_on_error` | The rules `tests/test_workflows.py` holds the shipped source to, run on the copy you installed. Restore the step from the shipped workflow file |
+| `WFL-003` | FAIL | Every installed OpenUP workflow still holds its gate block: the steps are present and in order, `evaluate-gate` sets `continue_on_error`, the first `if` step stops on every exit code except `0` and `1`, the second branches on `1`, `cannot-evaluate` ends with exit `2`, `gate-failed` offers `reject` with `on_reject: abort`, and `record-override` runs `record_override.py` with no `continue_on_error` | The rules `tests/test_workflows.py` holds the shipped source to, run on the copy you installed. Restore the step from the shipped workflow file |
 | `WFL-004` | **WARN** | Every other overlay of an OpenUP workflow is named, and so is a disabled one | An overlay is legal, and it must be visible. A disabled overlay changes no run, so it warns and says what enabling it would do |
 
 **An overlay the check cannot read is exit `2`.** Invalid YAML, a document that is not a mapping,
@@ -1489,7 +1489,7 @@ Four milestone gates. **29 condition declarations over 24 implementations** (`wb
 in `openup-config.yml` and implemented in `evaluate_gate.py`.
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/evaluate_gate.py \
+sh .specify/extensions/openup/run.sh evaluate_gate.py \
   --gate GATE-LIFECYCLE_ARCHITECTURE --json
 ```
 
@@ -1538,7 +1538,7 @@ A gate reads its thresholds, its validators and its evidence from the tree that 
 change could write what judges it. `evaluation_tree.py` builds the tree to judge instead:
 
 ```bash
-python3 <base>/.specify/extensions/openup/scripts/python/evaluation_tree.py \
+sh <base>/.specify/extensions/openup/run.sh evaluation_tree.py \
   --root <change> --base <target commit> --head <change commit> --tree <new directory>
 ```
 
@@ -1556,8 +1556,13 @@ traces it as the change wrote it. The evaluator runs from outside the tree, so t
 only read. An installed engine under `.specify/` stays protected.
 
 Continuous integration evaluates each change to the main branch on a machine that the author does not control. The evaluator for a change comes from the branch that the change targets. In this repository
-`.github/workflows/governance.yml` does both, and it runs `validate_change.py` last. Two rules are yours, because a file cannot make
-them:
+`.github/workflows/governance.yml` does both, and it runs `validate_change.py` last.
+
+Continuous integration runs the lowest and the highest Spec Kit version in the declared range. In
+this repository `.github/workflows/ci.yml` reads the range from `extension.yml` when it runs, so a new
+Spec Kit release can fail a change that did not cause the failure.
+
+Two rules are yours, because a file cannot make them:
 
 - Require the `ci` and `governance` checks on the main branch.
 - Have a person read each change to `.github/` before it merges. GitHub runs the workflow file
@@ -1591,7 +1596,7 @@ the same to it. `validate_change.py` compares the change with its target
 ([§6](#validate_changepy--7-checks)):
 
 ```bash
-python3 <base>/.specify/extensions/openup/scripts/python/validate_change.py \
+sh <base>/.specify/extensions/openup/run.sh validate_change.py \
   --root <change> --base <target commit> --head <change commit>
 ```
 
@@ -1897,12 +1902,12 @@ model exists to prevent.
 ```yaml
 - id: evaluate-gate
   type: shell
-  run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <GATE> --json --out <evidence path>"
+  run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE> --json --out <evidence path>"
   continue_on_error: true          # so the branches below are reachable
 
-- id: halt-if-unevaluable          # exit 2 -> setup fault, halt hard
+- id: halt-if-unevaluable          # no verdict -> setup fault, halt hard
   type: if
-  condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+  condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
   then:
     - id: cannot-evaluate
       type: shell
@@ -2092,7 +2097,7 @@ beyond, a change is a change-control event rather than an edit.
 Never assess impact from memory or by reading around the code. Ask the graph:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of REQ-AUTH-0014
+sh .specify/extensions/openup/run.sh impact.py --of REQ-AUTH-0014
 ```
 
 Real output from the fixture, abbreviated:
@@ -2135,7 +2140,7 @@ requirement's blast radius includes both what refines it and what implements it.
 command answers the reverse question from a file:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of src/auth/authentication_service.ts
+sh .specify/extensions/openup/run.sh impact.py --of src/auth/authentication_service.ts
 ```
 
 `impact.py` is a **report, not a gate**. It always exits 0 when the graph loads. A validator
@@ -2164,7 +2169,7 @@ warns, and moves the edge out of `approved_verified` — the count the release g
 That is the mechanism working, not a problem to route around. Re-approve deliberately:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/approve_edge.py \
+sh .specify/extensions/openup/run.sh approve_edge.py \
   --from REQ-AUTH-0014 --relation refines --to BUS-OBJ-0017 --by product-owner
 ```
 
@@ -2177,7 +2182,7 @@ and it fails the rewrite when the old approval stays ([§7](#what-a-change-does)
 covered the artifact passes again:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py --json
+sh .specify/extensions/openup/run.sh audit.py --json
 ```
 
 ### What this does not do
@@ -2336,7 +2341,7 @@ next to it:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Every validator exits `2` | `PyYAML` / `jsonschema` / `referencing` missing | `pip install -r .specify/extensions/openup/requirements.txt` |
+| Every validator exits `2` | `uv` is not on the `PATH`, or it could not get the packages | Read the message on stderr. [Install `uv`](https://docs.astral.sh/uv/getting-started/installation/), and run one script with the network on. uv then has the packages in its cache |
 | A workflow halts immediately at exit `2` | The graph will not load — malformed YAML, a store of the wrong shape, or a duplicated id | Run the validator directly; the error names the file |
 | A verdict at exit `2` carries `"internal": true` | A command failed in a way it has no message for. This is a defect in SpecUP, not in your files | Report it with the `error` and `where` values. They name the exception and the line |
 | `duplicate artifact/risk/WBS node <id>` at exit `2` | Two entries share an id — often two features reaching for the same number | Renumber one. Never reuse a retired id; the domain tag exists to keep teams out of each other's number space |

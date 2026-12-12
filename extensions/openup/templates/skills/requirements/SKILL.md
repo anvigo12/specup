@@ -41,5 +41,5 @@ Register governed requirements with stable ids, owners, and a path to a business
 ## Validation
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```

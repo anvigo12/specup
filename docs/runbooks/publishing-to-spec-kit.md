@@ -94,9 +94,9 @@ from the component's own manifest — but it cannot tell you that you *forgot* t
 grep -n 'version:' bundles/specup/bundle.yml
 ```
 
-Also decide whether `requires.speckit_version` is still honest. It pins `>=1.0.0,<2.0.0`
-because 1.0.6 is the only version anything here has been run against. **Widen it only after
-actually testing the wider range**, not because a user asked.
+`requires.speckit_version` is `>=1.0.6,<2.0.0`. CI runs the suite on the lowest and the highest
+version in that range, so read the two `spec-kit` legs of the last run before you release. **Widen
+the range in `extension.yml` first, and let CI run it**, before any other manifest repeats it.
 
 ---
 
@@ -270,7 +270,7 @@ specify workflow  catalog add $BASE/workflows.json  --name specup
 specify bundle    catalog add $BASE/bundles.json    --policy install-allowed --priority 0
 
 specify bundle install specup
-python3 -m pip install -r .specify/extensions/openup/requirements.txt
+sh .specify/extensions/openup/run.sh audit.py     # exit 1: the new plan is empty
 ```
 
 ### If an install fails right after you pushed a catalog fix
@@ -290,8 +290,8 @@ specify preset resolve spec-template    # [append] openup-governance v0.1.0
 specify workflow list                   # four openup-* workflows
 specify bundle list                     # specup, with a NON-ZERO component count
 
-python3 .specify/extensions/openup/scripts/python/init_openup.py --program "Verify"
-python3 .specify/extensions/openup/scripts/python/audit.py; echo "exit=$?"
+sh .specify/extensions/openup/run.sh init_openup.py --program "Verify"
+sh .specify/extensions/openup/run.sh audit.py; echo "exit=$?"
 ```
 
 The audit **must exit 1** on a fresh scaffold — an empty plan is not a valid plan. Exit 2 means

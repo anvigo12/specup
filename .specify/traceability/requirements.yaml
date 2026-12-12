@@ -777,6 +777,21 @@ artifacts:
     # PR-05, wording approved with NON-FR-CI-0001. GitHub takes the workflow file itself from the
     # change, so this holds for the evaluator and not for the file that calls it.
 
+  - id: NON-FR-CI-0003
+    type: non-functional-requirement
+    title: "Continuous integration must run the lowest and the highest Spec Kit version in the declared range"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "Continuous integration runs the lowest and the highest Spec Kit version in the declared range."
+    # PR-07 of .claude/plans/production-readiness.md, with wording that the maintainer approved on
+    # 2026-12-12. Both versions are found from the range in extension.yml when the job runs, so a
+    # new Spec Kit release is tested without an edit, and it can fail a change that did not cause it.
+
   - id: NON-FR-CORE-0014
     type: non-functional-requirement
     title: "Every git command of the evaluator must ignore the user and system git settings"
@@ -829,6 +844,21 @@ artifacts:
     # statement of terms that are no longer the terms, in a repository whose argument is that
     # an unchecked claim is the defect. Seven manifests, one licence file, and a human
     # remembering all eight was the whole control. UNIT-LIC-0001 is now the control.
+
+  - id: NON-FR-DIST-0002
+    type: non-functional-requirement
+    title: "The validators must run on a supported Python without a change to the system interpreter"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, one path, not two"
+        value: "The validators run on a supported Python without a change to the system interpreter."
+    # PR-04 of .claude/plans/production-readiness.md, with wording that the maintainer approved on
+    # 2026-12-12, together with the route: uv and one lock file. The step before it was `pip
+    # install`, which current Debian and Ubuntu refuse (PEP 668).
 
   # -- evidence the risk register points at ---------------------------------------------
 
@@ -1084,6 +1114,14 @@ artifacts:
     owner: "maintainer"
     source: tests/test_ci_workflows.py
     # They do not run on GitHub, so a trigger or a branch rule is not tested.
+
+  - id: UNIT-DIST-0001
+    type: unit-test
+    title: "The launcher keeps the exit codes, replaces a stale verdict, and is the one command that SpecUP gives"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_launcher.py
+    # It runs on one machine. The quick-start job of ci.yml runs the launcher on clean images.
 
   # -- evidence --------------------------------------------------------------------------
   #

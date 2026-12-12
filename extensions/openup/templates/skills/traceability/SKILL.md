@@ -42,7 +42,7 @@ Maintain the relation graph so that both 'what implements this requirement?' and
 ## Validation
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
-python3 .specify/extensions/openup/scripts/python/render_views.py --write
+sh .specify/extensions/openup/run.sh derive_edges.py --write
+sh .specify/extensions/openup/run.sh validate_trace.py --json
+sh .specify/extensions/openup/run.sh render_views.py --write
 ```

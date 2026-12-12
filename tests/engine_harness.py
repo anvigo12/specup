@@ -19,6 +19,7 @@ skip has to be visible in the report of the module that owns the test.
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
 import os
@@ -77,15 +78,24 @@ class EngineRun(NamedTuple):
         return self.steps.get(step_id, {}).get("output", {}).get("stdout", "")
 
 
+@functools.cache
+def uv_cache() -> str:
+    """The directory where uv keeps packages on this machine. The launcher needs uv to be there."""
+    return subprocess.run(["uv", "cache", "dir"], check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
 def engine_env(home: pathlib.Path) -> dict[str, str]:
     """An environment the engine can run in without reading the developer's own settings.
 
     The interpreter's directory comes first on the PATH, so the `python3` in a shell step is
     the one that has the validators' dependencies, and `HOME` points at an empty directory, so
-    a catalogue the developer added does not change what a test sees.
+    a catalogue the developer added does not change what a test sees. uv keeps its own cache:
+    an empty one would make each test download the packages again.
     """
     home.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
+    env["UV_CACHE_DIR"] = uv_cache()
     env["PATH"] = str(pathlib.Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
     env["HOME"] = str(home)
     return env
