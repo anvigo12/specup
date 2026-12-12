@@ -674,7 +674,7 @@ def test_a_weaker_threshold_is_named_on_the_summary_page(workspace):
 @pytest.mark.parametrize("phase, gate_line", [
     ("INCEPTION", None),
     ("ELABORATION", "all_high_risks_have_mitigation RISK-0099: "),
-    ("CONSTRUCTION", "no_open_critical_risks RISK-0099: exposure N >= 0.65 and still open"),
+    ("CONSTRUCTION", "no_open_critical_risks RISK-0099: exposure N >= N and still open"),
     ("TRANSITION", "no_open_high_risks RISK-0099: exposure N >= "),
 ])
 def test_a_high_risk_is_registered_in_one_change_and_accepted_in_the_next(workspace, phase, gate_line):
@@ -758,7 +758,7 @@ def test_a_risk_that_grows_is_named_also_beside_a_declared_one(workspace):
 
     assert done.returncode == 1, done.stdout + done.stderr
     added = [line for line in done.stdout.splitlines() if line.startswith("ADDED: ")]
-    assert added == ["ADDED: no_open_critical_risks RISK-0007: exposure N >= 0.65 and still open"]
+    assert added == ["ADDED: no_open_critical_risks RISK-0007: exposure N >= N and still open"]
 
 
 SECOND_RISK = {**HIGH_RISK, "id": "RISK-0098", "title": "Sessions do not end"}
@@ -801,3 +801,56 @@ def test_a_record_that_breaks_its_schema_may_not_be_declared(workspace):
     assert done.returncode == 1, done.stdout + done.stderr
     added = [line for line in done.stdout.splitlines() if line.startswith("ADDED: ")]
     assert len(added) == 1 and added[0].startswith("ADDED: RISK-000 ")
+
+
+def test_an_edit_of_a_threshold_does_not_turn_the_next_change_red(workspace):
+    """The line of a declared risk held the threshold, and no edit of the list could follow it."""
+    area, _ = workspace
+    edit_the_register(area, lambda _, risks: risks.append(dict(HIGH_RISK)))
+    in_phase(area, "CONSTRUCTION")
+    path = area / "change" / ".specify" / "extensions" / "openup" / "openup-config.yml"
+    config = yaml.safe_load(path.read_text())
+    config["risk"]["critical_exposure_threshold"] = 0.6
+    path.write_text(yaml.safe_dump(config))
+    commit(area, "the target lowers the critical threshold")
+    target = git(area / "change", "rev-parse", "HEAD")
+    (area / "change" / "notes.md").write_text("A note.\n")
+    commit(area, "an unrelated note")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_one_more_edge_does_not_change_the_line_of_the_transition_gate(workspace):
+    area, _ = workspace
+    target = in_phase(area, "TRANSITION")
+    listed = (area / "change" / ".github" / "known-audit-failures.txt").read_text()
+    assert "fewer than half of the edges" in listed, "the control: the target fails on the share"
+    path = area / "change" / ".specify" / "traceability" / "traceability.yaml"
+    store = yaml.safe_load(path.read_text())
+    store["edges"].append({"from": "UNIT-AUTH-0031", "relation": "verifies",
+                           "to": "NON-FR-AUTH-0017", "provenance": "asserted"})
+    path.write_text(yaml.safe_dump(store))
+    commit(area, "one more asserted edge")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_gate_that_fails_for_a_declared_risk_hides_no_other_violation(workspace):
+    """The Transition gate said only `<gate>: FAIL`, so one declared cause stood for each cause."""
+    area, _ = workspace
+    edit_the_register(area, lambda _, risks: risks.append(dict(HIGH_RISK)))
+    target = in_phase(area, "TRANSITION")
+    path = area / "change" / ".specify" / "traceability" / "requirements.yaml"
+    registry = yaml.safe_load(path.read_text())
+    next(a for a in registry["artifacts"] if a["id"] == "ADR-0019")["status"] = "DRAFT"
+    path.write_text(yaml.safe_dump(registry))
+    commit(area, "the decision goes back to a draft")
+
+    done = run_governance(area, target)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "architecture_baselined: ADR-0019 is still DRAFT" in done.stdout

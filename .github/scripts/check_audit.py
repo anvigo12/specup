@@ -18,8 +18,9 @@ add the lines that its own newly open risks cause, and the run names each one as
 audit runs a second time as if those risks were accepted, and only a line that is then gone may
 be added. A record that breaks its schema fails both times, so its line may not.
 
-The exposure of a risk and the count of violations are not compared. A risk that is assessed again
-is the same violation. A risk that grows into the next band fails a gate with a line of its own.
+The exposure of a risk, the threshold beside it and the count of violations are not compared. A risk
+that is assessed again is the same violation. Only the Construction gate has a line of its own for a
+risk that becomes critical. In another phase, nothing here reports that a listed risk grew.
 
 Run the copy that belongs to the base branch. Exit 0 when the sets are equal, 1 when they differ,
 and 2 when the audit or the evaluated list could not be read.
@@ -50,7 +51,8 @@ sys.path.insert(0, str(SCRIPTS))
 import audit  # noqa: E402
 from openup_model import GitUnavailable, GraphError, git as engine_git, load_graph  # noqa: E402
 
-NUMBERS = re.compile(r"(?<=exposure )\d+\.\d+|\d+(?= violation\(s\))")
+NUMBERS = re.compile(r"(?<=exposure )\d+\.\d+|(?<= >= )\d+(?:\.\d+)?|(?<=below current )\d+\.\d+"
+                     r"|\d+(?= violation\(s\))")
 
 
 class Unreadable(Exception):

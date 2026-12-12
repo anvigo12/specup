@@ -406,6 +406,23 @@ def test_a_baselined_requirement_can_actually_be_approved(project):
     assert verdict.metrics["approved_stale"] == 0
 
 
+def test_an_approval_of_other_content_does_not_reach_a_baselined_requirement(project):
+    """TRC-009 read only the label, so an approval with any hash met the minimum for every text."""
+    project.artifact("REQ-AUTH-0014")(lambda a: a.update(
+        status="BASELINED",
+        approvals=[{"by": "product-owner", "at": "2026-09-10T09:00:00Z"}],
+    ))
+    for triple in project.asserted_edges_touching("REQ-AUTH-0014"):
+        project.approve(*triple, by="product-owner")
+    project.artifact("AC-AUTH-0014-0003")(lambda a: a.update(title="Any certificate is accepted"))
+
+    verdict = project.run("validate_trace")
+
+    assert_fails(verdict, "TRC-009")
+    [line] = next(c.evidence for c in verdict.checks if c.id == "TRC-009")
+    assert "AC-AUTH-0014-0003" in line and "'approved' for other content" in line
+
+
 def test_an_unknown_key_in_a_store_is_rejected(project):
     """additionalProperties: false could never fire while TRC-000 validated a dict the loader
     built by hand — a stray key had nowhere to survive. This is the typo it now catches."""

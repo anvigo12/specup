@@ -191,7 +191,7 @@ def test_content_that_changes_under_an_approved_edge_is_reported(project):
     verdict = judged(project, base)
 
     assert verdict.status == PASS
-    assert "TRC-013 does not count it" in evidence(verdict, "CHG-003")
+    assert "TRC-009 and TRC-013 do not count it" in evidence(verdict, "CHG-003")
 
 
 @pytest.mark.parametrize("fields", [
@@ -408,6 +408,38 @@ def test_a_date_with_no_quotes_is_read(project):
     assert judged(project, base).status == PASS
 
 
+def test_an_edge_with_the_same_text_as_another_does_not_hide_its_approval(project):
+    """A file name can hold an arrow, so the text of an edge does not say where an endpoint ends."""
+    start, middle, end = "specs/q", "specs/r", "REQ-AUTH-0014"
+    approved = (f"{start} --supersedes--> {middle}", "implements", end)
+    hiding = (start, "supersedes", f"{middle} --implements--> {end}")
+    base = project.head()
+    for name in (start, approved[0], hiding[2]):
+        path = project.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("A file.\n")
+    for triple in (approved, hiding):
+        project.add_edge(**dict(zip(("from", "relation", "to"), triple)), provenance="asserted")
+    approve_edge(project, approved)
+    project.commit()
+
+    assert FAIL in checks(judged(project, base), "CHG-003")
+
+
+def test_a_registry_entry_with_the_id_of_a_risk_does_not_hide_an_edit_of_the_risk(project):
+    """The hash of an edge covers the risk, and not an entry that only has its name."""
+    def digest():
+        return endpoint_fingerprint(load_graph(str(project.root))[0], "RISK-0007")
+    project.artifacts(lambda d: d["artifacts"].append(
+        {"id": "RISK-0007", "type": "risk", "title": "A stand-in", "status": "DRAFT",
+         "owner": "security-team"}))
+    before = digest()
+
+    project.risk("RISK-0007")(lambda r: r.update(title="Private keys leak in the logs"))
+
+    assert digest() != before
+
+
 # --------------------------------------------------------------------------
 # CHG-002: a weaker configuration
 # --------------------------------------------------------------------------
@@ -457,6 +489,17 @@ def test_each_edit_is_reported_with_its_direction(key, old, weaker, stricter):
     if stricter is not None:
         [line] = config_findings(nested(key, old), nested(key, stricter))
         assert line.startswith(f"{key}: stricter: ")
+
+
+@pytest.mark.parametrize("old, new", [
+    (["wbs_valid", "no_orphans"], ["no_orphans", "wbs_valid"]), (None, ["vision_present"])],
+    ids=["a-new-order", "a-new-gate"])
+def test_an_edit_with_no_known_direction_is_not_called_stricter(old, new):
+    """The audit can take a new gate in place of the one it had, so `stricter` would mislead."""
+    lines = config_findings(nested("gates.GATE-X.conditions", old) if old else {},
+                            nested("gates.GATE-X.conditions", new))
+    [line] = [line for line in lines if line.startswith("gates.GATE-X.conditions: ")]
+    assert ": changed, and no direction is known: " in line
 
 
 def test_each_direction_has_a_test():

@@ -1120,7 +1120,7 @@ better.
 | `TRC-006` | FAIL | Requirement→verification coverage meets the same threshold | A requirement nothing verifies is a hope |
 | `TRC-007` | FAIL | Backward coverage over the perimeter meets `coverage_thresholds.backward` | Reachability is **undirected** and capped at 6 hops — a file is traced if it is *connected* to intent, whichever way the arrows point |
 | `TRC-008` | FAIL | No orphans, in six categories (below) | |
-| `TRC-009` | FAIL | Edges touching a `BASELINED`+ **requirement** meet `baseline_min_provenance` | Scoped to requirements on purpose: a verified test case does not need an approved edge to exist. `derived` edges are exempt — reproducible evidence outranks a signature |
+| `TRC-009` | FAIL | Edges touching a `BASELINED`+ **requirement** meet `baseline_min_provenance` | Scoped to requirements on purpose: a verified test case does not need an approved edge to exist. `derived` edges are exempt — reproducible evidence outranks a signature. An approval of content that has since changed counts as `asserted`: read the content again, and approve it again |
 | `TRC-010` | FAIL | Every `derived` edge is reproduced by the rule it names | **Never fixable by relabelling.** Either the claim is wrong or the filesystem is. Edges naming an unimplemented rule are counted, not failed |
 | `TRC-011` | FAIL | Every edge an implemented rule produces is present in some store | The one check here with a mechanical fix: `derive_edges.py --write` |
 | `TRC-012` | FAIL / SKIP | Every acceptance criterion has ≥1 scenario executing it. **SKIP** if `require_scenario_per_ac: false` | A criterion nobody wrote a scenario for has not been specified, only asserted |
@@ -1349,7 +1349,7 @@ not call it, because they have no target to compare with.
 |---|---|---|---|
 | `CHG-001` | WARN | edits a protected path, with its class from `evaluator-surface.yml` | The change is judged without these edits, and the next one is judged with them. Read each one |
 | `CHG-002` | WARN | edits a configuration key, and says whether the new value is weaker, stricter, or of no known direction. Weaker is a higher exposure threshold, a lower coverage threshold, a smaller perimeter, one more exclusion, one condition fewer | A gate that passes after a weaker value can pass because of it. A stricter value judges the next change. It compares the configuration in force; an edit to the defaults that an extension ships is a `CHG-001` line |
-| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits content and keeps the approval it had; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Three things are a WARN: an approval of content that the target already has, an approved edge whose endpoint changed (`TRC-013` does not count it), and an edited file that an approved record names as its source |
+| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits content and keeps the approval it had; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Four things are a WARN: an approval of content that the target already has, an approval that is withdrawn, an edit under an approved edge whose approval was for other content already (`TRC-009` and `TRC-013` do not count it), and an edited file that an approved record names as its source |
 | `CHG-004` | WARN | moves an artifact to a state past `REVIEW`, and says so when it has no approval | With no approval there is nothing for `CHG-003` to refuse |
 | `CHG-005` | WARN | lowers the probability or the impact of a risk, or accepts, closes or removes it | It names the threshold that the exposure falls below |
 | `CHG-006` | WARN | removes a requirement or an edge, or gives an edge a label that claims more | Coverage is a ratio, and a removed requirement raises it |
@@ -1585,9 +1585,10 @@ So a change can add the lines that a risk causes, when that change registers the
 reopens it from `accepted`. The run audits the tree a second time as if those risks were accepted,
 allows only the lines that are then gone, and names them on the summary page.
 
-A line of the list shows `N` for the exposure of a risk, so a risk that you assess again keeps its
-line. A risk that grows past the critical threshold gets a new one, because the gate names each
-risk that is open.
+A line of the list shows `N` for the exposure of a risk and for the threshold beside it, so a risk
+that you assess again keeps its line. In the `CONSTRUCTION` phase, a risk that grows past the critical
+threshold gets a new one, because that gate names each open critical risk. In the other phases no
+line reports it.
 
 ### What a change does
 

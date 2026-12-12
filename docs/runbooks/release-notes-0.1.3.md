@@ -86,6 +86,15 @@ own pipeline.
 **A store path must be inside the project.** The run ends with exit `2` when `wbs.store`,
 `risk.store`, `artifacts.stores`, `traceability.stores` or `gherkin.features_glob` is absolute or
 holds `..`. Before 0.1.3 such a path was read, and no review of the project showed an edit to it.
+Change such a path before the upgrade or in the same change. After it, the target itself cannot be
+read, so the change that repairs the path ends with exit `2` too.
+
+**`TRC-009` counts an approval only for the content it was given for.** Before 0.1.3 it read only the
+label, so an edge whose endpoint changed after the approval still met `baseline_min_provenance:
+approved`. Read the content again and run `approve_edge.py`.
+
+**`all_gates_passed` gives each violation of the other gates.** Before 0.1.3 it gave one line,
+`<gate>: FAIL`, for any number of them.
 
 **`no_open_critical_risks` and `no_open_high_risks` name each open risk.** Before 0.1.3 they gave
 one line with a count. A script that reads that line must be updated.

@@ -383,6 +383,7 @@ def _trace_final(ctx: GateContext):
     mix = metrics.get("provenance_mix", {})
     reproduced = metrics.get("derived_verified", 0)
     approved = metrics.get("approved_verified", 0)
+    stale = metrics.get("approved_stale", 0)
 
     # What a third party could check without taking anyone's word for it: an edge a derivation
     # rule actually reproduces from the filesystem, or one a human signed off on whose signature
@@ -394,16 +395,15 @@ def _trace_final(ctx: GateContext):
     verifiable = (reproduced + approved) / edges if edges else 0.0
     # Also when a check fails, or the first repair would bring up a failure that nobody saw.
     if verifiable < 0.5:
-        stale = metrics.get("approved_stale", 0)
-        failures.append(
-            f"only {verifiable:.0%} of edges are independently verifiable — {reproduced} "
-            f"reproduced by a derivation rule, {approved} human-approved, against "
-            f"{mix.get('asserted', 0)} asserted, {metrics.get('derived_unverified', 0)} "
-            f"claiming a rule that is not implemented, and {stale} approved for content "
-            f"that has since changed"
-        )
+        # One fixed line, because a violation is compared by its text and each edge moves a count.
+        failures.append("fewer than half of the edges are independently verifiable")
         ok = False
-    return ok, f"traceability {ctx.trace.status}, {verifiable:.0%} independently verifiable", failures
+    return ok, (
+        f"traceability {ctx.trace.status}, {verifiable:.0%} of edges independently verifiable: "
+        f"{reproduced} reproduced by a derivation rule and {approved} human-approved, against "
+        f"{mix.get('asserted', 0)} asserted, {metrics.get('derived_unverified', 0)} claiming a rule "
+        f"that is not implemented, and {stale} approved for content that has since changed"
+    ), failures
 
 
 @condition("definition_of_done_met",
@@ -424,14 +424,19 @@ def _definition_of_done(ctx: GateContext):
 def _all_gates(ctx: GateContext):
     if ctx._depth > 0:
         return True, "nested gate evaluation skipped", []
-    failures = []
+    # One line for each violation of the other gate. A line that said only that the gate fails would
+    # hide the next violation behind the first one.
+    failures: list[str] = []
+    failed = 0
     for name, spec in ctx.config.get("gates", {}).items():
         if spec.get("phase") == "TRANSITION":
             continue
         nested = evaluate(name, ctx, depth=ctx._depth + 1)
         if nested.status == "FAIL":
-            failures.append(f"{name}: FAIL")
-    return not failures, f"{len(ctx.config.get('gates', {})) - 1 - len(failures)} prior gate(s) passing", failures
+            failed += 1
+            failures += [f"{name}: {check.id}: {line}" for check in nested.checks
+                         if check.status == "FAIL" for line in check.evidence or [check.message]]
+    return not failed, f"{len(ctx.config.get('gates', {})) - 1 - failed} prior gate(s) passing", failures
 
 
 # --------------------------------------------------------------------------

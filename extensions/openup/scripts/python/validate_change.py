@@ -140,13 +140,13 @@ def subjects(side: Side) -> dict[tuple[str, str], Subject]:
             (_canonical(own),) if own is not None else ())
     edge_stores = _stores(side, "traceability")
     for edge in graph.edges:
-        found["edge", str(edge)] = _edge_subject(graph, edge, edge_stores)
+        found["edge", edge.triple] = _edge_subject(graph, edge, edge_stores)
     # The loader keeps the first edge of a triple and sets the others aside. An approval on one
     # of those is still an approval that the change brings.
     for edge in graph.duplicate_edges:
-        first, second = found["edge", str(edge)], _edge_subject(graph, edge, edge_stores)
-        found["edge", str(edge)] = replace(first, content=first.content + second.content,
-                                           approvals=first.approvals + second.approvals)
+        first, second = found["edge", edge.triple], _edge_subject(graph, edge, edge_stores)
+        found["edge", edge.triple] = replace(first, content=first.content + second.content,
+                                             approvals=first.approvals + second.approvals)
     return found
 
 
@@ -166,7 +166,10 @@ def approval_findings(change: Change) -> tuple[list[str], list[str]]:
         before = Counter(was.approvals if was else ())
         here = Counter(now.approvals if now else ())
         new, gone = sorted((here - before).elements()), sorted((before - here).elements())
-        where = f"{key[1]} [{_move(was, now)}]"
+        # An endpoint can be a file, and a file name can hold an arrow. So the key is the triple, and
+        # the text, which two edges can share, is only for the reader.
+        name = key[1] if isinstance(key[1], str) else "{} --{}--> {}".format(*key[1])
+        where = f"{name} [{_move(was, now)}]"
         edited = sorted(set((now or was).files) & change.paths.keys())
         same = was is not None and now is not None and was.content == now.content
         if new and not same:
@@ -187,11 +190,11 @@ def approval_findings(change: Change) -> tuple[list[str], list[str]]:
                 f"{where}: approval {', '.join(gone) or 'none'} -> {', '.join(new) or 'none'}"
                 + (f"; this change also edits {', '.join(edited)}" if edited else ""))
         elif here and not same:
-            reports.append(f"{where}: an endpoint changed under the approval, so TRC-013 does not "
-                           f"count it")
+            reports.append(f"{where}: the edge or an endpoint changed, and the approval is for other "
+                           f"content, so TRC-009 and TRC-013 do not count it")
         elif here and now.kind == "artifact":
             for path in edited:
-                kept[path].append(key[1])
+                kept[path].append(name)
     reports += [f"{path}: edited, and it is the source of records that keep their approval: "
                 f"{', '.join(names)}" for path, names in sorted(kept.items())]
     return failures, reports
@@ -231,13 +234,18 @@ def _items(value: Any) -> set[str] | None:
 
 
 def _lost(old: Any, new: Any) -> bool | None:
-    """True when a list no longer holds an entry it held."""
+    """True when a list no longer holds an entry it held. A new order has no direction."""
     before, after = _items(old), _items(new)
-    return None if before is None or after is None else bool(before - after)
+    return None if before is None or after is None or before == after else bool(before - after)
 
 
 def _gained(old: Any, new: Any) -> bool | None:
     return _lost(new, old)
+
+
+def _conditions(old: Any, new: Any) -> bool | None:
+    """A gate that is new has no direction: the audit can take it in place of a stricter one."""
+    return None if old is None else _lost(old, new)
 
 
 _REQUIRED = _along(True, False)
@@ -263,7 +271,7 @@ WEAKER: dict[str, Callable[[Any, Any], bool | None]] = {
     "gherkin.require_ac_tag": _REQUIRED,
     "gherkin.require_requirement_tag": _REQUIRED,
     "gherkin.require_scenario_per_ac": _REQUIRED,
-    "gates.*.conditions": _lost,
+    "gates.*.conditions": _conditions,
     "audit.fail_on": _lost,
 }
 

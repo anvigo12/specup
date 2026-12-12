@@ -202,14 +202,18 @@ def validate(args: Any) -> Verdict:
         if art.get("status") in {"BASELINED", "IMPLEMENTED", "VERIFIED", "ACCEPTED"}
         and grammar.is_requirement(aid)
     }
-    weak = [
-        f"{edge}: touches baselined {edge.to_id if edge.to_id in baselined else edge.from_id} "
-        f"with provenance '{edge.provenance}' (minimum '{minimum}')"
-        for edge in graph.edges
-        if (edge.from_id in baselined or edge.to_id in baselined)
-        and edge.provenance != "derived"
-        and rank[edge.provenance] < rank[minimum]
-    ]
+    weak = []
+    for edge in graph.edges:
+        if edge.provenance == "derived" or not {edge.from_id, edge.to_id} & baselined:
+            continue
+        # An approval of other content is the claim of one person (ID-GRAMMAR.md s3, rule 2).
+        void = (edge.provenance == "approved"
+                and edge.approved_endpoints_hash != approval_hash(graph, edge))
+        if rank["asserted" if void else edge.provenance] < rank[minimum]:
+            weak.append(
+                f"{edge}: touches baselined {edge.to_id if edge.to_id in baselined else edge.from_id} "
+                f"with provenance '{edge.provenance}'{' for other content' if void else ''} "
+                f"(minimum '{minimum}')")
     record(verdict, "TRC-009", weak, f"edges on baselined artifacts meet provenance '{minimum}'")
 
     # TRC-010 / TRC-011 / TRC-012 — is 'derived' true, or only claimed?

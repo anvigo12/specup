@@ -779,7 +779,8 @@ def inside(root: pathlib.Path, named: str) -> pathlib.Path:
     """
     path = pathlib.PurePath(named)
     if path.is_absolute() or ".." in path.parts:
-        raise GraphError(f"the configuration names {named!r}, which is outside the project")
+        raise GraphError(f"the configuration names {named!r}, which is absolute or holds `..`, so it can be "
+                         f"outside the project")
     return root / path
 
 
@@ -1088,7 +1089,9 @@ def endpoint_fingerprint(graph: "Graph", identifier: str) -> str:
     tests and TRC-010 derivation are for. (ID-GRAMMAR.md s3 states this externally, because
     the two behaviours are indistinguishable from outside.)
     """
-    for store in (graph.artifacts, graph.wbs, graph.risks):
+    # The registry comes last. It takes an entry with any id, and one with the id of a risk would
+    # otherwise stand in front of the risk, so an edit to the risk would void no approval.
+    for store in (graph.wbs, graph.risks, graph.artifacts):
         if identifier in store:
             body = {k: v for k, v in store[identifier].items() if k not in LIFECYCLE_KEYS}
             # An unquoted date in YAML is a date, which JSON cannot hold.
