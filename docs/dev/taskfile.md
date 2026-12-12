@@ -76,7 +76,7 @@ The release tooling (`tools/build_archives.py`, `tools/build_catalog.py`) runs i
 | Task | What it runs |
 |---|---|
 | `task bundle:validate` | `specify bundle validate --path bundles/specup --offline` |
-| `task bundle:build` | `specify bundle build` → `dist/specup-0.1.1.zip` |
+| `task bundle:build` | `specify bundle build` → `dist/specup-<version>.zip` |
 
 `bundle:validate` uses Spec Kit's own validator rather than ours, so it catches manifest rules
 we have not transcribed into `tests/test_bundle.py`. Offline, the reference checks downgrade
@@ -127,11 +127,11 @@ downloaded bytes against it; without reproducibility you cannot distinguish a re
 tampered artifact. Confirm it any time:
 
 ```bash
-cp dist/SHA256SUMS /tmp/s1 && task release:archives && diff /tmp/s1 dist/SHA256SUMS
+cp dist/SHA256SUMS /tmp/s1 && task --force release:archives && diff /tmp/s1 dist/SHA256SUMS
 ```
 
-The task declares `sources:` and `generates:`, so re-running it with nothing changed is a
-no-op.
+The task declares `sources:` and `generates:`, so without `--force` it does nothing when nothing
+changed, and the comparison proves nothing.
 
 From here, follow [the publishing runbook](../runbooks/publishing-to-spec-kit.md).
 

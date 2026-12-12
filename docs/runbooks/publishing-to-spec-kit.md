@@ -74,10 +74,11 @@ specify --version
 ```
 
 ```bash
-task release:check
+task clean && task release:check
 ```
 
-That runs both test suites, validates `bundle.yml` with Spec Kit's own validator, builds the
+`task clean` is necessary. `dist/` keeps the archives of the last version, and step 3 must not upload
+them. The second command runs both test suites, validates `bundle.yml` with Spec Kit's own validator, builds the
 bundle artifact, builds the release archives, and regenerates `catalog/`. Do not continue past
 a red.
 
@@ -137,15 +138,20 @@ itself up to date, which is exactly the wrong answer to the question you are ask
 
 ## 3. Cut the GitHub release
 
-The assets go up before the catalog does. Step 2 has already generated `catalog/` against the
-URLs this step creates, but those files stay uncommitted until step 4 — a catalog on `main`
-pointing at assets that do not exist yet is live and broken.
+The assets go up before the catalog does. A catalog on `main` that points at assets that do not
+exist yet is live and broken: every install fails.
+
+`tests/test_catalog.py` needs the catalog in the same change as the content, so the pull request that
+raises a version also holds its catalog. **The merge of that pull request publishes the catalog.** Do
+this step on the last commit of the pull request, after its review and its checks, and merge at once
+after it. If you must change the content after this step, raise the version.
 
 ```bash
-VERSION=0.1.0
+VERSION=0.1.3
 git tag -a "v$VERSION" -m "SpecUP $VERSION"
 git push origin "v$VERSION"
-gh release create "v$VERSION" dist/*.zip dist/SHA256SUMS \
+ls dist/*-"$VERSION".zip | wc -l                  # 7
+gh release create "v$VERSION" dist/*-"$VERSION".zip dist/SHA256SUMS \
   --title "SpecUP $VERSION" --notes-file docs/runbooks/release-notes-$VERSION.md
 ```
 
@@ -226,12 +232,16 @@ key is rejected, so a malformed catalog cannot advertise one id and serve anothe
 indefensible. It is verified *after* download, so it catches a swapped or corrupted release
 asset even though the transport was HTTPS. The generator refuses to emit an entry without one.
 
-Push the catalog **after** step 3, never before. The digests point at release assets; a
-catalog on `main` whose assets do not exist yet is a live catalog that fails every install.
+Merge the pull request **after** step 3, never before. Then make sure that each URL answers and that
+the digest is the one in the catalog:
 
 ```bash
-git add catalog/ && git commit -m "Publish the SpecUP $VERSION catalog"
-git push origin main
+git fetch origin main
+for f in extensions presets workflows bundles; do git show "origin/main:catalog/$f.json"; done |
+  sed -nE 's/.*"(download_url|url|sha256)": "([^"]+[.]zip|[0-9a-f]{64})".*/\2/p' |
+  while read -r url && read -r sum; do
+    test "$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)" = "$sum" && echo "ok   $url" || echo "FAIL $url"
+  done
 ```
 
 ---
@@ -286,7 +296,7 @@ Then confirm all four layers actually landed:
 
 ```bash
 specify extension list                  # openup, 9 commands
-specify preset resolve spec-template    # [append] openup-governance v0.1.0
+specify preset resolve spec-template    # [append] openup-governance, at the version you released
 specify workflow list                   # four openup-* workflows
 specify bundle list                     # specup, with a NON-ZERO component count
 
@@ -295,7 +305,7 @@ sh .specify/extensions/openup/run.sh audit.py; echo "exit=$?"
 ```
 
 The audit **must exit 1** on a fresh scaffold — an empty plan is not a valid plan. Exit 2 means
-the Python dependencies did not install and the validators cannot evaluate anything.
+that the validators could not run. The message says why: for example, `uv` is not on the PATH.
 
 ### The check that proves the release actually worked
 
@@ -352,7 +362,7 @@ the combination `bundle.yml` exists to prevent.
 > source-available, not OSI-approved. A submission would be refused on its prerequisites, and
 > filing one anyway would waste a reviewer's time on a question already answered.
 >
-> The three submissions filed from 0.1.0 are still open and describe an MIT release.
+> Three submissions were filed from 0.1.0, which is MIT. Two are listed, and one is open.
 > [`community-submission/README.md`](community-submission/) has what to do about them; it is a
 > maintainer decision, not a release step.
 >
