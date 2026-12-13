@@ -26,7 +26,7 @@ DEFAULT_STORE = ".specify/traceability/derived.yaml"
 
 HEADER = """\
 # GENERATED — do not edit. Regenerate with:
-#   python derive_edges.py --write
+#   sh .specify/extensions/openup/run.sh derive_edges.py --write
 #
 # Every edge here was recomputed from the filesystem by the rule named in `derived_by`.
 # validate_trace.py TRC-010 re-runs those rules and fails any edge they do not reproduce,

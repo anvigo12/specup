@@ -65,7 +65,7 @@ bytes do not match.
 `install.py` installs *this checkout*, unreleased edits and all:
 
 ```bash
-uv run bundles/specup/install.py --project /path/to/your/spec-kit-project
+uv run --frozen bundles/specup/install.py --project /path/to/your/spec-kit-project
 ```
 
 Add `--dry-run` to see the commands and the version-pin check without changing anything.

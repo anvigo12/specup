@@ -21,7 +21,7 @@ git init -q
 
 # It asks whether to go on, because the directory holds .git. The image has no `claude` to find.
 echo y | specify init --here --integration claude --ignore-agent-tools
-uv run /specup/bundles/specup/install.py --project .
+uv run --frozen /specup/bundles/specup/install.py --project .
 sh .specify/extensions/openup/run.sh init_openup.py --program "My Product"
 
 code=0

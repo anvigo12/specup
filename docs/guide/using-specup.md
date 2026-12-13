@@ -120,10 +120,15 @@ survives a run that could not be evaluated. That includes a wrong argument, a mi
 launcher that finds no `uv`. If the file cannot be written, the command says so on stderr and still
 exits `2`.
 
-A timeout and `kill -9` are different. The exit code is not `0` or `1`, and a workflow stops on it,
-but no ERROR record is written. A script that `kill -9` ends leaves the old file. After a timeout, or
-after `kill -9` of the launcher, the script can go on and write the file later. So before you use a
-file from such a run, evaluate again.
+The launcher writes an ERROR record in the file before the script starts, and the script replaces it
+with its verdict. So a script that does not finish leaves that ERROR record and no old verdict. A
+timeout and `kill -9` give an exit code that is not `0` or `1`, and a workflow stops on it. After a
+timeout, or after `kill -9` of the launcher, the script can go on and write its verdict later. So
+before you use a file from such a run, evaluate again.
+
+One case gives exit `1` with that ERROR record: `uv` loses a package from its cache in the short time
+after the launcher checks the cache. A workflow then offers *override*, and `record_override.py`
+refuses the record, so the run stops.
 
 **A file that a command writes is written whole.** The text goes to a temporary file beside the
 target, and a rename puts it in place. An interrupt, or any error before the rename, leaves the
@@ -178,7 +183,9 @@ the script's. When `uv` is missing, is older than 0.5.25, or cannot get a packag
 `2`. The older versions exit `1` when a signal ends the script, and `1` means a failed gate.
 
 Only the first run needs the network. After that `uv` has the packages in its cache, so the launcher
-ignores `UV_NO_CACHE`. With `no-cache = true` in a `uv.toml` it cannot start, and it says so. The script
+ignores `UV_NO_CACHE`, and also `UV_NO_SYNC`, `UV_NO_PROJECT` and `UV_LOCKED`. With `no-cache = true` in
+a `uv.toml` it cannot start, and it says so. `uv` gets each package from the address in `uv.lock`, on
+`files.pythonhosted.org`. It does not use the index of a `uv.toml` or of `UV_DEFAULT_INDEX`. The script
 needs a POSIX `sh`: on Windows, use WSL or the `sh` that Git for Windows installs.
 
 There is no second path to keep in sync, and nothing that could drift between what the agent
@@ -255,10 +262,10 @@ it names silently does not run.
 
 To install a working tree instead of a release — developing SpecUP, needing an unreleased
 change, or with no access to GitHub — use the repository's own installer. Its first run needs the
-Python package index, or a `uv` cache that has PyYAML:
+Python package index, or a `uv` cache that has the PyYAML that `install.py.lock` names:
 
 ```bash
-uv run /path/to/specup/bundles/specup/install.py --project .
+uv run --frozen /path/to/specup/bundles/specup/install.py --project .
 ```
 
 Useful flags: `--dry-run` prints what would happen and checks the version pins without
@@ -1357,7 +1364,7 @@ not call it, because they have no target to compare with.
 |---|---|---|---|
 | `CHG-001` | WARN | edits a protected path, with its class from `evaluator-surface.yml` | The change is judged without these edits, and the next one is judged with them. Read each one |
 | `CHG-002` | WARN | edits a configuration key, and says whether the new value is weaker, stricter, or of no known direction. Weaker is a higher exposure threshold, a lower coverage threshold, a smaller perimeter, one more exclusion, one condition fewer | A gate that passes after a weaker value can pass because of it. A stricter value judges the next change. It compares the configuration in force; an edit to the defaults that an extension ships is a `CHG-001` line |
-| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits an artifact and keeps its own record of approval; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Four things are a WARN: an approval of content that the target already has, an approval that is withdrawn, an edit of an endpoint of an approved edge, which makes the approval void (`TRC-009` and `TRC-013` do not count it), and an edited file that an approved record names as its source |
+| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits an artifact, a risk or what an approved edge itself says, and keeps the approval it had; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Four things are a WARN: an approval of content that the target already has, an approval that is withdrawn, an edit of an endpoint of an approved edge, which makes the approval void (`TRC-009` and `TRC-013` do not count it), and an edited file that an approved record names as its source |
 | `CHG-004` | WARN | moves an artifact to a state past `REVIEW`, and says so when it has no approval | With no approval there is nothing for `CHG-003` to refuse |
 | `CHG-005` | WARN | lowers the probability or the impact of a risk, or accepts, closes or removes it | It names the threshold that the exposure falls below |
 | `CHG-006` | WARN | removes a requirement or an edge, gives an edge a label that claims more, or sets an edge to or from `broken` or `superseded` | Coverage is a ratio, and a removed requirement raises it |

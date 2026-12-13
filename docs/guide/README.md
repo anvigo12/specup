@@ -119,7 +119,7 @@ sh .specify/extensions/openup/run.sh derive_edges.py --write
 │  command steps  ─→  the agent does the work (specify, plan, tasks,    │
 │                     implement, and the /speckit.openup.* commands)    │
 │                                                                       │
-│  shell steps    ─→  python3 …/evaluate_gate.py --gate GATE-X --json   │
+│  shell steps    ─→  sh …/run.sh evaluate_gate.py --gate GATE-X --json │
 │                     exit 0 = PASS   1 = FAIL   2 = CANNOT EVALUATE    │
 │                                                                       │
 │  if steps       ─→  branch on the real exit code                      │

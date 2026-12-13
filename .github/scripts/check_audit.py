@@ -52,8 +52,8 @@ sys.path.insert(0, str(SCRIPTS))
 import audit  # noqa: E402
 from openup_model import GitUnavailable, GraphError, git as engine_git, load_graph  # noqa: E402
 
-NUMBERS = re.compile(r"(?<=exposure )\d+\.\d+|(?<= >= )\d+(?:\.\d+)?|(?<=below current )\d+\.\d+"
-                     r"|\d+(?= violation\(s\))")
+NUMBERS = re.compile(r"(?<=exposure )\d+\.\d+|(?<= >= )\d+(?:\.\d+)?|(?<=current )\d+\.\d+"
+                     r"|(?<=impact = )\d+\.\d+|(?<=computed )\d+\.\d+|\d+(?= violation\(s\))")
 
 
 class Unreadable(Exception):

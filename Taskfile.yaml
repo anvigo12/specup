@@ -113,14 +113,14 @@ tasks:
     requires:
       vars: [PROJECT]
     cmds:
-      - uv run bundles/specup/install.py --project {{.PROJECT}}
+      - uv run --frozen bundles/specup/install.py --project {{.PROJECT}}
 
   install:dry:
     desc: 'Show what install would do: task install:dry PROJECT=/path/to/project'
     requires:
       vars: [PROJECT]
     cmds:
-      - uv run bundles/specup/install.py --project {{.PROJECT}} --dry-run
+      - uv run --frozen bundles/specup/install.py --project {{.PROJECT}} --dry-run
 
   # -- release -------------------------------------------------------------
 
@@ -135,7 +135,7 @@ tasks:
       - mkdir -p {{.DIST}}
       - '{{.VENV_PY}} tools/build_archives.py --out {{.DIST}}'
     sources:
-      - bundles/specup/bundle.yml
+      - bundles/specup/**/*
       - extensions/openup/**/*
       - presets/openup-governance/**/*
       - workflows/*/workflow.yml

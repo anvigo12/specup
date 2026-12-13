@@ -171,7 +171,9 @@ approved`. Read the content again and run `approve_edge.py`.
 
 **The `evidence` of a WBS node is not part of what an approval covers.** The Definition of Done needs it
 on a node that is done, so the last step of a task would otherwise make its approvals void. An approval
-that you gave to an edge of a node that already held evidence is void once. Approve that edge again.
+that you gave before 0.1.3 to an edge of a node with the key `evidence`, also with an empty list, is void
+once. So is an approval of an edge to an id that the registry also holds as a WBS node or a risk. Approve
+such an edge again.
 
 **`all_gates_passed` gives each violation of the other gates.** Before 0.1.3 it gave one line,
 `<gate>: FAIL`, for any number of them. `wbs_valid`, `traceability_final`, `definition_of_done_met` and

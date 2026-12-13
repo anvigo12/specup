@@ -125,7 +125,8 @@ def test_a_run_that_cannot_start_exits_2_and_replaces_the_verdict(
 
 @pytest.mark.parametrize("version, starts", [
     ("0.4.30", False), ("0.5.0", False), ("0.5.9", False), ("0.5.19", False), ("0.5.25", True),
-    ("0.5.31", True), ("0.6.0", True), ("0.10.12", True), ("0.50.1", True), ("1.0.0", True)])
+    ("0.5.31", True), ("0.6.0", True), ("0.10.12", True), ("0.50.1", True), ("1.0.0", True),
+    ("0.5.24+3", False), ("0.5.9+12", False), ("0.5.25+1", True)])
 def test_the_launcher_knows_which_uv_keeps_the_code_of_a_killed_script(
         installed, tmp_path, version, starts):
     result = launch(installed, "validate_wbs.py", **another_uv(tmp_path, version))
@@ -149,6 +150,39 @@ def test_a_script_that_a_signal_ends_gives_no_verdict_code(installed, name):
     script.write_text(f"import os, signal\n\nif __name__ == \"__main__\":\n"
                       f"    os.kill(os.getpid(), signal.{name})\n")
     assert launch(installed, "killed.py").returncode not in (0, 1)
+
+
+@pytest.mark.parametrize("variable", ["UV_NO_SYNC", "UV_NO_PROJECT", "UV_LOCKED"])
+def test_a_uv_variable_of_the_user_does_not_stop_the_launcher(installed, variable):
+    result = launch(installed, "validate_wbs.py", "--json", **{variable: "1"})
+    assert result.returncode == 0 and json.loads(result.stdout)["status"] == "PASS", result.stderr
+
+
+def test_a_script_that_does_not_finish_leaves_no_old_verdict(installed):
+    verdict = installed / "verdict.json"
+    verdict.write_text('{"status": "PASS"}')
+    script = installed / ".specify/extensions/openup/scripts/python/killed.py"
+    script.write_text('import os, signal\n\nif __name__ == "__main__":\n'
+                      '    os.kill(os.getpid(), signal.SIGKILL)\n')
+    assert launch(installed, "killed.py", "--out", str(verdict)).returncode not in (0, 1)
+    assert json.loads(verdict.read_text())["status"] == "ERROR"
+
+
+def test_a_package_that_the_cache_loses_before_the_start_leaves_no_old_verdict(installed, tmp_path):
+    """uv exits 1 then, as a gate that failed. The record makes record_override.py refuse it."""
+    tools = tmp_path / "losing"
+    tools.mkdir()
+    (tools / "uv").write_text(
+        '#!/bin/sh\ncase "$*" in *scripts/python/*) echo "Failed to download pyyaml" >&2; exit 1 ;; esac\n'
+        f'exec "{shutil.which("uv")}" "$@"\n')
+    (tools / "uv").chmod(0o755)
+    verdict = installed / "verdict.json"
+    verdict.write_text('{"status": "PASS"}')
+
+    result = launch(installed, "validate_wbs.py", "--out", str(verdict),
+                    PATH=f"{tools}{os.pathsep}{os.environ['PATH']}")
+
+    assert result.returncode == 1 and json.loads(verdict.read_text())["status"] == "ERROR"
 
 
 def test_a_container_that_turns_the_uv_cache_off_can_run_a_script(installed):
@@ -228,7 +262,8 @@ def test_the_launcher_leaves_no_environment_and_no_lock_in_the_project(installed
 def texts() -> dict[str, str]:
     """Each file that tells an agent, a workflow or a person how to start a script."""
     found: dict[str, str] = {name: (REPO_ROOT / name).read_text()
-                             for name in ("README.md", "AGENTS.md")}
+                             for name in ("README.md", "AGENTS.md", "Taskfile.yaml",
+                                          ".github/scripts/quick_start.sh")}
     for area in ("extensions", "workflows", "presets", "bundles", "examples", "docs/guide",
                  ".specify"):
         for path in (REPO_ROOT / area).rglob("*"):
@@ -242,6 +277,11 @@ def test_every_command_is_the_launcher_and_names_a_script_that_exists():
     for name, text in texts().items():
         assert not re.search(r"python3? \S*extensions/openup/scripts/", text), (
             f"{name} starts a script with the Python of the system, which lacks the packages")
+        named = {script for script in re.findall(r"\bpython3? (?:\S*/)?(\w+\.py)\b", text)
+                 if (SCRIPTS / script).is_file()}
+        assert not named, f"{name} starts {named} with the Python of the system"
+        assert not re.search(r"uv run (?!--frozen )\S*install\.py", text), (
+            f"{name} lets a uv.toml or a uv variable replace the lock of install.py")
         for shell, script in re.findall(r"(\S+) (?:\S*/)?extensions/openup/run\.sh (\w+\.py)", text):
             commands += 1
             assert shell.strip("`\"'(") == "sh" and (SCRIPTS / script).is_file(), f"{name}: {script}"

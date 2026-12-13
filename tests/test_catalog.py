@@ -19,9 +19,8 @@ component archive from the working tree and compares the digest against the comm
 catalog. It fails on exactly the state where the two have diverged, which is the state a
 release must never be cut from.
 
-The bundle artifact is excluded on purpose. It is produced by `specify bundle build`, so
-checking it would make this file depend on spec-kit being installed — and it carries three
-files, none of which is a component. `bundles.json` is checked for version agreement instead.
+The bundle artifact is built by `specify bundle build`, so its test skips without Spec Kit. It
+carries four files, and none of them is a component.
 """
 
 from __future__ import annotations
@@ -145,6 +144,24 @@ def test_nothing_claims_to_be_verified(catalogs):
         for component_id, entry in entries(catalogs, kind).items():
             assert entry.get("verified") is False, f"{component_id} claims to be verified"
     assert catalogs["bundles.json"]["bundles"]["specup"].get("verified") is False
+
+
+def test_the_bundle_digest_matches_a_fresh_build(catalogs, tmp_path):
+    """`specify bundle build` packs each file of the bundle directory, and not the manifest only."""
+    import hashlib
+
+    packager = pytest.importorskip("specify_cli.bundler.services.packager")
+    built = packager.build_bundle(BUNDLE_MANIFEST.parent, tmp_path)
+    digest = hashlib.sha256(pathlib.Path(built.artifact_path).read_bytes()).hexdigest()
+    assert catalogs["bundles.json"]["bundles"]["specup"]["sha256"] == digest, (
+        "catalog/bundles.json pins another digest than the bundle directory builds. "
+        "Run `task release:catalog`.")
+
+
+def test_the_release_tasks_see_each_file_that_goes_into_an_archive():
+    """A task whose sources miss a file says that it is up to date, and keeps an old digest."""
+    tasks = yaml.safe_load((REPO_ROOT / "Taskfile.yaml").read_text())["tasks"]
+    assert "bundles/specup/**/*" in tasks["release:archives"]["sources"]
 
 
 def test_catalog_digests_match_a_fresh_build(catalogs, tmp_path):

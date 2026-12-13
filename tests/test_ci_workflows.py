@@ -898,6 +898,30 @@ def test_a_repair_of_one_of_many_violations_uncovers_no_new_line(workspace):
     assert [line for line in done.stdout.splitlines() if line.startswith(("NEW: ", "ADDED: "))] == []
 
 
+@pytest.mark.parametrize("phase", ["INCEPTION", "CONSTRUCTION", "TRANSITION"])
+def test_a_new_assessment_of_a_listed_risk_keeps_its_lines(workspace, phase):
+    """`below its current 0.54` and `= 0.5400` held numbers that each new assessment moves."""
+    area, _ = workspace
+
+    def assessed(probability, exposure, residual):
+        def mutate(by_id, _):
+            by_id["RISK-0007"].update(probability=probability, exposure=exposure,
+                                      residual_probability=0.6, residual_impact=0.9,
+                                      residual_exposure=residual)
+        return mutate
+
+    edit_the_register(area, assessed(0.6, 0.5, 0.54))
+    target = in_phase(area, phase)
+    listed = (area / "change" / ".github" / "known-audit-failures.txt").read_text()
+    assert "is not below its current N" in listed and "probability x impact = N" in listed, listed
+
+    edit_the_register(area, assessed(0.5, 0.5, 0.54))
+    commit(area, "the risk is assessed again")
+    done = run_governance(area, target)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
 def test_a_gate_that_fails_for_a_declared_risk_hides_no_other_violation(workspace):
     """The Transition gate said only `<gate>: FAIL`, so one declared cause stood for each cause."""
     area, _ = workspace
