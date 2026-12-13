@@ -25,6 +25,7 @@ carries four files, and none of them is a component.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import pathlib
 import sys
@@ -146,16 +147,28 @@ def test_nothing_claims_to_be_verified(catalogs):
     assert catalogs["bundles.json"]["bundles"]["specup"].get("verified") is False
 
 
+@pytest.mark.skipif(importlib.util.find_spec("specify_cli") is None,
+                    reason="specify-cli is not installed")
 def test_the_bundle_digest_matches_a_fresh_build(catalogs, tmp_path):
-    """`specify bundle build` packs each file of the bundle directory, and not the manifest only."""
-    import hashlib
+    """`specify bundle build` packs each file of the bundle directory, and not the manifest only.
 
-    packager = pytest.importorskip("specify_cli.bundler.services.packager")
-    built = packager.build_bundle(BUNDLE_MANIFEST.parent, tmp_path)
-    digest = hashlib.sha256(pathlib.Path(built.artifact_path).read_bytes()).hexdigest()
-    assert catalogs["bundles.json"]["bundles"]["specup"]["sha256"] == digest, (
-        "catalog/bundles.json pins another digest than the bundle directory builds. "
-        "Run `task release:catalog`.")
+    It runs the command, as the release does. The module that builds a bundle is not in the same
+    place in each Spec Kit version of the declared range.
+    """
+    import hashlib
+    import subprocess
+
+    from engine_harness import ENGINE_COMMAND
+
+    built = subprocess.run([*ENGINE_COMMAND, "bundle", "build", "--path", str(BUNDLE_MANIFEST.parent),
+                            "--output", str(tmp_path)], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=120)
+    assert built.returncode == 0, built.stdout + built.stderr
+    [archive] = tmp_path.glob("specup-*.zip")
+    assert catalogs["bundles.json"]["bundles"]["specup"]["sha256"] == \
+        hashlib.sha256(archive.read_bytes()).hexdigest(), (
+            "catalog/bundles.json pins another digest than the bundle directory builds. "
+            "Run `task release:catalog`.")
 
 
 def test_the_release_tasks_see_each_file_that_goes_into_an_archive():
