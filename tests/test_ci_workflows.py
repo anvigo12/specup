@@ -637,8 +637,11 @@ def list_what_fails(area: pathlib.Path, base: str) -> list[str]:
 
 
 def test_the_report_runs_also_when_the_audit_is_red():
+    """And not when nothing is installed: then it ended with 127, beside the real cause."""
     [step] = [step for step in steps("governance") if step.get("name") == REPORT]
-    assert step["if"] == "${{ !cancelled() }}"
+    [install] = [step for step in steps("governance") if step.get("id") == "install"]
+    assert install["name"] == "Install the locked packages outside the checkout"
+    assert step["if"] == "${{ !cancelled() && steps.install.outcome == 'success' }}"
     assert steps("governance")[-1] == step
 
 

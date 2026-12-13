@@ -56,6 +56,7 @@ jobs:
           }
 
       - name: Install the locked packages outside the checkout
+        id: install
         run: |
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes --only-binary=:all: \
@@ -73,9 +74,10 @@ jobs:
           base/.github/scripts/check_audit.py --root "$RUNNER_TEMP/tree" --with-change-list
 
       # The audit reads one tree. This step reads what the change did to it, also when the audit is
-      # red, and puts each line on the summary page for a person (REQ-GATE-0012, REQ-APV-0002).
+      # red, and puts each line on the summary page for a person (REQ-GATE-0012, REQ-APV-0002). With
+      # no installed packages it has nothing to start, and a second error would hide the first.
       - name: Report what the change does
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >
           "$RUNNER_TEMP/venv/bin/python" -E -s
           base/extensions/openup/scripts/python/validate_change.py
