@@ -153,6 +153,30 @@ artifacts:
     # recovered — ID-GRAMMAR.md is where it was authored, and citing specup.md for it would
     # claim a normative basis that does not exist.
 
+  - id: REQ-TRACE-0004
+    type: requirement
+    title: "An artifact entry in a registry store that does not conform to the artifact schema must cause a failure"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: extensions/openup/schemas/ID-GRAMMAR.md
+    cites:
+      - document: "extensions/openup/schemas/ID-GRAMMAR.md"
+        clause: "the status paragraph at the top"
+        value: "Schemas in this directory enforce it; validators reject anything outside it."
+    # PR-08 of .claude/plans/production-readiness.md. The maintainer approved the wording before
+    # it was registered. The check is ART-000 in validate_trace.py, which follows the schema
+    # check of each other store: a FAIL check, exit 1, in the validator that owns the store.
+    #
+    # The registry was the one store that nothing read against its schema, and the sentence
+    # cited says validators reject anything outside the grammar. Running the check found one
+    # test that registered an artifact at IMPLEMENTED with no approval, and the schema requires
+    # one. The three registries in this repository conform.
+    #
+    # The schema takes a source path as an id, so an id with a misspelt prefix, such as
+    # `RQ-AUTH-0001`, is a valid id to it. The check does not catch that. It does not compare
+    # an id with the type of the entry either.
+
   - id: REQ-DONE-0001
     type: requirement
     title: "A work item is done only when the graph computes it done, never when a status field says so"
@@ -192,6 +216,191 @@ artifacts:
     # them, so a project could name anything. A condition with no predicate behind it fails
     # GATE-000 rather than passing silently, which is the difference between a gate and a
     # heading.
+
+  - id: REQ-GATE-0002
+    type: requirement
+    title: "An override record must contain the verdict that the gate step wrote"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§8, the block every workflow ends with"
+        value: "an undocumented override is indistinguishable from a gate that never ran"
+    # Three requirements, REQ-GATE-0002 to 0004, added together by PR-01 item 4 of
+    # .claude/plans/production-readiness.md. The maintainer approved the wording of all three
+    # before it was registered. specup.md says nothing about an override. The manual says what
+    # the record is for and not what it must hold.
+    #
+    # Measured before they existed: the `record-override` step ran the gate again, so the
+    # record held a verdict from the moment of the override and not the one the person had
+    # been shown. The step also carried `continue_on_error`, so an override that could not be
+    # recorded went on to complete, and left no record at all.
+
+  - id: REQ-GATE-0003
+    type: requirement
+    title: "An override record must name the run and the time of the override"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§8, the block every workflow ends with"
+        value: "an undocumented override is indistinguishable from a gate that never ran"
+
+  - id: REQ-GATE-0004
+    type: requirement
+    title: "A workflow must stop when it cannot record an override"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§8, the block every workflow ends with"
+        value: "an undocumented override is indistinguishable from a gate that never ran"
+
+  - id: REQ-GATE-0005
+    type: requirement
+    title: "A gate must fail when an installed workflow no longer stops on a failed gate"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/dev/taskfile.md
+    cites:
+      - document: "docs/dev/taskfile.md"
+        clause: "The boundary, why this is a governance rule"
+        value: "redefining that task as `exit 0` would become a clean, reviewable-looking way to turn a failing gate green"
+    # PR-02 of .claude/plans/production-readiness.md, with wording the maintainer accepted from
+    # the plan before it was registered. The cited sentence is about a Taskfile. It argues that a
+    # file at a project root is a bad place for enforcement, and an overlay is exactly such a
+    # file, with a difference that makes it worse: it is the host's own mechanism, so it reads as
+    # legitimate.
+    #
+    # Measured under Spec Kit 1.0.6 with a stand-in workflow built from the shipped gate steps:
+    # an overlay of five lines removed the two steps that branch on the exit code, and the run
+    # completed over a failing gate. The verdict file still said FAIL and nobody was asked.
+    # This requirement does not stop that. It makes the verdict say that it happened.
+
+  - id: REQ-GATE-0006
+    type: requirement
+    title: "A gate that has no conditions must fail"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, the rules the implementation holds to"
+        value: "a check that silently disappears is the one you will never notice is gone"
+    # PR-17 of .claude/plans/production-readiness.md, with wording the maintainer accepted from
+    # the plan before it was registered. specup.md has nothing on an empty gate.
+    #
+    # Measured in the plan: a gate whose `conditions` was an empty list gave `status: PASS` and
+    # exit 0. A verdict is FAIL only when a check fails, so a gate with no checks cannot fail.
+    # The list is one key in one file, which makes it the cheapest thing in a gate to remove,
+    # and nothing else would notice that it was gone.
+
+  - id: REQ-GATE-0007
+    type: requirement
+    title: "A gate must reject evidence that does not name the commit it tested"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: AGENTS.md
+    cites:
+      - document: "AGENTS.md"
+        clause: "What this repository cannot do, and should stop rather than fake"
+        value: "that is the one file in the model that nothing can distinguish from a real record"
+    # REQ-GATE-0007 and REQ-GATE-0008 are PR-03 of .claude/plans/production-readiness.md, with
+    # wording the maintainer accepted from the plan before it was registered. The sentence cited
+    # is about the acceptance record, and the three evidence records have the same weakness.
+    #
+    # Measured in the plan: with `acceptance-results.json` set to `{"total": 1}`, the
+    # Construction gate on the fixture exited 0. The other two records passed on
+    # `{"status": "passed"}`. No schema, no commit and no producer, so a record from any other
+    # commit scored the same. A record that names no commit cannot be tied to anything.
+
+  - id: REQ-GATE-0009
+    type: requirement
+    title: "The extension must list, in one file, each path that decides a gate verdict"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, which files decide a verdict"
+        value: "The extension lists, in `evaluator-surface.yml`, each path that decides a gate verdict."
+    # PR-19 of .claude/plans/production-readiness.md, with wording the maintainer approved before
+    # it was registered. The file is data. The checks and the CI workflows that read it are the
+    # work of PR-05 and PR-18, and until then nothing enforces what it says.
+
+  - id: REQ-GATE-0010
+    type: requirement
+    title: "A path that no class of the evaluator surface matches must be protected"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, which files decide a verdict"
+        value: "A path that no class matches is protected."
+    # Wording the maintainer approved before it was registered. No test can show that the list is
+    # complete, so an omission is made harmless.
+
+  - id: REQ-GATE-0011
+    type: requirement
+    title: "The evaluation of a change must take from that change only the paths that are not protected and the engine's Python source files"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "The evaluation of a change takes from that change only the paths that are not protected and the engine's Python source files."
+    # Wording the maintainer approved before it was registered. The maintainer approved the
+    # amendment "and the engine's Python source files" on 2026-12-11: in a repository that develops
+    # SpecUP, a protected engine source made the audit trace the target's engine, not the change's.
+
+  - id: REQ-GATE-0012
+    type: requirement
+    title: "A change that weakens a threshold, a perimeter, or a gate condition must be reported before it merges"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, what a change does"
+        value: "A change that weakens a threshold, a perimeter, or a gate condition is reported before it merges."
+    # PR-18 of .claude/plans/production-readiness.md, with wording the maintainer approved before
+    # it was registered. Reported, and not refused: on 2026-12-11 the maintainer chose that these
+    # checks stay green while one person writes and merges every change.
+
+  - id: REQ-GATE-0008
+    type: requirement
+    title: "A gate must reject evidence for a commit that is not current for the perimeter"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: AGENTS.md
+    cites:
+      - document: "AGENTS.md"
+        clause: "What this repository cannot do, and should stop rather than fake"
+        value: "that is the one file in the model that nothing can distinguish from a real record"
+    # A record is current when it names HEAD, or when the diff from its commit to HEAD touches
+    # nothing in the traceability perimeter. The perimeter is the project's own statement of
+    # which files carry the behaviour, so a change outside it does not make a test result stale.
+    # The check reads committed files only. Whether the working tree is dirty is reported in the
+    # envelope of the verdict and is not judged here.
+    #
+    # EVD-002, that every registered scenario is among the passed ones, is in the plan and has
+    # no approved wording. It is not built, and nothing here depends on it.
 
   - id: REQ-AUDIT-0001
     type: requirement
@@ -240,10 +449,32 @@ artifacts:
       - document: "specup.md"
         clause: "§59 Human Approval Boundaries, §31 Governance States"
         value: "business scope, baselines, high-risk acceptance and release are reserved for a named human"
+    # On 2026-12-11 a defect against this requirement was found and fixed under WBS-1.1.5.4: git
+    # checked an OpenPGP signature against the machine's keyring, not against the trust root. Only
+    # SSH signatures count now, by the maintainer's decision.
+    #
     # Closed in 0.1.2 and the README bullet that said otherwise was rewritten. The module
     # docstring in approve_edge.py was not, and still claimed "which is not implemented"
     # until this workstream read it. That is what a requirement with no anchor costs: the
     # correction landed in the document a reader finds first and nowhere else.
+
+  - id: REQ-APV-0002
+    type: requirement
+    title: "An approval that the author of a change adds must not approve that change"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, what a change does"
+        value: "An approval that the author of a change adds does not approve that change."
+    # PR-18, with wording the maintainer approved before it was registered. "That change" is read
+    # as the content that the approval is for: the change that accepts a risk also moves it to
+    # `accepted`, and it may. Read strictly, no flow with one person meets the sentence. The
+    # maintainer chose on 2026-12-12 that this check fails. What it proves is that the content was
+    # on the target before its approval was. It does not prove that a second person looked, so
+    # RISK-0001 stays as it is.
 
   - id: REQ-IMPACT-0001
     type: requirement
@@ -318,6 +549,263 @@ artifacts:
     # draws is the one a CI branch depends on: a missing dependency reported as a FAIL tells
     # a team its governance is broken when its environment is.
 
+  - id: NON-FR-CORE-0003
+    type: non-functional-requirement
+    title: "A run that cannot be evaluated must replace the file named by --out with an ERROR record"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # An addition, as NON-FR-CORE-0002 is. The manual says what `--out` is for and never what
+    # it holds after a run that failed to evaluate. Before this requirement it held the verdict
+    # of an earlier run: a PASS planted before a crashed gate was still there afterwards, and
+    # the prompt pointed the person at it. The wording was approved by the maintainer before
+    # it was registered, from PR-01 item 3 of .claude/plans/production-readiness.md.
+
+  - id: NON-FR-CORE-0004
+    type: non-functional-requirement
+    title: "A machine-local file must not change a threshold, a perimeter, or a gate condition"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§11, the one habit that matters"
+        value: "Lower a threshold only as a decision, never to make a run go green"
+    # An addition, as NON-FR-CORE-0002 is, and from PR-17 of the plan with wording the maintainer
+    # accepted before it was registered. The manual says a threshold is lowered as a decision
+    # and says nothing about a file that lowers one where nobody looks.
+    #
+    # Closed by removing the local layer. The plan offered two ways: list the keys a local file
+    # may not set, or remove the file. The maintainer chose removal, so this requirement holds
+    # by construction: `load_config` reads one file, and a local file is not read. The same
+    # choice removed the text that said the file was gitignored.
+
+  - id: NON-FR-CORE-0005
+    type: non-functional-requirement
+    title: "Every verdict must state the commit that it evaluated"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # NON-FR-CORE-0005 to NON-FR-CORE-0009 are the verdict envelope: PR-03 step 4 of
+    # .claude/plans/production-readiness.md, which PR-17 step 4 shares. The maintainer approved
+    # the wording of all five before it was registered, one statement for each requirement.
+    #
+    # Before them a verdict held a status, its checks and its metrics. A file kept as evidence
+    # said nothing about which commit, which configuration or which version of SpecUP produced
+    # it, so two verdicts that disagreed could not be compared. When git cannot answer, the
+    # verdict states `null` for the commit and for the dirty flag, and the run goes on.
+
+  - id: NON-FR-CORE-0006
+    type: non-functional-requirement
+    title: "Every verdict must state whether the working tree held changes that were not committed"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # Untracked files count. An overlay that is not committed is the case PR-02 measured, and it
+    # changes a run while no tracked file changes.
+
+  - id: NON-FR-CORE-0007
+    type: non-functional-requirement
+    title: "Every verdict must list the configuration files that it read"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+
+  - id: NON-FR-CORE-0008
+    type: non-functional-requirement
+    title: "Every verdict must state one digest of the configuration files that it read"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # The digest is the SHA-256 of the bytes of those files, joined in the order listed. With
+    # one file, it is the digest `sha256sum` prints for that file.
+
+  - id: NON-FR-CORE-0009
+    type: non-functional-requirement
+    title: "Every verdict must state the SpecUP version, the schema version, and the time of the run"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, the `--out` flag"
+        value: "it is also how a gate verdict becomes durable evidence rather than terminal scrollback"
+    # Two records are written before a root or a YAML reader exists: the record for an argument
+    # error and the record for a missing PyYAML. They carry no envelope. Every other verdict does,
+    # including the ERROR record of a run that could not be evaluated.
+
+  - id: NON-FR-CORE-0010
+    type: non-functional-requirement
+    title: "An unknown configuration key must cause a failure"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§11, the opening"
+        value: "Every setting below is read by something. Nothing in this file is decorative."
+    # PR-08 of .claude/plans/production-readiness.md. The plan offers the wording and the
+    # maintainer accepted it before it was registered. The maintainer also chose where it holds:
+    # at load, in every command that reads the configuration. The run ends at exit 2 and names the
+    # key with the id CFG-001, as an invalid YAML file does. Exit 2 is right, because a run that
+    # cannot say what its configuration is has not been evaluated.
+    #
+    # Measured before the change, as the plan records: `high_exposure_threshold` misspelt as
+    # `high_exposure_treshold: 0.99` left `validate_risk.py` at exit 0, and it reported the
+    # threshold as 0.4. The key was ignored in silence.
+    #
+    # The schema names keys and never values. A value of the wrong type still reaches the code that
+    # reads it. A gate id is open, because a project may define its own gates, and only the two
+    # keys of a gate are named. The `contracts` block is read by nothing today. The schema names
+    # its keys so that a project can declare them.
+
+  - id: NON-FR-CORE-0011
+    type: non-functional-requirement
+    title: "A command that writes a file must never leave that file partly written, even when an interrupt stops the command"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§4.4, `derived.yaml` is machine-owned"
+        value: "`derive_edges.py --write` rewrites it in full"
+    # PR-13 of .claude/plans/production-readiness.md. The maintainer approved the wording before
+    # it was registered. The plan found by reading that `write_out` writes in place, so an
+    # interrupted `--write` can truncate `derived.yaml`. The same was true of `derive_edges.py`,
+    # `render_views.py`, `approve_edge.py` and every write in `init_openup.py`.
+    #
+    # `init_openup.py` is where it hurts most. It never overwrites an authored file, so a template
+    # that an interrupt left half written was kept as authored content by the next run, and
+    # nothing repaired it.
+    #
+    # Every write goes through `atomic_write_text` in `bootstrap.py`. The limit is stated and
+    # tested: a process that is killed outright can leave a temporary file beside the target.
+    # The target is whole, and the stray file is named `.<name>.<pid>.<hex>.tmp`.
+
+  - id: NON-FR-CORE-0012
+    type: non-functional-requirement
+    title: "Every command must print the SpecUP version and exit 0 when it receives --version"
+    status: REVIEW
+    owner: "maintainer"
+    priority: medium
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, what every verdict states"
+        value: "Compare two verdicts by these fields before you compare their checks."
+    # An addition, as NON-FR-CORE-0002 is, with wording the maintainer approved before it was
+    # registered. No document says that a command reports its version. A verdict has stated it
+    # since PR-03, and only after a run. The plan measured that `audit.py --version` was refused
+    # as an unknown argument.
+    #
+    # The flag is read when argparse reaches it, so it answers before a required argument is
+    # checked and before a file is written. It also answers when PyYAML is missing, which is
+    # the state in which a person most needs to ask which version is installed.
+
+  - id: NON-FR-CORE-0013
+    type: non-functional-requirement
+    title: "A gate evaluation must list the perimeter from the version-control index when the project root is a repository's top directory"
+    status: REVIEW
+    owner: "maintainer"
+    priority: medium
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§4.5, the traceability perimeter"
+        value: "When the project root is the top of a git repository, the perimeter is listed from the git index."
+    # PR-06 step 1 of .claude/plans/production-readiness.md, with wording the maintainer approved
+    # before it was registered. The reason is time: walking the tree took 15 s on this repository.
+    #
+    # The implementation reads the index and also the files the index does not hold, and applies no
+    # ignore rule. Three reviewers reproduced ways in which an ignore rule or a local git setting
+    # took a file out of the perimeter, which NON-FR-CORE-0004 forbids.
+
+  - id: NON-FR-CI-0001
+    type: non-functional-requirement
+    title: "A machine that the author does not control must evaluate each change to the main branch"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "Continuous integration evaluates each change to the main branch on a machine that the author does not control."
+    # PR-05 of .claude/plans/production-readiness.md, with wording from the plan that the maintainer
+    # approved. Nothing in the repository can make the check required: that is a setting on GitHub.
+
+  - id: NON-FR-CI-0002
+    type: non-functional-requirement
+    title: "The evaluator for a change must come from the branch that the change targets"
+    status: REVIEW
+    owner: "maintainer"
+    priority: critical
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "The evaluator for a change comes from the branch that the change targets."
+    # PR-05, wording approved with NON-FR-CI-0001. GitHub takes the workflow file itself from the
+    # change, so this holds for the evaluator and not for the file that calls it.
+
+  - id: NON-FR-CI-0003
+    type: non-functional-requirement
+    title: "Continuous integration must run the lowest and the highest Spec Kit version in the declared range"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "Continuous integration runs the lowest and the highest Spec Kit version in the declared range."
+    # PR-07 of .claude/plans/production-readiness.md, with wording that the maintainer approved on
+    # 2026-12-12. Both versions are found from the range in extension.yml when the job runs, so a
+    # new Spec Kit release is tested without an edit, and it can fail a change that did not cause it.
+
+  - id: NON-FR-CORE-0014
+    type: non-functional-requirement
+    title: "Every git command of the evaluator must ignore the user and system git settings"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§7, evaluating a change"
+        value: "Every git command of the evaluator ignores the user and system git settings."
+    # Wording the maintainer approved before it was registered. `safe.directory` passed by the
+    # caller is kept, because a container needs it and it changes no answer.
+
   - id: NON-FR-DOCS-0001
     type: non-functional-requirement
     title: "Every check named in the operating manual must exist in the code, and every check in the code must be named in the manual"
@@ -329,16 +817,10 @@ artifacts:
       - document: "docs/guide/using-specup.md"
         clause: "§6, the check reference"
         value: "every check id, its severity, and what it does and does not verify"
-    # THE ONE REQUIREMENT HERE THAT NOTHING VERIFIES, AND IT IS LEFT THAT WAY ON PURPOSE.
-    #
-    # It is implemented — by WBS-1.1.2.6, the release sweep, which is a person reading both
-    # sides. It is not verified: no test compares the manual with the code, so TRC-006 reports
-    # 17 of 18 requirements verified and `requirements_traceable` fails on this one.
-    #
-    # The cheap repair is to delete this requirement, and the graph would then report 100%
-    # verification over a project whose documentation has drifted four times in two releases.
-    # The obligation is real whether or not it is registered; registering it is what makes the
-    # gap appear in a number instead of in a memory. RISK-0002 is the same fact as a risk.
+    # Until 0.1.3 nothing verified this one, and TRC-006 said so. A person read both sides
+    # before each release (WBS-1.1.2.6). UNIT-DOC-0002 now compares the names in both directions,
+    # and it found two gate tables and two configuration sections that were not complete.
+    # It does not read a sentence, so RISK-0002 stays open.
 
   - id: NON-FR-DIST-0001
     type: non-functional-requirement
@@ -362,6 +844,21 @@ artifacts:
     # statement of terms that are no longer the terms, in a repository whose argument is that
     # an unchecked claim is the defect. Seven manifests, one licence file, and a human
     # remembering all eight was the whole control. UNIT-LIC-0001 is now the control.
+
+  - id: NON-FR-DIST-0002
+    type: non-functional-requirement
+    title: "The validators must run on a supported Python without a change to the system interpreter"
+    status: REVIEW
+    owner: "maintainer"
+    priority: high
+    source: docs/guide/using-specup.md
+    cites:
+      - document: "docs/guide/using-specup.md"
+        clause: "§1, one path, not two"
+        value: "The validators run on a supported Python without a change to the system interpreter."
+    # PR-04 of .claude/plans/production-readiness.md, with wording that the maintainer approved on
+    # 2026-12-12, together with the route: uv and one lock file. The step before it was `pip
+    # install`, which current Debian and Ubuntu refuse (PEP 668).
 
   # -- evidence the risk register points at ---------------------------------------------
 
@@ -390,42 +887,49 @@ artifacts:
 
   - id: UNIT-CORE-0001
     type: unit-test
-    title: "Validator behaviour over a mutated good fixture (99 tests)"
+    title: "Validator behaviour over a mutated good fixture"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_validators.py
 
   - id: UNIT-DRV-0001
     type: unit-test
-    title: "Derivation rules and the derived store (25 tests)"
+    title: "Derivation rules and the derived store"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_derivers.py
 
   - id: UNIT-APV-0001
     type: unit-test
-    title: "Approval verification against a real signed commit (15 tests)"
+    title: "Approval verification against a real signed commit"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_approvals.py
 
   - id: UNIT-DOC-0001
     type: unit-test
-    title: "The docstring contract, DOC-000 to DOC-006 (33 tests)"
+    title: "The docstring contract, DOC-000 to DOC-006"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_docs.py
 
+  - id: UNIT-DOC-0002
+    type: unit-test
+    title: "The operating manual and the code name the same checks, commands, gate conditions and settings"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_manual.py
+
   - id: UNIT-INIT-0001
     type: unit-test
-    title: "Scaffolding and view generation over a populated tree (8 tests)"
+    title: "Scaffolding and view generation over a populated tree"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_init.py
 
   - id: UNIT-LIC-0001
     type: unit-test
-    title: "Manifest licence fields against the licence on disk (10 tests)"
+    title: "Manifest licence fields against the licence on disk"
     status: REVIEW
     owner: "maintainer"
     source: tests/test_license.py
@@ -433,6 +937,191 @@ artifacts:
     # the string "BUSL-1.1". A test that hardcoded the current licence would have to be edited
     # by the same person making the next relicense, in the same sitting, which is how a check
     # becomes a formality.
+
+  # The exit-code contract, closed under ITER-C-04. Three artifacts for two requirements, because
+  # they check them three ways: named cases over real processes, generated damage in process, and
+  # the consequence a workflow draws from an exit code. Removing the catch-all in `guarded()`
+  # fails all three, and removing the shape checks in `_records()` fails the first.
+  - id: UNIT-CORE-0002
+    type: unit-test
+    title: "Exit-code contract: a failure to evaluate exits 2, for every command"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_exit_contract.py
+
+  - id: UNIT-CORE-0003
+    type: unit-test
+    title: "Exit-code contract over generated damage to the good fixture"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_exit_contract_properties.py
+    # Hypothesis is a required development dependency, so this module never skips. A skip
+    # here would be a property that did not run, which is not the same as one that held.
+
+  - id: INTG-CORE-0001
+    type: integration-test
+    title: "What a gate verdict, an override and an overlay do to a run under the Spec Kit engine"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_engine_scenarios.py
+    # Skipped when Spec Kit is not installed, as the engine checks in tests/test_workflows.py
+    # are. It runs a stand-in workflow built from the shipped gate steps, so the steps under
+    # test are the shipped text. The override scenarios answer the gate on a pseudo-terminal,
+    # because the engine asks a person only on a terminal.
+
+  - id: UNIT-GATE-0001
+    type: unit-test
+    title: "The override record, and the override step of the four workflows"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_record_override.py
+
+  - id: UNIT-GATE-0002
+    type: unit-test
+    title: "The enforcement check on installed workflows and their overlays"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_workflows.py
+
+  - id: UNIT-GATE-0003
+    type: unit-test
+    title: "A gate that has no conditions fails"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_evaluate_gate.py
+
+  - id: UNIT-CORE-0004
+    type: unit-test
+    title: "No machine-local file changes the configuration or a verdict"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_openup_model.py
+    # Named after the module so that `test-file-naming-convention` derives the `tests` edge. Both
+    # new files in this change are named that way, and both edges are derived and not written.
+
+  - id: UNIT-GATE-0004
+    type: unit-test
+    title: "The evidence schema, the freshness check, and the three conditions that read them"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_evidence.py
+
+  - id: UNIT-CORE-0005
+    type: unit-test
+    title: "The envelope on every verdict"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_verdict_envelope.py
+
+  - id: UNIT-CORE-0006
+    type: unit-test
+    title: "An unknown configuration key ends every command that reads the configuration"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_config_schema.py
+    # Reads the loader against the schema through `jsonschema`, as a second reading, so the test
+    # does not agree with the loader only because they share an author. It also fails when the
+    # schema names a key that appears in no script, apart from `contracts` and `schema_version`.
+    # That is a search for the quoted key and not a proof that the key is used.
+
+  - id: UNIT-TRACE-0001
+    type: unit-test
+    title: "An artifact entry that does not conform to the artifact schema fails ART-000"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_trace.py
+    # Named after the module, so `test-file-naming-convention` derives the `tests` edge. It runs
+    # the check through the command, through the release gate and through the audit.
+
+  - id: UNIT-CORE-0007
+    type: unit-test
+    title: "The helper that writes a file whole, and the reader of the version"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_bootstrap.py
+    # Named after the module, so the `tests` edge is derived. It injects a failure at each step of
+    # the write, and it stops a real process with a real interrupt and a real kill.
+
+  - id: UNIT-CORE-0008
+    type: unit-test
+    title: "Every command that writes a file leaves it whole when interrupted"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_atomic_commands.py
+    # Each command is run with no interrupt first, as a control. The last test scans the source of
+    # every script, and a test of the scan itself shows that it finds each way of writing a file.
+
+  - id: UNIT-CORE-0009
+    type: unit-test
+    title: "Every command prints the version and exits 0 on --version"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_version_flag.py
+    # The commands are found by their `__main__` guard, and a test fails when a command is added
+    # that the list does not name. The same flag is run with PyYAML blocked.
+  - id: UNIT-CORE-0010
+    type: unit-test
+    title: "A gate and the audit build the graph once, and a validator given a graph builds none"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_single_graph_load.py
+    # The count is of Graph objects built by one command. Removing the graph from the arguments the
+    # gate passes makes the first test fail.
+
+  - id: UNIT-CORE-0011
+    type: unit-test
+    title: "The perimeter listed by git holds the files a walk holds, and no local setting takes one out"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_perimeter_listing.py
+    # Listing with ignore rules, without the case setting, in text mode, or without the walk of a
+    # nested repository each fails a test. So does replacing the git listing with the walk.
+
+  - id: UNIT-GATE-0005
+    type: unit-test
+    title: "Every file the gates and the audit open, and every path they name, is in the evaluator surface, and an unlisted path is protected"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_evaluator_surface.py
+    # One of the tests needs specify-cli and installs a real project. It skips without it.
+  - id: UNIT-GATE-0006
+    type: unit-test
+    title: "The tree a change is evaluated on holds the target branch's version of every protected path and the change's engine source"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_evaluation_tree.py
+    # Keeping added files, keeping edits and reading the classes from the change each fail a test.
+
+  - id: UNIT-GATE-0007
+    type: unit-test
+    title: "A change's approval of its own content fails, and each other edit that weakens governance is reported"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_validate_change.py
+
+  - id: UNIT-CORE-0012
+    type: unit-test
+    title: "No user, machine or environment setting changes what git tells the evaluator"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_git_settings.py
+    # All seven failed before the environment was set.
+
+  - id: UNIT-CI-0001
+    type: unit-test
+    title: "The workflows' own steps judge a change that rewrites the evaluator with the target branch's"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_ci_workflows.py
+    # They do not run on GitHub, so a trigger or a branch rule is not tested.
+
+  - id: UNIT-DIST-0001
+    type: unit-test
+    title: "The launcher keeps the exit codes, replaces a stale verdict, and is the one command that SpecUP gives"
+    status: REVIEW
+    owner: "maintainer"
+    source: tests/test_launcher.py
+    # It runs on one machine. The quick-start job of ci.yml runs the launcher on clean images.
 
   # -- evidence --------------------------------------------------------------------------
   #
@@ -700,10 +1389,34 @@ artifacts:
 
   - id: ITER-C-03
     type: iteration
-    title: "Construction iteration 3 — SpecUP 0.1.3"
+    title: "Construction iteration 3 — the agent runtime"
     status: DRAFT
     owner: "maintainer"
     phase: CONSTRUCTION
     # DRAFT rather than REVIEW, and the difference is not cosmetic: 0.1.2's scope was argued
-    # and written down, 0.1.3's has one scheduled node and a plan file. Registering it at the
-    # same state as the iteration that is being delivered would say they are equally decided.
+    # and written down, the runtime's has one scheduled node and a plan file. Registering it at
+    # the same state as the iteration that is being delivered would say they are equally decided.
+    #
+    # Titled "SpecUP 0.1.3" until 2026-12-11, when the maintainer gave 0.1.3 to the release of
+    # ITER-C-04 and ITER-C-05. The runtime's release is not decided. EVID-0008, EVID-0009 and the
+    # research documents still call the runtime 0.1.3: they record the plan when they were written.
+
+  - id: ITER-C-04
+    type: iteration
+    title: "Construction iteration 4 — verdicts you can trust"
+    status: DRAFT
+    owner: "maintainer"
+    phase: CONSTRUCTION
+    # DRAFT for the reason ITER-C-03 is: the scope is a plan, and one node is scheduled so far.
+    # The title names the scope and not a version. The maintainer chose 0.1.3 for the first
+    # release that carries this work on 2026-12-11.
+
+  - id: ITER-C-05
+    type: iteration
+    title: "Construction iteration 5 — an evaluator outside the author's reach"
+    status: DRAFT
+    owner: "maintainer"
+    phase: CONSTRUCTION
+    # The plan calls this milestone M2 (.claude/plans/production-readiness.md, section 9). DRAFT
+    # for the reason ITER-C-04 is: the scope is a plan. The maintainer approved this iteration on
+    # 2026-12-11, together with the move of three nodes from ITER-C-04 into it.

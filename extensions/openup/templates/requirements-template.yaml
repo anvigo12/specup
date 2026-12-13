@@ -20,9 +20,11 @@
 #   TRC-002 fails an edge pointing at an id that is not registered, WBS-005/006/007
 #   fail a WBS node naming one, CTX-002 fails a context map naming one, and DOC-002
 #   fails a docstring naming one. requirements_have_owners fails the Inception gate over
-#   a requirement with no owner. This file is NOT schema-validated — no check reads its
-#   shape, so a misspelled key is silently ignored rather than rejected. Read the
-#   `cites:` note below in that light.
+#   a requirement with no owner. ART-000 reads each entry against artifact.schema.json and
+#   fails an entry with no `title`, a `type` or `status` outside its list, or a BASELINED
+#   entry with no approval. The schema accepts any other key, so a misspelled optional key
+#   is still ignored. Nothing reads the top-level key either: a document under
+#   `requirements:` loads as an empty registry. Read the `cites:` note below in that light.
 #
 # AUTHORITY
 #   the owner named on each artifact drafts it; moving one to BASELINED or beyond is
@@ -54,11 +56,10 @@
 #         clause: "<section number>"
 #         value: "<the number or rule taken from it>"
 #
-# Nothing reads this key. No validator globs it, no schema requires it, and adding it to
-# artifact.schema.json would change nothing either, because this registry is never validated
-# against a schema. It is here because value-level citation is what makes review possible at
-# all: without it, a reviewer checking one number has to guess which page it came from, and
-# will take the author's word instead.
+# Nothing reads this key. No validator globs it and no schema requires it. The artifact
+# schema accepts any extra key on an entry, so ART-000 does not reject it. It is here because
+# value-level citation is what makes review possible at all: without it, a reviewer checking
+# one number has to guess which page it came from, and will take the author's word instead.
 #
 # If a value was transcribed once, from one reading, say so. A value nobody confirmed is
 # workable. A value presented as confirmed when it was not is the kind of error that survives

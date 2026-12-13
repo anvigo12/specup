@@ -2,7 +2,7 @@
 
 The command files tell an agent to run, for example:
 
-    python .specify/extensions/openup/scripts/python/audit.py --json
+    sh .specify/extensions/openup/run.sh audit.py --json
 
 That path only resolves once the extension is installed under `.specify/extensions/openup/`,
 which is a different layout from this repo. These tests install it the way Spec Kit does and
@@ -18,12 +18,12 @@ import shutil
 import subprocess
 
 import pytest
+from good_repository import copy_good_repository
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXTENSION_SRC = REPO_ROOT / "extensions" / "openup"
-GOOD_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "good"
 
-SCRIPT_DIR = ".specify/extensions/openup/scripts/python"
+LAUNCHER = ".specify/extensions/openup/run.sh"
 
 
 def install(project_root: pathlib.Path) -> None:
@@ -36,7 +36,7 @@ def install(project_root: pathlib.Path) -> None:
 
 def run(project_root: pathlib.Path, script: str, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["python3", f"{SCRIPT_DIR}/{script}", *args],
+        ["sh", LAUNCHER, script, *args],
         cwd=project_root, capture_output=True, text=True,
     )
 
@@ -51,8 +51,7 @@ def empty_project(tmp_path: pathlib.Path) -> pathlib.Path:
 
 @pytest.fixture
 def governed_project(tmp_path: pathlib.Path) -> pathlib.Path:
-    root = tmp_path / "project"
-    shutil.copytree(GOOD_FIXTURE, root)
+    root = copy_good_repository(tmp_path / "project")
     install(root)
     return root
 

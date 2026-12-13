@@ -149,12 +149,15 @@ Rules:
 2. Editing the endpoints of an `approved` edge downgrades it: `TRC-013` recomputes
    `approved_endpoints_hash` from the endpoints as they now stand and, when it disagrees, WARNs
    and moves the edge out of `approved_verified`, which is the count `traceability_final` scores.
-   Approval does not survive a change to what was approved. The hash covers the two endpoint
+   Approval does not survive a change to what was approved. On a baselined requirement `TRC-009` also
+   fails, when `baseline_min_provenance` is `approved`. The hash covers the two endpoint
    bodies **and the relation**, so re-pointing an approved edge at a different relation voids the
    signature rather than inheriting it.
    - **`status`, `approvals` and `baseline` are excluded** from the fingerprint. An approval is
      about *what* was approved, not where the artifact sits in §31's state machine: advancing
      `APPROVED → BASELINED` must not void a signature, but editing the requirement must.
+   - **The `evidence` of a WBS node is excluded** for the same reason. `DOD-001` needs it on a node
+     that is done, so the last step of a task must not void the approvals it worked under.
    - **A source-path endpoint fingerprints as the path, not the file's bytes.** An approved edge
      to a file records which file was approved for this role; source churn is continuous, and
      hashing content would void every approval on every commit until nobody used approvals at

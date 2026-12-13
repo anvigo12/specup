@@ -1,0 +1,6 @@
+# The violations this repository has today, one per line: a check id, a space, and the line of
+# evidence the audit gives. Each has a documented reason in .specify/traceability/index.md. Add a
+# line only as a decision, and never to make a run green.
+
+# There is no acceptance evidence.
+acceptance_scenarios_passing expected .specify/evidence/acceptance-results.json

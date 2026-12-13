@@ -1,8 +1,13 @@
 # SpecUP / OpenUP extension configuration
 #
 # This file closes the values specup.md leaves undefined. Every threshold here is
-# referenced by a validator; nothing in this file is decorative. Project-local overrides
-# go in openup-config.local.yml (gitignored), per the Spec Kit extension config layering.
+# referenced by a validator; nothing in this file is decorative. This is the only configuration
+# file the validators read. A machine-local layer is not read, so every value that decides a
+# verdict is in a tracked file, and a change to one is a change a reviewer sees.
+#
+# A key that schemas/config.schema.json does not name ends the run at exit 2, with the id
+# CFG-001. A misspelt threshold is an error and not a setting that nothing reads. The schema
+# names keys and does not check values.
 
 schema_version: "1.0"
 
@@ -64,7 +69,8 @@ approvals:
   # The trust root. A signed commit is the only thing that ties an approval to a person, and
   # this file decides whose signatures count. It is version-controlled on purpose: a trust root
   # a reviewer cannot see in the diff is one the agent could have written. Format is git's
-  # `gpg.ssh.allowedSignersFile` - one `<principal> <keytype> <key>` per line.
+  # `gpg.ssh.allowedSignersFile` - one `<principal> [<options>] <keytype> <key>` per line. Only
+  # SSH signatures count: git checks the other formats against the machine's keyring instead.
   allowed_signers: .specify/governance/allowed-signers
 
   # The ratchet. A governance state at or beyond which an approval MUST be witnessed by a
@@ -205,6 +211,7 @@ gates:
       - initial_risks_registered
       - wbs_levels_1_to_3_valid
       - requirements_have_owners
+      - enforcement_intact
 
   GATE-LIFECYCLE_ARCHITECTURE:
     phase: ELABORATION
@@ -216,6 +223,7 @@ gates:
       - security_review_complete
       - wbs_valid
       - human_approvals_witnessed
+      - enforcement_intact
 
   GATE-INITIAL_OPERATIONAL_CAPABILITY:
     phase: CONSTRUCTION
@@ -227,6 +235,7 @@ gates:
       - definition_of_done_met
       - no_open_critical_risks
       - no_orphans
+      - enforcement_intact
 
   GATE-PRODUCT_RELEASE:
     phase: TRANSITION
@@ -237,6 +246,7 @@ gates:
       - traceability_final
       - security_validation_passed
       - human_approvals_witnessed
+      - enforcement_intact
 
 audit:
   # s33 report. The provenance mix is always emitted and is deliberately NOT configurable:

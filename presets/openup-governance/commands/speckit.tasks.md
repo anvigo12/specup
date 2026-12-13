@@ -35,7 +35,7 @@ Before generating anything, read:
 Then establish what is genuinely executable:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/select_work.py --json
+sh .specify/extensions/openup/run.sh select_work.py --json
 ```
 
 This applies the Definition of Ready and returns the ready set, ordered highest-risk-first,
@@ -89,8 +89,8 @@ Rules:
 Then record the new edges and re-check:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_wbs.py --json
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh validate_wbs.py --json
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```
 
 Report which tasks were generated, which WBS nodes they came from, which were skipped as not

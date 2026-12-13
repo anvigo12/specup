@@ -103,9 +103,9 @@ undocumented scope or unnecessary work.
 ## Checks
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_wbs.py --json
-python3 .specify/extensions/openup/scripts/python/validate_risk.py --json
-python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <phase gate> --json
+sh .specify/extensions/openup/run.sh validate_wbs.py --json
+sh .specify/extensions/openup/run.sh validate_risk.py --json
+sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <phase gate> --json
 ```
 
 Fix the graph when these fail. Do not lower a threshold, widen the traceability perimeter, or

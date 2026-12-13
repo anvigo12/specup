@@ -242,20 +242,9 @@ nodes:
     # docs/guide/using-specup.md §6, 70 in extensions/openup/scripts/python/, no difference in
     # either direction, per-family counts matching the release notes' table.
     #
-    # Setting status: done was tried and DOD-002 rejected it —
-    #
-    #     WBS-1.1.2.6: NON-FR-DOCS-0001 is not verified by anything in the graph
-    #
-    # — because done in this model means complete AND its requirements implemented and
-    # verified, and NON-FR-DOCS-0001 has no verifier. It has none because the check is a person
-    # reading both sides, and this project's position is that a human reading is not a
-    # verifier. That position is what TRC-006's 95% has been reporting all along.
-    #
-    # Registering the cross-check as an EVID to satisfy DOD-002 would turn TRC-006 green, clear
-    # this node, and remove a documented gate failure — three numbers improving at once from
-    # one edge nothing independent produced. That is the repair the whole project exists to
-    # refuse, and it is refused here. The node moves to done when NON-FR-DOCS-0001 acquires a
-    # real verifier, which is WBS-1.1.3.1's territory, or never.
+    # Setting status: done was tried, and DOD-002 rejected it: NON-FR-DOCS-0001 had no verifier,
+    # and a person who reads both sides is not one. UNIT-DOC-0002 is one, from WBS-1.1.5.6. The
+    # node still names no evidence record, so its status stays until the maintainer decides.
     status: in-progress
     owner: "maintainer"
     kind: release
@@ -288,14 +277,16 @@ nodes:
 
   # -- L3: the next iteration -----------------------------------------------------------
   #
-  # 0.1.3 carries the Open SWE runtime, and it is NOT decomposed here. Its intent is recorded
+  # The Open SWE runtime, and it is NOT decomposed here. This node was titled "SpecUP 0.1.3" until
+  # 2026-12-11. The maintainer then gave 0.1.3 to the release of ITER-C-04 and ITER-C-05, so the
+  # runtime's release is not decided, and the title names its scope. Its intent is recorded
   # in a plan and in no registered requirement, and a WBS node whose requirement does not
   # exist yet puts the work in the plan ahead of the decision to do it — which is the order
   # specup.md §39 exists to prevent. The one node below is here because it mitigates a risk
   # that is live now, and a mitigation with no scheduled work is not a mitigation.
 
   - id: WBS-1.1.3
-    name: "ITER-C-03 — SpecUP 0.1.3"
+    name: "ITER-C-03 — The agent runtime"
     level: 3
     parent: WBS-1.1
     phase: CONSTRUCTION
@@ -304,7 +295,7 @@ nodes:
     owner: "maintainer"
     kind: structural
     # The research, attached to the iteration rather than to a leaf. There is no leaf to attach
-    # it to, and adding one would decompose 0.1.3 ahead of the requirements that justify it —
+    # it to, and adding one would decompose the runtime ahead of the requirements that justify it —
     # the thing the note above says this file will not do. `planned` means no DOD-* check reads
     # this field yet; it is here so `impact.py` can reach the research from the iteration.
     #
@@ -332,3 +323,367 @@ nodes:
     # `tests/test_validate_docs.py` makes the shipped rule work and costs a churn commit.
     # Adding a derivation rule that maps a test module to the module it imports is more
     # general and more likely to be wrong. The ADR is the deliverable before the code is.
+
+  # -- L3: the engine hardening iteration -----------------------------------------------
+  #
+  # Named for its scope and not for a version. The work is whatever makes a verdict one a
+  # person can rely on. The maintainer chose 0.1.3 for its first release on 2026-12-11. The plan
+  # calls this milestone M1 (.claude/plans/production-readiness.md, section 9) and is the
+  # source for every node below. WBS-1.1.3 stays the runtime iteration.
+  #
+  # A new node at level 3 is a structure change, so it goes through change-control.md. The
+  # maintainer approved this one when asked.
+
+  - id: WBS-1.1.4
+    name: "ITER-C-04 — Verdicts you can trust"
+    level: 3
+    parent: WBS-1.1
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: structural
+
+  - id: WBS-1.1.4.1
+    name: "Make every run that cannot evaluate exit 2"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them
+      here would go stale.
+    # Items 1 and 2 of PR-01 are a defect against a requirement that is already registered,
+    # NON-FR-CORE-0002. Item 3 adds NON-FR-CORE-0003, and item 4 adds REQ-GATE-0002 to 0004.
+    # The maintainer approved the wording of all four before it was registered.
+    requirements:
+      - NON-FR-CORE-0002
+      - NON-FR-CORE-0003
+      - REQ-GATE-0002
+      - REQ-GATE-0003
+      - REQ-GATE-0004
+
+  - id: WBS-1.1.4.2
+    name: "Fail a gate when a workflow no longer stops on it"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here
+      would go stale.
+    # PR-02 step 3 of the plan, named slots in the workflows, is NOT in this node. Slot steps
+    # exist from Spec Kit 1.0.5, and every workflow here declares 1.0.0 as its floor, so adding
+    # them means changing that floor. The plan places the range with PR-07.
+    requirements:
+      - REQ-GATE-0005
+
+  - id: WBS-1.1.4.3
+    name: "Stop a file nobody reviews from emptying a gate"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-17. A copy of them here
+      would go stale.
+    # Three of the plan's six steps are here. Step 1, the empty gate, and step 3, removing the
+    # local layer, and step 5, the two documents. Step 2, a check that a local file sets no
+    # governance key, is not built: the maintainer chose step 3, and a layer that is not read
+    # needs no such check. Step 4, a verdict that names its configuration files, is shared with
+    # PR-03 and lands there. Step 6, weakening against the base branch, is PR-18.
+    requirements:
+      - REQ-GATE-0006
+      - NON-FR-CORE-0004
+
+  - id: WBS-1.1.4.4
+    name: "Bind evidence and every verdict to the commit they describe"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-03. A copy of them here
+      would go stale.
+    # Steps 1, 2 and 4 of the plan's M1 list: the schema, the freshness check and the envelope.
+    # The envelope is also step 4 of PR-17. Not here: step 3, EVD-002, which has no approved
+    # wording, step 5, ingest_results.py, which the plan places outside M1, and the attestation
+    # steps of M3.
+    requirements:
+      - REQ-GATE-0007
+      - REQ-GATE-0008
+      - NON-FR-CORE-0005
+      - NON-FR-CORE-0006
+      - NON-FR-CORE-0007
+      - NON-FR-CORE-0008
+      - NON-FR-CORE-0009
+
+  - id: WBS-1.1.4.5
+    name: "Refuse a configuration key and a registry entry that the schemas do not name"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-08. A copy of them here
+      would go stale.
+    # Two of the three steps of PR-08: the configuration schema with CFG-001, and ART-000. Not
+    # here: one glob dialect, announced a release early by CFG-002. The plan's milestone table
+    # puts the schemas in M1 and the rest of PR-08 in M2. Nothing is built for it.
+    requirements:
+      - REQ-TRACE-0004
+      - NON-FR-CORE-0010
+
+  - id: WBS-1.1.4.6
+    name: "Write every file whole and print the version in every command"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-13. A copy of them here
+      would go stale.
+    # The two steps of PR-13 that the plan's M1 list names or that the maintainer approved:
+    # atomic writes and --version. The envelope is WBS-1.1.4.4. Not here: the verdict schema,
+    # logs to stderr only, --explain, and a stated public API under SemVer. The plan's M1 row
+    # names the envelope and atomic writes only, and nothing is built for the rest.
+    requirements:
+      - NON-FR-CORE-0011
+      - NON-FR-CORE-0012
+
+  - id: WBS-1.1.4.7
+    name: "Read one graph in a gate and in the audit"
+    level: 4
+    parent: WBS-1.1.4
+    phase: CONSTRUCTION
+    iteration: ITER-C-04
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here
+      would go stale.
+    # Step 2 of PR-06 only: load once. Steps 1, 3 and 4 (the perimeter from git, the C YAML loader,
+    # the schema registry cache) are performance, and no registered requirement governs them. The
+    # registry is already cached. The other two wait for wording the maintainer approves.
+    requirements:
+      - NON-FR-CORE-0001
+
+  # -- L3: the iteration that puts the evaluator outside the author's reach -------------------
+  #
+  # The plan calls this milestone M2 (.claude/plans/production-readiness.md, section 9) and is the
+  # source for every node below. The first three nodes were recorded under WBS-1.1.4 and moved
+  # here with new ids: WBS-1.1.4.8 is WBS-1.1.5.1, WBS-1.1.4.9 is WBS-1.1.5.2, and WBS-1.1.4.10 is
+  # WBS-1.1.5.3.
+  #
+  # A new node at level 3 is a structure change, so it goes through change-control.md. The
+  # maintainer approved this one, and the move, on 2026-12-11.
+
+  - id: WBS-1.1.5
+    name: "ITER-C-05 — An evaluator outside the author's reach"
+    level: 3
+    parent: WBS-1.1
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: structural
+
+  - id: WBS-1.1.5.1
+    name: "List the perimeter from git"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here
+      would go stale.
+    # Step 1 of PR-06. Step 3, the C YAML loader, has no registered requirement and is not built.
+    # The done-when of PR-06 also asks for a time budget enforced in CI, which waits for PR-05.
+    requirements:
+      - NON-FR-CORE-0013
+
+  - id: WBS-1.1.5.2
+    name: "List the paths that decide a verdict"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-19. A copy of them here
+      would go stale.
+    # The list and the test that holds it to the code. Of the four consumers the plan names, one is
+    # built: the tree that CI evaluates reads the list (WBS-1.1.5.3). The WFL and CFG checks, a
+    # CODEOWNERS fragment and the runtime allowlist are costed under their own findings.
+    # The maintainer approved two classes on 2026-12-11: context maps are writable, because the
+    # audit checks the ids they name, and developer tooling is protected ahead of artifact sources.
+    # The tooling class changes a verdict only for a source that a gate reads, such as a contract
+    # under tools/: the gate then reads the target's copy. Nothing but the log reports the path.
+    requirements:
+      - REQ-GATE-0009
+
+  - id: WBS-1.1.5.3
+    name: "Evaluate a change outside the author's machine"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here
+      would go stale.
+    # The `ci` and `governance` workflows of PR-05, the tree builder, protected-by-default and the
+    # git settings. Not built: `release.yml`, `canary.yml` and `scorecard.yml`, and SARIF upload.
+    # Nothing is done until the workflows have run on GitHub.
+    # The maintainer approved on 2026-12-11 that a change may remove lines from the known-failures
+    # list in the change that repairs them. The list is read from the evaluated merge, so a change
+    # that is behind its target is not blamed for the target's edits. The rule was then that a
+    # change may not add a line. The maintainer amended it on 2026-12-12, for CHG-003: a change
+    # may add the lines that a risk causes, when the change registers that risk as open or reopens
+    # it from accepted. Without this, a new high risk had no green way to be registered first and
+    # accepted later.
+    # The workflow passes an option that the target's check_audit.py must know. So this work is
+    # green only once it is on the target: it lands with the first merge of this branch, which a
+    # person decides because the target has no evaluator yet.
+    requirements:
+      - NON-FR-CI-0001
+      - NON-FR-CI-0002
+      - REQ-GATE-0010
+      - REQ-GATE-0011
+      - NON-FR-CORE-0014
+
+  - id: WBS-1.1.5.4
+    name: "Count only SSH signatures as a witness"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      One module, validate_approvals.py, and its tests. The work has no smaller part that a person
+      would schedule on its own.
+    # A defect against REQ-APV-0001, found on 2026-12-11: git checked an OpenPGP signature against
+    # the keyring of the machine, so any key there witnessed an approval, even with an empty
+    # allowed-signers file. On 2026-12-11 the maintainer chose to count only SSH signatures. The
+    # other option was a keyring file in the repository. APV-002 now refuses the other formats by
+    # name. It sets the program, the trust level and the revocation file that .git/config could
+    # set, runs git in UTC and with no lazy fetch, and gives ssh-keygen a private copy of the key
+    # lines that pass a strict line check. APV-005 counts an approval as witnessed only when its
+    # signature verifies, and fails a floor that is not a state. The review on 2026-12-11 found
+    # the hidden key line, the fetch program and the floor; each has a test that fails without
+    # its fix. docs/runbooks/release-notes-0.1.3.md holds the upgrade note. Not done: binding the
+    # principal to the approver (git finds the principal from the key), replay of any signed
+    # commit, which a signed approval statement closes, and the lookup of git itself on PATH.
+    requirements:
+      - REQ-APV-0001
+
+  - id: WBS-1.1.5.5
+    name: "Report what a change does to the governance state"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-18. A copy of them here
+      would go stale.
+    # validate_change.py with CHG-001 to CHG-007, and its step in governance.yml. Only CHG-003
+    # fails, by the maintainer's decision of 2026-12-12. It compares content and not an author's
+    # name, because any name in an approval or a commit is one the author wrote. The plan has one
+    # direction wrong: a high_exposure_threshold that goes up is weaker, not one that goes down.
+    # The hash of an approved edge is part of its approval, and a change that edits the
+    # configuration is also read with the target's, because a review got past the check both ways.
+    # Limits that are known and not closed: after "Update branch", an approval can stand on a text
+    # its author did not read, which needs a content hash in the approval; an approval written in
+    # a comment is not seen; GitHub runs the workflow file that the change holds; and a violation
+    # is seen while the change is evaluated, and not by a later audit.
+    requirements:
+      - REQ-GATE-0012
+      - REQ-APV-0002
+
+  - id: WBS-1.1.5.6
+    name: "Compare the operating manual with the code in a test"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-16. A copy of them here
+      would go stale.
+    # Step 2 of the plan, a generated check reference, is not built: the test gives the same
+    # guarantee and leaves the reasons in the manual to their author.
+    requirements:
+      - NON-FR-DOCS-0001
+
+  - id: WBS-1.1.5.7
+    name: "Run the validators with locked packages, and stop a run that has no verdict"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-04. A copy of them here
+      would go stale.
+    # On 2026-12-12 the maintainer chose uv with one lock file. The plan's `uv run --script` needs
+    # metadata in each script, so a launcher, run.sh, reads one lock instead. It also turns the exit
+    # code 1 of uv into 2, because a workflow reads 1 as a gate that failed.
+    # The same work repairs a defect against REQ-GATE-0005, found on 2026-12-12: the four workflows
+    # stopped on exit code 2 only. A timeout, a missing command or a killed process went on to the
+    # next phase. WFL-003 now fails an installed workflow that has the old condition.
+    # Not done: an offline install route and the distro packages of Debian and Ubuntu.
+    requirements:
+      - NON-FR-DIST-0002
+      - REQ-GATE-0005
+
+  - id: WBS-1.1.5.8
+    name: "Test the lowest and the highest Spec Kit version"
+    level: 4
+    parent: WBS-1.1.5
+    phase: CONSTRUCTION
+    iteration: ITER-C-05
+    status: in-progress
+    owner: "maintainer"
+    kind: implementation
+    terminal_reason: >-
+      The steps are in .claude/plans/production-readiness.md under PR-07. A copy of them here
+      would go stale.
+    # The floor rises from 1.0.0 to 1.0.6, the oldest version that the suite ever ran on. Not built:
+    # the nightly canary, COMPATIBILITY.md, `strict: true` shell steps and verdict inputs for a gate.
+    requirements:
+      - NON-FR-CI-0003

@@ -34,7 +34,7 @@ may not authorize (s58, s59). Recording one on a traceability edge is done with 
 the signature is bound to the content it was given for:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/approve_edge.py \
+sh .specify/extensions/openup/run.sh approve_edge.py \
   --from REQ-AUTH-0014 --relation refines --to BUS-OBJ-0017 --by product-owner
 ```
 

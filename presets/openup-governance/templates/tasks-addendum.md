@@ -53,7 +53,7 @@ A task is not executable merely because it exists. Before work starts, all of th
 Check it mechanically rather than by eye:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/select_work.py --json
+sh .specify/extensions/openup/run.sh select_work.py --json
 ```
 
 If nothing is ready, fix the blockers. Do not relax the bar to produce a work list — a task

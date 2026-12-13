@@ -1,0 +1,101 @@
+# Runs the suite on a machine the author does not control (NON-FR-CI-0001). It tests the code of
+# the change, so it proves the change works and not that the change is allowed. governance.yml
+# judges that, with the evaluator of the target branch.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  # `spec-kit` and `packages` name an end of a declared range, and uv finds the version when the job
+  # runs. So the highest Spec Kit is the newest release in the range and not a number that goes
+  # stale here (NON-FR-CI-0003). A new release can then fail a change that did not cause it.
+  tests:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        spec-kit: [none]
+        packages: [highest]
+        include:
+          - {python: "3.11", spec-kit: none, packages: lowest-direct}
+          - {python: "3.11", spec-kit: lowest-direct, packages: highest}
+          - {python: "3.13", spec-kit: lowest-direct, packages: highest}
+          - {python: "3.13", spec-kit: highest, packages: highest}
+          - {python: "3.15", spec-kit: highest, packages: highest}
+    name: python ${{ matrix.python }}, spec-kit ${{ matrix.spec-kit }}, packages ${{ matrix.packages }}
+    env:
+      # The launcher takes this Python too, so each leg runs it on the Python that it is named for.
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Install the packages of the validators, and the test tools
+        env:
+          RESOLUTION: ${{ matrix.packages }}
+        run: |
+          uv venv .venv
+          uv pip install --resolution "$RESOLUTION" -r extensions/openup/pyproject.toml
+          uv pip install pytest hypothesis
+
+      - name: Install one end of the declared Spec Kit range
+        if: matrix.spec-kit != 'none'
+        env:
+          RESOLUTION: ${{ matrix.spec-kit }}
+        run: |
+          range=$(sed -n 's/^  speckit_version: "\(.*\)"$/\1/p' extensions/openup/extension.yml)
+          uv pip install --resolution "$RESOLUTION" "specify-cli$range"
+          uv pip show specify-cli | sed -n 's/^Version: /Spec Kit /p' >> "$GITHUB_STEP_SUMMARY"
+
+      - run: .venv/bin/python -m pytest tests/ -q -rs --strict-skips
+
+  # The steps of the README on a machine that has only what a new user has. Debian and Ubuntu refuse
+  # a `pip install` into their own Python, and that is where the old quick start stopped.
+  quick-start:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # An empty version is the latest uv. The other one is the lowest that run.sh accepts.
+        include:
+          - {image: "debian:13", uv: ""}
+          - {image: "ubuntu:24.04", uv: "0.5.25"}
+          - {image: "ubuntu:26.04", uv: ""}
+    name: quick start on ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - env:
+          IMAGE: ${{ matrix.image }}
+          UV: ${{ matrix.uv }}
+        run: docker run --rm -v "$PWD:/specup:ro" "$IMAGE" sh /specup/.github/scripts/quick_start.sh "$UV"
+
+  # The one check to require on the main branch. Each leg above is named after its matrix values,
+  # so a rule that named a leg would go stale when the matrix changes.
+  ci:
+    if: always()
+    needs: [tests, quick-start]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Stop unless every leg passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = "success success"

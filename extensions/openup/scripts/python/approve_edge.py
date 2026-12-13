@@ -29,7 +29,8 @@ import json
 import pathlib
 import sys
 
-from openup_model import Edge, GraphError, approval_hash, base_parser, load_graph
+from bootstrap import atomic_write_text
+from openup_model import Edge, GraphError, approval_hash, base_parser, guarded, load_graph
 
 # Keys this tool owns and rewrites. Everything else in the item is preserved verbatim.
 OWNED_KEYS = ("provenance", "approval", "approved_endpoints_hash")
@@ -154,7 +155,7 @@ def approve(args) -> int:
     start, stop, key_indent = _item_bounds(lines, index)
     rewritten = lines[:start] + _rewrite_item(lines, start, stop, key_indent, approval, digest) \
         + lines[stop:]
-    path.write_text("\n".join(rewritten) + "\n")
+    atomic_write_text(path, "\n".join(rewritten) + "\n")
 
     payload = {
         "edge": str(edge), "store": store, "provenance": "approved",
@@ -183,12 +184,7 @@ def main() -> int:
                              "strongest binding available")
     parser.add_argument("--note", default=None, help="why this was approved")
     args = parser.parse_args()
-
-    try:
-        return approve(args)
-    except GraphError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
+    return guarded(lambda: approve(args), args, parser.prog)
 
 
 if __name__ == "__main__":

@@ -24,10 +24,12 @@ from typing import Any, Callable
 
 import validate_approvals
 import validate_done
+import validate_evidence
 import validate_risk
 import validate_trace
 import validate_wbs
-from openup_model import GraphError, Verdict, base_parser, emit, load_graph, write_out
+import validate_workflows
+from openup_model import GitUnavailable, Verdict, base_parser, emit, guarded, load_graph
 
 CONDITIONS: dict[str, Callable[["GateContext"], tuple[bool, str, list[str]]]] = {}
 
@@ -50,6 +52,7 @@ def condition(name: str, description: str):
 class _Args:
     root: str
     json: bool = False
+    loaded: Any = None
 
 
 @dataclass
@@ -80,14 +83,9 @@ class GateContext:
                     return match
         return None
 
-    def evidence_json(self, name: str) -> dict[str, Any] | None:
-        path = self.root / ".specify" / "evidence" / name
-        if not path.is_file():
-            return None
-        try:
-            return json.loads(path.read_text())
-        except json.JSONDecodeError:
-            return None
+    def evidence(self, name: str) -> validate_evidence.Record:
+        """One evidence record, read and judged. Raises GitUnavailable when git must answer."""
+        return validate_evidence.read_record(self.graph, name)
 
 
 # -- document presence -----------------------------------------------------
@@ -154,6 +152,26 @@ def _human_approvals(ctx: GateContext):
         problems
 
 
+@condition("enforcement_intact",
+           'No installed OpenUP workflow has lost a step that stops a failed gate, and no overlay '
+           'removes, replaces or reaches between those steps. A project with no installed OpenUP '
+           'workflow passes. This does not make a workflow tamper-proof: it records the change.')
+def _enforcement_intact(ctx: GateContext):
+    """Fail when a workflow in this project would no longer stop on this gate (REQ-GATE-0005).
+
+    Computed here and not carried in the context, because a problem with an overlay file must
+    fail this one condition and leave the rest of the verdict readable. A condition that raises
+    fails closed, which is the answer wanted when an overlay cannot be read at all.
+    """
+    verdict = validate_workflows.validate(_Args(root=str(ctx.root)))
+    problems = [item for check in verdict.checks if check.status == "FAIL"
+                for item in check.evidence]
+    return (not problems,
+            f"{len(verdict.metrics['workflows'])} installed OpenUP workflow(s) and "
+            f"{verdict.metrics['overlays']} overlay(s) read",
+            problems)
+
+
 @condition("critical_contracts_defined",
            'At least one CONTRACT-* artifact is registered and its declared source file exists. NOTE: the OpenAPI/AsyncAPI document itself is never parsed.')
 def _contracts(ctx: GateContext):
@@ -180,45 +198,73 @@ def _release_evidence(ctx: GateContext):
 # -- evidence-backed -------------------------------------------------------
 
 
+def _rejected(record: validate_evidence.Record, subject: str) -> tuple[bool, str, list[str]] | None:
+    """The condition's answer when its record cannot be scored, or None when it can be.
+
+    A record that does not conform, or that is not current, FAILS the condition at once
+    (REQ-GATE-0007, REQ-GATE-0008). Its own fields are not read. Does NOT cover a missing
+    record, which each condition words for itself.
+    """
+    if record.conformity:
+        return False, f"{subject} does not conform to evidence.schema.json", record.conformity
+    if record.freshness:
+        return False, f"{subject} is not current for the perimeter", record.freshness
+    return None
+
+
 @condition("security_review_complete",
-           "A security review record exists and its status is 'passed'. A missing record FAILS.")
+           "A security review record exists, conforms to the evidence schema, is current for the "
+           "perimeter, and its status is 'passed'. A missing record FAILS.")
 def _security_review(ctx: GateContext):
-    report = ctx.evidence_json("security-review.json")
-    if report is None:
+    record = ctx.evidence("security-review.json")
+    if not record.present:
         return False, "no security review evidence", [
             "expected .specify/evidence/security-review.json — absence of evidence is not evidence"
         ]
+    rejected = _rejected(record, "security review evidence")
+    if rejected:
+        return rejected
+    report = record.document
     ok = report.get("status") == "passed"
     return ok, f"security review status: {report.get('status', 'unknown')}", \
         [] if ok else [json.dumps(report)[:200]]
 
 
 @condition("security_validation_passed",
-           'A security validation record exists, passed, with zero critical findings.')
+           "A security validation record exists, conforms to the evidence schema, is current for "
+           "the perimeter, passed, with zero critical findings.")
 def _security_validation(ctx: GateContext):
-    report = ctx.evidence_json("security-validation.json")
-    if report is None:
+    record = ctx.evidence("security-validation.json")
+    if not record.present:
         return False, "no security validation evidence", [
             "expected .specify/evidence/security-validation.json"
         ]
-    findings = report.get("critical_findings", report.get("findings", 0))
+    rejected = _rejected(record, "security validation evidence")
+    if rejected:
+        return rejected
+    report = record.document
+    findings = report["critical_findings"]
     ok = report.get("status") == "passed" and not findings
     return ok, f"security validation: {report.get('status')}, {findings} critical finding(s)", \
         [] if ok else [json.dumps(report)[:200]]
 
 
 @condition("acceptance_scenarios_passing",
-           'An acceptance test record exists with at least one scenario and zero failures.')
+           "An acceptance test record exists, conforms to the evidence schema, is current for the "
+           "perimeter, and has at least one scenario and zero failures.")
 def _acceptance(ctx: GateContext):
-    report = ctx.evidence_json("acceptance-results.json")
-    if report is None:
+    record = ctx.evidence("acceptance-results.json")
+    if not record.present:
         return False, "no acceptance test evidence", [
             "expected .specify/evidence/acceptance-results.json"
         ]
-    failed = report.get("failed", 0)
-    total = report.get("total", 0)
+    rejected = _rejected(record, "acceptance test evidence")
+    if rejected:
+        return rejected
+    report = record.document
+    failed, total = report["failed"], report["total"]
     return failed == 0 and total > 0, \
-        f"{report.get('passed', 0)}/{total} acceptance scenarios passing", \
+        f"{report['passed']}/{total} acceptance scenarios passing", \
         [] if failed == 0 else [f"{failed} failing scenario(s)"] + list(report.get("failures", []))[:10]
 
 
@@ -252,16 +298,25 @@ def _wbs_skeleton(ctx: GateContext):
     for check_id in ("WBS-001", "WBS-002", "WBS-003"):
         ok, evidence = ctx.check(ctx.wbs, check_id)
         if not ok:
-            problems += [f"{check_id}: {item}" for item in evidence[:5]]
+            problems += [f"{check_id}: {item}" for item in evidence]
     return not problems, f"WBS skeleton L1={levels[1]} L2={levels[2]} L3={levels[3]}", problems
+
+
+def _violations(verdict: Verdict) -> list[str]:
+    """Each violation of another verdict, whole and by itself.
+
+    A person compares two runs by these lines. A message holds a count or a share that moves, and a
+    list that is cut gives a new line when an older one is repaired. Both look like a new violation.
+    """
+    return [f"{check.id}: {line}" for check in verdict.checks if check.status == "FAIL"
+            for line in check.evidence or [check.message]]
 
 
 @condition("wbs_valid",
            'validate_wbs.py reports no FAIL.')
 def _wbs_valid(ctx: GateContext):
     ok = ctx.wbs.status != "FAIL"
-    failures = [f"{c.id}: {c.message}" for c in ctx.wbs.checks if c.status == "FAIL"]
-    return ok, f"WBS validation {ctx.wbs.status}", failures
+    return ok, f"WBS validation {ctx.wbs.status}", _violations(ctx.wbs)
 
 
 @condition("all_high_risks_have_mitigation",
@@ -272,12 +327,21 @@ def _high_risks(ctx: GateContext):
     return ok and ok2, "high-exposure risks are mitigated and verifiable", evidence + evidence2
 
 
+def _still_open(ctx: GateContext, *bands: str) -> list[str]:
+    """One line for each open risk of the bands. A count would hide which risks they are."""
+    names = [f"{band}_exposure_threshold" for band in bands]
+    # An empty register has no thresholds, and no risk to compare with one.
+    threshold = min((ctx.risk.metrics[name] for name in names if name in ctx.risk.metrics), default=0)
+    return [f"{identifier}: exposure {exposure:.2f} >= {threshold} and still open"
+            for identifier, exposure in validate_risk.open_exposures(ctx.graph).items()
+            if exposure >= threshold]
+
+
 @condition("no_open_critical_risks",
            'No risk at or above the critical exposure threshold is still open.')
 def _no_critical(ctx: GateContext):
-    count = ctx.risk.metrics.get("open_critical", 0)
-    return count == 0, f"{count} open critical risk(s)", \
-        [] if not count else [f"{count} risk(s) at or above the critical exposure threshold"]
+    found = _still_open(ctx, "critical")
+    return not found, f"{len(found)} open critical risk(s)", found
 
 
 @condition("no_open_high_risks",
@@ -286,7 +350,7 @@ def _no_high(ctx: GateContext):
     high = ctx.risk.metrics.get("open_high", 0)
     critical = ctx.risk.metrics.get("open_critical", 0)
     return high + critical == 0, f"{high} open high, {critical} open critical", \
-        [] if high + critical == 0 else [f"{high + critical} risk(s) still open above the high threshold"]
+        _still_open(ctx, "high", "critical")
 
 
 @condition("requirements_traceable",
@@ -322,12 +386,13 @@ def _no_orphans(ctx: GateContext):
            'validate_trace.py reports no FAIL, AND at least half of all edges are independently verifiable — reproduced by a derivation rule, or approved with a signature that still matches its endpoints.')
 def _trace_final(ctx: GateContext):
     ok = ctx.trace.status != "FAIL"
-    failures = [f"{c.id}: {c.message}" for c in ctx.trace.checks if c.status == "FAIL"]
+    failures = _violations(ctx.trace)
     metrics = ctx.trace.metrics
     edges = metrics.get("edges", 0)
     mix = metrics.get("provenance_mix", {})
     reproduced = metrics.get("derived_verified", 0)
     approved = metrics.get("approved_verified", 0)
+    stale = metrics.get("approved_stale", 0)
 
     # What a third party could check without taking anyone's word for it: an edge a derivation
     # rule actually reproduces from the filesystem, or one a human signed off on whose signature
@@ -337,17 +402,17 @@ def _trace_final(ctx: GateContext):
     # approved_verified rather than provenance_mix['approved'] closes the same hole one level up,
     # where 'approved' was a string anyone could type (TRC-013 owns the binding).
     verifiable = (reproduced + approved) / edges if edges else 0.0
-    if ok and verifiable < 0.5:
-        stale = metrics.get("approved_stale", 0)
-        failures.append(
-            f"only {verifiable:.0%} of edges are independently verifiable — {reproduced} "
-            f"reproduced by a derivation rule, {approved} human-approved, against "
-            f"{mix.get('asserted', 0)} asserted, {metrics.get('derived_unverified', 0)} "
-            f"claiming a rule that is not implemented, and {stale} approved for content "
-            f"that has since changed"
-        )
+    # Also when a check fails, or the first repair would bring up a failure that nobody saw.
+    if verifiable < 0.5:
+        # One fixed line, because a violation is compared by its text and each edge moves a count.
+        failures.append("fewer than half of the edges are independently verifiable")
         ok = False
-    return ok, f"traceability {ctx.trace.status}, {verifiable:.0%} independently verifiable", failures
+    return ok, (
+        f"traceability {ctx.trace.status}, {verifiable:.0%} of edges independently verifiable: "
+        f"{reproduced} reproduced by a derivation rule and {approved} human-approved, against "
+        f"{mix.get('asserted', 0)} asserted, {metrics.get('derived_unverified', 0)} claiming a rule "
+        f"that is not implemented, and {stale} approved for content that has since changed"
+    ), failures
 
 
 @condition("definition_of_done_met",
@@ -355,12 +420,10 @@ def _trace_final(ctx: GateContext):
            'linked requirements are implemented and verified, acceptance criteria have '
            'scenarios, mitigated risks were reassessed with evidence.')
 def _definition_of_done(ctx: GateContext):
-    failures = [f"{c.id}: {c.message}" for c in ctx.done.checks if c.status == "FAIL"]
-    evidence = [item for c in ctx.done.checks if c.status == "FAIL" for item in c.evidence]
+    failures = _violations(ctx.done)
     claimed = ctx.done.metrics.get("done_claimed", 0)
     verified = ctx.done.metrics.get("done_verified", 0)
-    return not failures, f"{verified}/{claimed} node(s) marked done are actually done", \
-        failures + evidence[:10]
+    return not failures, f"{verified}/{claimed} node(s) marked done are actually done", failures
 
 
 @condition("all_gates_passed",
@@ -368,14 +431,16 @@ def _definition_of_done(ctx: GateContext):
 def _all_gates(ctx: GateContext):
     if ctx._depth > 0:
         return True, "nested gate evaluation skipped", []
-    failures = []
+    failures: list[str] = []
+    failed = 0
     for name, spec in ctx.config.get("gates", {}).items():
         if spec.get("phase") == "TRANSITION":
             continue
         nested = evaluate(name, ctx, depth=ctx._depth + 1)
         if nested.status == "FAIL":
-            failures.append(f"{name}: FAIL")
-    return not failures, f"{len(ctx.config.get('gates', {})) - 1 - len(failures)} prior gate(s) passing", failures
+            failed += 1
+            failures += [f"{name}: {line}" for line in _violations(nested)]
+    return not failed, f"{len(ctx.config.get('gates', {})) - 1 - failed} prior gate(s) passing", failures
 
 
 # --------------------------------------------------------------------------
@@ -388,6 +453,12 @@ def evaluate(gate_name: str, ctx: GateContext, depth: int = 0) -> Verdict:
         known = ", ".join(sorted(ctx.config.get("gates", {}))) or "none"
         verdict.fail("GATE-000", f"unknown gate '{gate_name}'", [f"configured gates: {known}"])
         return verdict
+    # REQ-GATE-0006. A verdict is FAIL only when a check fails, so a gate with no checks would
+    # pass. The conditions of a gate can be removed by one edit, and nothing else would notice.
+    if not spec.get("conditions"):
+        verdict.fail("GATE-000", f"gate '{gate_name}' has no conditions",
+                     [f"list at least one condition under gates.{gate_name}.conditions"])
+        return verdict
 
     ctx._depth = depth
     for name in spec.get("conditions", []):
@@ -398,6 +469,10 @@ def evaluate(gate_name: str, ctx: GateContext, depth: int = 0) -> Verdict:
             continue
         try:
             ok, message, evidence = implementation(ctx)
+        except GitUnavailable:
+            # A condition that needs git and cannot have it has not evaluated, which is exit 2
+            # (NON-FR-CORE-0002). Failing it instead would call a missing binary a failed gate.
+            raise
         except Exception as exc:  # noqa: BLE001 — a broken check must fail closed, never pass
             verdict.fail(name, f"condition raised {type(exc).__name__}: {exc}")
             continue
@@ -417,9 +492,9 @@ def main() -> int:
     parser.add_argument("--gate", required=True, help="gate id, e.g. GATE-LIFECYCLE_ARCHITECTURE")
     args = parser.parse_args()
 
-    try:
+    def evaluate_and_report() -> int:
         graph, config = load_graph(args.root)
-        sub = _Args(root=args.root)
+        sub = _Args(root=args.root, loaded=(graph, config))
         ctx = GateContext(
             root=graph.root,
             graph=graph,
@@ -430,14 +505,9 @@ def main() -> int:
             done=validate_done.validate(sub),
             approvals=validate_approvals.validate(sub),
         )
-    except GraphError as exc:
-        payload = {"validator": f"gate:{args.gate}", "status": "ERROR", "error": str(exc)}
-        write_out(args.out, payload)
-        print(json.dumps(payload, indent=2) if args.json else f"ERROR: {exc}",
-              file=sys.stdout if args.json else sys.stderr)
-        return 2
+        return emit(evaluate(args.gate, ctx), args.json, args.out, args.root)
 
-    return emit(evaluate(args.gate, ctx), args.json, args.out)
+    return guarded(evaluate_and_report, args, f"gate:{args.gate}")
 
 
 if __name__ == "__main__":

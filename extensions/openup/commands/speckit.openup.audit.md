@@ -18,7 +18,7 @@ Empty audits the whole project. A scope (e.g. `specs/001-auth`) narrows the repo
 ## Execution
 
 ```bash
-python .specify/extensions/openup/scripts/python/audit.py --json
+sh .specify/extensions/openup/run.sh audit.py --json
 ```
 
 Exit codes: `0` pass, `1` fail, `2` the graph could not be loaded.

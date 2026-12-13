@@ -38,7 +38,7 @@ both ways: a missing record fails, and a fabricated one passes.
 
 ## Evidence that does exist, registered elsewhere
 
-Six `EVID-*` artifacts are registered in `.specify/traceability/requirements.yaml` and pointed
+The `EVID-*` artifacts are registered in `.specify/traceability/requirements.yaml` and pointed
 at by the WBS nodes claiming `done`. Each one is a path to something a reviewer can open:
 
 | Id | Points at |
@@ -49,6 +49,9 @@ at by the WBS nodes claiming `done`. Each one is a path to something a reviewer 
 | `EVID-0004` | the template suite |
 | `EVID-0005` | the worked-example suite |
 | `EVID-0006` | the generated coverage view — the verification reference for `RISK-0003` |
+| `EVID-0007` | the licence position |
+| `EVID-0008` | the research on the 0.1.3 agent stack |
+| `EVID-0009` | the 0.1.3 runtime shape, synthesised from `EVID-0008` |
 
 `DOD-001` resolves each of those references and stops there. Nothing opens the file, so
 "evidence" here means a pointer a person can follow, not a fact a machine has established.

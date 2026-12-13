@@ -19,7 +19,7 @@ import json
 import sys
 from typing import Any
 
-from openup_model import GraphError, Grammar, base_parser, load_graph, write_out
+from openup_model import Grammar, base_parser, guarded, load_graph, write_out
 
 # Traversal is undirected for the same reason TRC-007's reachability is: impact does not
 # follow the arrows. A file is modified by a task that implements a requirement, so the path
@@ -83,15 +83,16 @@ def main() -> int:
     parser.add_argument("--of", required=True, metavar="ID",
                         help="the artifact id or source path that is changing")
     args = parser.parse_args()
+    return guarded(lambda: report_impact(args), args, "impact")
 
-    try:
-        graph, _ = load_graph(args.root)
-    except GraphError as exc:
-        payload = {"validator": "impact", "status": "ERROR", "error": str(exc)}
-        write_out(args.out, payload)
-        print(json.dumps(payload, indent=2) if args.json else f"ERROR: {exc}",
-              file=sys.stdout if args.json else sys.stderr)
-        return 2
+
+def report_impact(args: Any) -> int:
+    """Report what changing `args.of` reaches. Return 0, or 2 when the id does not resolve.
+
+    Does NOT decide whether the change may go ahead. The impact set is information for a human,
+    and a report that refused a change for having consequences would refuse every useful one.
+    """
+    graph, _ = load_graph(args.root)
 
     target = args.of
     if not graph.exists(target):

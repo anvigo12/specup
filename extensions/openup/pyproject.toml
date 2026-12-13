@@ -1,0 +1,16 @@
+# The packages that the validators need. run.sh gives them to a script through uv, from uv.lock.
+# This is not a package, and nobody publishes it. The version of SpecUP is in extension.yml.
+# After an edit: `uv lock --project extensions/openup`.
+
+[project]
+name = "specup-openup-validators"
+version = "0"
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6.0", "jsonschema>=4.18", "referencing>=0.31"]
+
+[tool.uv]
+package = false
+
+# A workspace of its own. Without this, a project whose own uv workspace takes every directory
+# would take this one, and refuse to run it.
+[tool.uv.workspace]

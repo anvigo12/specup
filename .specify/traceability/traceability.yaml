@@ -66,6 +66,10 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: REQ-TRACE-0004
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: REQ-DONE-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -75,6 +79,66 @@ edges:
     to: BUS-OBJ-0001
     provenance: asserted
   - from: REQ-GATE-0001
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0002
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0003
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0004
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0005
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0006
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0007
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0009
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0010
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0011
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CI-0001
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CI-0002
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CI-0003
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-DIST-0002
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0014
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: REQ-GATE-0008
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
@@ -114,6 +178,50 @@ edges:
     relation: refines
     to: BUS-OBJ-0001
     provenance: asserted
+  - from: NON-FR-CORE-0003
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0004
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0005
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0006
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0007
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0008
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0009
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0010
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0011
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0012
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
+  - from: NON-FR-CORE-0013
+    relation: refines
+    to: BUS-OBJ-0001
+    provenance: asserted
   - from: NON-FR-DOCS-0001
     relation: refines
     to: BUS-OBJ-0001
@@ -144,6 +252,10 @@ edges:
     relation: implements
     to: REQ-TRACE-0002
     provenance: asserted
+  - from: extensions/openup/scripts/python/validate_trace.py
+    relation: implements
+    to: REQ-TRACE-0004
+    provenance: asserted
 
   # Two modules, one obligation. derivers.py holds the rules and derive_edges.py is the
   # command that writes and compares the store; neither is useful without the other, and
@@ -170,6 +282,59 @@ edges:
   - from: extensions/openup/scripts/python/evaluate_gate.py
     relation: implements
     to: REQ-GATE-0001
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0006
+    provenance: asserted
+
+  # Two modules, one obligation, as REQ-GATE-0005 has two. validate_evidence.py reads a record,
+  # checks its schema and its commit. evaluate_gate.py is what makes a record that fails either
+  # check fail the condition that reads it, and is what lets a missing git end the run.
+  - from: extensions/openup/scripts/python/validate_evidence.py
+    relation: implements
+    to: REQ-GATE-0007
+    provenance: asserted
+  - from: extensions/openup/scripts/python/validate_evidence.py
+    relation: implements
+    to: REQ-GATE-0008
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0007
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0008
+    provenance: asserted
+
+  # Two modules, one obligation, as REQ-TRACE-0003 has two. validate_workflows.py reads the
+  # workflows and the overlays and judges them. evaluate_gate.py is what turns that judgement
+  # into a failed condition on every gate.
+  - from: extensions/openup/scripts/python/validate_workflows.py
+    relation: implements
+    to: REQ-GATE-0005
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluate_gate.py
+    relation: implements
+    to: REQ-GATE-0005
+    provenance: asserted
+
+  # record_override.py is the one module that implements the override requirements. The step in
+  # each workflow that calls it is what makes REQ-GATE-0004 hold, and a workflow is outside the
+  # perimeter, so the requirement is implemented here and verified by UNIT-GATE-0001, which
+  # reads the four workflow files.
+  - from: extensions/openup/scripts/python/record_override.py
+    relation: implements
+    to: REQ-GATE-0002
+    provenance: asserted
+  - from: extensions/openup/scripts/python/record_override.py
+    relation: implements
+    to: REQ-GATE-0003
+    provenance: asserted
+  - from: extensions/openup/scripts/python/record_override.py
+    relation: implements
+    to: REQ-GATE-0004
     provenance: asserted
 
   - from: extensions/openup/scripts/python/audit.py
@@ -221,6 +386,84 @@ edges:
   - from: extensions/openup/scripts/python/openup_model.py
     relation: implements
     to: NON-FR-CORE-0002
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0003
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0004
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0005
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0006
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0007
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0008
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0009
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0010
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0012
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0013
+    provenance: asserted
+
+  # bootstrap.py holds the two pieces that must work without PyYAML, and the modules below are
+  # the ones that call it. The writes are spread over five modules, so each one that writes has
+  # its own edge to NON-FR-CORE-0011. The flag is added in two parsers, openup_model.py for
+  # seventeen commands and init_openup.py for the one that runs bare, so those two carry
+  # NON-FR-CORE-0012.
+  - from: extensions/openup/scripts/python/bootstrap.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/bootstrap.py
+    relation: implements
+    to: NON-FR-CORE-0012
+    provenance: asserted
+  - from: extensions/openup/scripts/python/derive_edges.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/render_views.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/approve_edge.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/init_openup.py
+    relation: implements
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/init_openup.py
+    relation: implements
+    to: NON-FR-CORE-0012
     provenance: asserted
 
   # The only obligation implemented by work rather than by code. There is no module that
@@ -312,8 +555,10 @@ edges:
     to: REQ-INIT-0001
     provenance: asserted
 
-  # NON-FR-DOCS-0001 has no verifier and no edge here says otherwise. TRC-006 reports 17 of
-  # 18, and the missing one is the requirement that the documentation matches the code.
+  - from: UNIT-DOC-0002
+    relation: verifies
+    to: NON-FR-DOCS-0001
+    provenance: asserted
 
   # -- risk -----------------------------------------------------------------------------
 
@@ -378,8 +623,8 @@ edges:
   #
   # Three edges for one decision. The `implements` edge is the one that makes the licence an
   # obligation rather than a file, and the `verifies` edge is the one that stops it being an
-  # obligation nobody checks — which is the shape NON-FR-DOCS-0001 is still missing, and the
-  # difference between the two is visible in TRC-006 rather than in anyone's assurance.
+  # obligation nobody checks. TRC-006 shows the difference between the two, and not anyone's
+  # assurance.
 
   - from: WBS-1.1.2.7
     relation: implements
@@ -388,4 +633,304 @@ edges:
   - from: UNIT-LIC-0001
     relation: verifies
     to: NON-FR-DIST-0001
+    provenance: asserted
+
+  # -- the exit-code contract, under ITER-C-04 ---------------------------------------------
+  #
+  # UNIT-CORE-0001 already verifies NON-FR-CORE-0002 for a store that will not load. These
+  # three verify it for every command and every input, and verify NON-FR-CORE-0003 beside it.
+  # The implementing edges, openup_model.py -> NON-FR-CORE-0002 and -0003, are above: the guard
+  # lives in that module, so no new implementing edge is needed.
+
+  - from: UNIT-CORE-0002
+    relation: verifies
+    to: NON-FR-CORE-0002
+    provenance: asserted
+  - from: UNIT-CORE-0003
+    relation: verifies
+    to: NON-FR-CORE-0002
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: NON-FR-CORE-0002
+    provenance: asserted
+  - from: UNIT-CORE-0002
+    relation: verifies
+    to: NON-FR-CORE-0003
+    provenance: asserted
+  - from: UNIT-CORE-0003
+    relation: verifies
+    to: NON-FR-CORE-0003
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: NON-FR-CORE-0003
+    provenance: asserted
+
+  # -- the override record, under ITER-C-04 -----------------------------------------------
+  #
+  # UNIT-GATE-0001 tests the command and reads the four workflow files. INTG-CORE-0001 takes
+  # the override branch under the engine, which is the only place REQ-GATE-0004 is observable.
+
+  - from: UNIT-GATE-0001
+    relation: verifies
+    to: REQ-GATE-0002
+    provenance: asserted
+  - from: UNIT-GATE-0001
+    relation: verifies
+    to: REQ-GATE-0003
+    provenance: asserted
+  - from: UNIT-GATE-0001
+    relation: verifies
+    to: REQ-GATE-0004
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0002
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0003
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0004
+    provenance: asserted
+
+  # -- the enforcement check on workflows, under ITER-C-04 --------------------------------
+  #
+  # UNIT-GATE-0002 judges tampered workflows and overlays in the files. INTG-CORE-0001 adds the
+  # overlay with Spec Kit's own command, and runs the workflow it changed.
+
+  - from: UNIT-GATE-0002
+    relation: verifies
+    to: REQ-GATE-0005
+    provenance: asserted
+  - from: INTG-CORE-0001
+    relation: verifies
+    to: REQ-GATE-0005
+    provenance: asserted
+
+  # -- the empty gate and the local config layer, under ITER-C-04 -------------------------
+  #
+  # One test file for each requirement, and each is named after the module it exercises so
+  # that the `tests` edge is derived rather than written here. evaluate_gate.py holds the check
+  # for the empty gate. openup_model.py is where the local layer used to be read.
+
+  - from: UNIT-GATE-0003
+    relation: verifies
+    to: REQ-GATE-0006
+    provenance: asserted
+  - from: UNIT-CORE-0004
+    relation: verifies
+    to: NON-FR-CORE-0004
+    provenance: asserted
+
+  # -- evidence bound to a commit, and the verdict envelope, under ITER-C-04 ---------------
+  #
+  # UNIT-GATE-0004 covers the two evidence requirements, and UNIT-CORE-0005 covers the five
+  # envelope statements. The first is named after validate_evidence.py, so its `tests` edge is
+  # derived. The second is named after the behaviour, because the code it covers is in
+  # openup_model.py and a `test_openup_model.py` already exists for another requirement.
+
+  - from: UNIT-GATE-0004
+    relation: verifies
+    to: REQ-GATE-0007
+    provenance: asserted
+  - from: UNIT-GATE-0004
+    relation: verifies
+    to: REQ-GATE-0008
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0005
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0006
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0007
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0008
+    provenance: asserted
+  - from: UNIT-CORE-0005
+    relation: verifies
+    to: NON-FR-CORE-0009
+    provenance: asserted
+
+  # -- the configuration schema and the registry check, under ITER-C-04 -------------------
+  #
+  # UNIT-CORE-0006 is named after the behaviour: no module is called `config_schema`, so the
+  # `tests` edge is not derived. UNIT-TRACE-0001 is named after validate_trace.py, so its edge
+  # is. The code for the first is in openup_model.py and for the second in validate_trace.py.
+
+  - from: UNIT-CORE-0006
+    relation: verifies
+    to: NON-FR-CORE-0010
+    provenance: asserted
+  - from: UNIT-TRACE-0001
+    relation: verifies
+    to: REQ-TRACE-0004
+    provenance: asserted
+
+  # -- whole writes and the version flag, under ITER-C-04 -------------------------------------
+  #
+  # UNIT-CORE-0007 is named after bootstrap.py, so its `tests` edge is derived, and it verifies
+  # both requirements because the helper holds both. UNIT-CORE-0008 runs each command that
+  # writes, and UNIT-CORE-0009 runs each command with the flag.
+
+  - from: UNIT-CORE-0007
+    relation: verifies
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: UNIT-CORE-0007
+    relation: verifies
+    to: NON-FR-CORE-0012
+    provenance: asserted
+  - from: UNIT-CORE-0008
+    relation: verifies
+    to: NON-FR-CORE-0011
+    provenance: asserted
+  - from: UNIT-CORE-0009
+    relation: verifies
+    to: NON-FR-CORE-0012
+    provenance: asserted
+
+  # -- one graph per gate, under ITER-C-04 ----------------------------------------------------
+  #
+  # PR-06 of the plan, the part that NON-FR-CORE-0001 already governs. The modules that now read
+  # the caller's graph already implement that requirement through openup_model.py.
+
+  - from: UNIT-CORE-0010
+    relation: verifies
+    to: NON-FR-CORE-0001
+    provenance: asserted
+
+  # -- the perimeter from git, under ITER-C-05 ------------------------------------------------
+  #
+  # PR-06 of the plan, step 1. The listing reads the git index, so NON-FR-CORE-0004 is verified
+  # again by the same tests.
+
+  - from: UNIT-CORE-0011
+    relation: verifies
+    to: NON-FR-CORE-0013
+    provenance: asserted
+  - from: UNIT-CORE-0011
+    relation: verifies
+    to: NON-FR-CORE-0004
+    provenance: asserted
+
+  # -- the evaluator surface, under ITER-C-05 -------------------------------------------------
+  #
+  # The list is a data file outside the perimeter, so the node that wrote it implements the
+  # requirement, as WBS-1.1.2.6 does for the manual.
+  - from: WBS-1.1.5.2
+    relation: implements
+    to: REQ-GATE-0009
+    provenance: asserted
+  - from: UNIT-GATE-0005
+    relation: verifies
+    to: REQ-GATE-0009
+    provenance: asserted
+
+  # -- evaluating a change outside the author's reach, under ITER-C-05 -------------------------
+  - from: extensions/openup/scripts/python/evaluator_surface.py
+    relation: implements
+    to: REQ-GATE-0009
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluator_surface.py
+    relation: implements
+    to: REQ-GATE-0010
+    provenance: asserted
+  - from: extensions/openup/scripts/python/evaluation_tree.py
+    relation: implements
+    to: REQ-GATE-0011
+    provenance: asserted
+  - from: extensions/openup/scripts/python/openup_model.py
+    relation: implements
+    to: NON-FR-CORE-0014
+    provenance: asserted
+  - from: WBS-1.1.5.3
+    relation: implements
+    to: NON-FR-CI-0001
+    provenance: asserted
+  - from: WBS-1.1.5.3
+    relation: implements
+    to: NON-FR-CI-0002
+    provenance: asserted
+  - from: WBS-1.1.5.4
+    relation: implements
+    to: REQ-APV-0001
+    provenance: asserted
+  - from: WBS-1.1.5.6
+    relation: implements
+    to: NON-FR-DOCS-0001
+    provenance: asserted
+  - from: WBS-1.1.5.7
+    relation: implements
+    to: NON-FR-DIST-0002
+    provenance: asserted
+  - from: WBS-1.1.5.7
+    relation: implements
+    to: REQ-GATE-0005
+    provenance: asserted
+  - from: WBS-1.1.5.8
+    relation: implements
+    to: NON-FR-CI-0003
+    provenance: asserted
+  - from: WBS-1.1.5.5
+    relation: implements
+    to: REQ-GATE-0012
+    provenance: asserted
+  - from: WBS-1.1.5.5
+    relation: implements
+    to: REQ-APV-0002
+    provenance: asserted
+  - from: extensions/openup/scripts/python/validate_change.py
+    relation: implements
+    to: REQ-GATE-0012
+    provenance: asserted
+  - from: extensions/openup/scripts/python/validate_change.py
+    relation: implements
+    to: REQ-APV-0002
+    provenance: asserted
+  - from: UNIT-GATE-0007
+    relation: verifies
+    to: REQ-GATE-0012
+    provenance: asserted
+  - from: UNIT-GATE-0007
+    relation: verifies
+    to: REQ-APV-0002
+    provenance: asserted
+  - from: UNIT-GATE-0005
+    relation: verifies
+    to: REQ-GATE-0010
+    provenance: asserted
+  - from: UNIT-GATE-0006
+    relation: verifies
+    to: REQ-GATE-0011
+    provenance: asserted
+  - from: UNIT-CORE-0012
+    relation: verifies
+    to: NON-FR-CORE-0014
+    provenance: asserted
+  - from: UNIT-CI-0001
+    relation: verifies
+    to: NON-FR-CI-0001
+    provenance: asserted
+  - from: UNIT-CI-0001
+    relation: verifies
+    to: NON-FR-CI-0002
+    provenance: asserted
+  - from: UNIT-CI-0001
+    relation: verifies
+    to: NON-FR-CI-0003
+    provenance: asserted
+  - from: UNIT-DIST-0001
+    relation: verifies
+    to: NON-FR-DIST-0002
     provenance: asserted

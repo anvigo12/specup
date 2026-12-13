@@ -406,6 +406,23 @@ def test_a_baselined_requirement_can_actually_be_approved(project):
     assert verdict.metrics["approved_stale"] == 0
 
 
+def test_an_approval_of_other_content_does_not_reach_a_baselined_requirement(project):
+    """TRC-009 read only the label, so an approval with any hash met the minimum for every text."""
+    project.artifact("REQ-AUTH-0014")(lambda a: a.update(
+        status="BASELINED",
+        approvals=[{"by": "product-owner", "at": "2026-09-10T09:00:00Z"}],
+    ))
+    for triple in project.asserted_edges_touching("REQ-AUTH-0014"):
+        project.approve(*triple, by="product-owner")
+    project.artifact("AC-AUTH-0014-0003")(lambda a: a.update(title="Any certificate is accepted"))
+
+    verdict = project.run("validate_trace")
+
+    assert_fails(verdict, "TRC-009")
+    [line] = next(c.evidence for c in verdict.checks if c.id == "TRC-009")
+    assert "AC-AUTH-0014-0003" in line and "'approved' for other content" in line
+
+
 def test_an_unknown_key_in_a_store_is_rejected(project):
     """additionalProperties: false could never fire while TRC-000 validated a dict the loader
     built by hand — a stray key had nowhere to survive. This is the typo it now catches."""
@@ -439,6 +456,22 @@ def test_advancing_the_lifecycle_does_not_void_an_approval(project):
         approvals=[{"by": "product-owner", "at": "2026-09-10T09:00:00Z"}],
     ))
     assert project.run("validate_trace").metrics["approved_stale"] == 0
+
+
+def test_the_evidence_of_a_finished_node_does_not_void_its_approvals(project):
+    """DOD-001 needs evidence on a done node, so the last step of a task voided what it worked under."""
+    project.artifact("REQ-AUTH-0014")(lambda a: a.update(
+        status="BASELINED",
+        approvals=[{"by": "product-owner", "at": "2026-09-10T09:00:00Z"}],
+    ))
+    project.node("WBS-1.2.3.4.1.1.1")(lambda n: n.update(status="in-progress", evidence=[]))
+    for triple in project.asserted_edges_touching("REQ-AUTH-0014"):
+        project.approve(*triple, by="product-owner")
+    project.node("WBS-1.2.3.4.1.1.1")(lambda n: n.update(status="done", evidence=["EVID-0001"]))
+    assert project.run("validate_trace").status == "PASS"
+
+    project.node("WBS-1.2.3.4.1.1.1")(lambda n: n.update(title="Other work"))
+    assert_fails(project.run("validate_trace"), "TRC-009")
 
 
 def test_a_relabelled_edge_does_not_count_as_verifiable(project):
@@ -783,10 +816,14 @@ def test_an_e2e_test_verifies_a_requirement_like_any_other_test(project):
 
     A grammar entry nothing admits at either end is a name, not a type — the state
     ID-GRAMMAR.md calls "reserved but unmodelled" and warns against reading as support.
+
+    The entry carries an approval because `IMPLEMENTED` requires one. It was registered without
+    one until ART-000 began to read the registry, and the assertion is unchanged.
     """
     project.artifacts(lambda d: d["artifacts"].append({
         "id": "E2E-AUTH-0031", "type": "e2e-test", "title": "Enrolment journey, end to end",
         "status": "IMPLEMENTED", "owner": "qa-team",
+        "approvals": [{"by": "qa-lead", "at": "2026-09-10T09:00:00Z"}],
     }))
     project.add_edge(**{"from": "E2E-AUTH-0031", "relation": "verifies",
                         "to": "REQ-AUTH-0014", "provenance": "asserted"})

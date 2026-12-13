@@ -59,6 +59,7 @@ gates:
       - initial_risks_registered
       - wbs_levels_1_to_3_valid
       - requirements_have_owners
+      - enforcement_intact
 
   GATE-LIFECYCLE_ARCHITECTURE:
     phase: ELABORATION
@@ -70,6 +71,7 @@ gates:
       - security_review_complete
       - wbs_valid
       - human_approvals_witnessed
+      - enforcement_intact
 
   GATE-INITIAL_OPERATIONAL_CAPABILITY:
     phase: CONSTRUCTION
@@ -81,6 +83,7 @@ gates:
       - definition_of_done_met
       - no_open_critical_risks
       - no_orphans
+      - enforcement_intact
 
   GATE-PRODUCT_RELEASE:
     phase: TRANSITION
@@ -91,9 +94,9 @@ gates:
       - traceability_final
       - security_validation_passed
       - human_approvals_witnessed
+      - enforcement_intact
 
 audit:
-  report_provenance_mix: true
   fail_on:
     - broken_references
     - orphan_requirements

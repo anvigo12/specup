@@ -13,7 +13,7 @@ anchor: `approval.commit` pointing at a signed commit, verified against git.
 
 An approval therefore has a provenance level, exactly as a traceability edge does:
 
-    witnessed   the commit resolves AND its signature verifies against the project's
+    witnessed   the commit resolves AND its SSH signature verifies against the project's
                 allowed signers
     claimed     a name and a date, and nothing tying them to a person
 
@@ -22,25 +22,50 @@ and NOT the operator's global git config. That matters: a trust root a reviewer 
 the diff is one the agent could have written. Signature verification runs with
 `-c gpg.ssh.allowedSignersFile=<that file>` so the answer depends only on what is committed.
 
+Only SSH signatures count. git checks an OpenPGP or X.509 signature against the keyring of the
+machine that runs the check, not against this file, so any key on that machine could approve.
+This module reads the signature from the commit, refuses every other format by name, and calls
+`ssh-keygen` by its absolute path, so that a `gpg.ssh.program` in `.git/config` cannot answer.
+The trust level and the revocation file that `.git/config` can set are set here too, and git
+runs in UTC, because git gives ssh-keygen the commit time in the local time of the machine.
+
+The trust root is read once, before this check's first git call, and ssh-keygen gets a copy
+that holds only the key lines that passed the line check. A line that fails the check is a
+finding and verifies nothing: a key type that some OpenSSH versions do not read, a time limit
+without `Z`, a character that is not printable ASCII (a line that a person reads as a comment
+can be a key to ssh-keygen), and a line that ssh-keygen could read in another way than this
+module. git does not fetch a missing object during the check (`GIT_NO_LAZY_FETCH`), because a
+fetch runs a program that `.git/config` names.
+
+Does NOT compare the person that a key is listed for with the committer or with the approver's
+name: git finds the person from the key. APV-003 compares names only.
+
     validate_approvals.py --json
 
 Exit 0 if every approval in scope holds, 1 if one does not, 2 if the graph will not load or
-git is needed and unavailable — a missing git binary is a setup fault, not a governance
+git or ssh-keygen is needed and unavailable — a missing git binary is a setup fault, not a governance
 failure, and collapsing the two would report a broken environment as a broken project.
 """
 
 from __future__ import annotations
 
+import base64
+import os
+import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any, Iterable
 
+from bootstrap import atomic_write_text
 from openup_model import (
-    GraphError,
+    GitUnavailable,
     Verdict,
     base_parser,
-    load_graph,
+    git,
+    resolve_graph,
     record,
     record_warning,
     run,
@@ -50,6 +75,48 @@ from openup_model import (
 # fact about an organisation, and no validator can recompute it.
 APPROVAL_MATRIX = ".specify/governance/approval-matrix.md"
 DEFAULT_ALLOWED_SIGNERS = ".specify/governance/allowed-signers"
+
+# The key types that every OpenSSH in use reads the same way: the plain key types that
+# `ssh -Q key-plain` lists on OpenSSH 10.2p1. DSA is gone from OpenSSH 10, so a DSA line could
+# verify on one machine and not on another.
+ACCEPTED_KEY_TYPES = (
+    "ssh-ed25519", "sk-ssh-ed25519@openssh.com",
+    "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+    "sk-ecdsa-sha2-nistp256@openssh.com", "ssh-rsa",
+)
+
+# One key line of the trust root: `<principals> [<options>] <keytype> <key> [<comment>]`.
+# Stricter than ssh-keygen on purpose. Each option value is in double quotes, with no backslash
+# and no quote in it, and a quoted principal ends at white space. ssh-keygen reads a backslash
+# and a quote that touches the next word in its own way, so a line that uses them could show a
+# reader one key type and time limit and show ssh-keygen another.
+_VALUE = r'"[^"\\]*"'
+_OPTION = rf"(?:cert-authority|namespaces={_VALUE}|valid-(?:after|before)={_VALUE})"
+_KEY_LINE = re.compile(
+    rf'[ \t]*(?P<principals>"[^"\\]+"|[^\s"\\]+)[ \t]+'
+    rf"(?:(?P<options>{_OPTION}(?:,{_OPTION})*)[ \t]+)?"
+    rf"(?P<type>[A-Za-z0-9@.-]+)[ \t]+(?P<key>[A-Za-z0-9+/]+={{0,2}})(?:[ \t]+.*)?",
+    re.IGNORECASE)
+_TIME_LIMIT = re.compile(r'(valid-(?:after|before))="([^"]*)"', re.IGNORECASE)
+# A time that ssh-keygen reads as UTC. It reads a final Z, z or UTC as UTC (measured on OpenSSH
+# 10.2p1); its manual names Z only.
+_UTC_TIME = re.compile(r"\d{8}(?:\d{4}(?:\d{2})?)?(?:Z|UTC)", re.IGNORECASE)
+
+# The environment of every git call for an approval. No lazy fetch: in a partial clone, a missing
+# object makes git fetch it, and the fetch runs a program that `.git/config` names, which could
+# change the trust root during the check. UTC: git gives ssh-keygen the commit time in local
+# time, so a time limit read near a clock change would depend on the machine.
+_GIT_ENV = {"GIT_NO_LAZY_FETCH": "1", "TZ": "UTC"}
+
+# How git names the format of a signature: by its first line (gpg-interface.c). The header that
+# holds it depends on the object format of the repository.
+SIGNATURE_FORMATS = (
+    (b"-----BEGIN SSH SIGNATURE-----", "SSH"),
+    (b"-----BEGIN PGP SIGNATURE-----", "OpenPGP"),
+    (b"-----BEGIN PGP MESSAGE-----", "OpenPGP"),
+    (b"-----BEGIN SIGNED MESSAGE-----", "X.509"),
+)
+SIGNATURE_HEADER = {"sha1": b"gpgsig ", "sha256": b"gpgsig-sha256 "}
 
 # Governance states at or beyond which an approval must be witnessed. Ordered, so a config
 # value names a floor rather than a set.
@@ -68,25 +135,104 @@ _NOT_A_NAME = re.compile(
 )
 
 
-class GitUnavailable(GraphError):
-    """git is needed to verify an approval and is not usable here.
+def _git(root, *args: str, text: bool = True) -> subprocess.CompletedProcess:
+    """Run git for an approval that declares a commit. A missing git is `GitUnavailable`, exit 2.
 
-    A GraphError subclass on purpose: `run()` turns it into exit 2. A project whose approvals
-    declare commits, evaluated where git cannot answer, has produced no verdict — and saying
-    so is different from saying the approvals are bad.
+    A project whose approvals declare commits, evaluated where git cannot answer, has produced
+    no verdict, and saying so is different from saying the approvals are bad.
     """
+    return git(root, *args, needed_for="an approval declares a commit", text=text, env=_GIT_ENV)
 
 
-def _git(root, *args: str) -> subprocess.CompletedProcess:
+def _blob_type(key: str) -> str | None:
+    """The key type that a base64 key holds in its first field, or None when it holds none."""
     try:
-        return subprocess.run(
-            ["git", "-C", str(root), *args],
-            capture_output=True, text=True, timeout=30,
-        )
-    except FileNotFoundError as exc:
-        raise GitUnavailable("git is not on PATH, and an approval declares a commit") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise GitUnavailable(f"git did not answer within 30s: {' '.join(args)}") from exc
+        blob = base64.b64decode(key, validate=True)
+    except ValueError:  # binascii.Error is a ValueError
+        return None
+    size = int.from_bytes(blob[:4], "big") if len(blob) >= 4 else -1
+    name = blob[4:4 + size]
+    return name.decode("ascii", "replace") if size >= 0 and len(name) == size else None
+
+
+def signer_lines(data: bytes, where: str) -> tuple[list[str], list[str]]:
+    """The key lines of the trust root that pass the check, and a finding for each that fails.
+
+    The file is git's `gpg.ssh.allowedSignersFile`. Lines are split and comments are found the
+    way ssh-keygen finds them: a line ends at a newline only, and a comment line starts with `#`
+    after spaces, tabs and carriage returns. Each other line that is not blank is a key line to
+    ssh-keygen, so it is checked here, and only a line that passes goes into the copy that
+    ssh-keygen reads.
+    """
+    accepted: list[str] = []
+    findings: list[str] = []
+    for number, raw in enumerate(data.split(b"\n"), start=1):
+        line = raw[:-1] if raw.endswith(b"\r") else raw
+        bare = line.lstrip(b" \t\r")
+        if not bare or bare.startswith(b"#"):
+            continue
+        place = f"{where}:{number}"
+        if any(byte != 0x09 and not 0x20 <= byte <= 0x7E for byte in line):
+            findings.append(f"{place}: the line holds a character that is not printable ASCII, so "
+                            f"a person and ssh-keygen can read it differently")
+            continue
+        match = _KEY_LINE.fullmatch(line.decode("ascii"))
+        if match is None:
+            findings.append(f"{place}: the line is not <principals> [<options>] <keytype> <key>, "
+                            f"with each option value in double quotes, so ssh-keygen can read it "
+                            f"in another way or skip it")
+            continue
+        problems = []
+        if match["type"] not in ACCEPTED_KEY_TYPES:
+            problems.append(f"the key type {match['type']} is not accepted; use one of "
+                            f"{', '.join(ACCEPTED_KEY_TYPES)}")
+        elif _blob_type(match["key"]) != match["type"]:
+            problems.append(f"the key is not a {match['type']} key, so ssh-keygen skips the line")
+        for name, value in _TIME_LIMIT.findall(match["options"] or ""):
+            if not _UTC_TIME.fullmatch(value):
+                problems.append(f'{name.lower()}="{value}" is not YYYYMMDD[HHMM[SS]] followed by '
+                                f"Z; ssh-keygen reads a time without Z in the time zone of the "
+                                f"machine")
+        findings.extend(f"{place}: {problem}" for problem in problems)
+        if not problems:
+            accepted.append(match.group(0).strip())
+    return accepted, findings
+
+
+def signature_format(root, sha: str) -> str:
+    """The format of the commit's signature as git reads it: SSH, OpenPGP, X.509, unknown, or
+    none. The header and the first line are compared byte for byte, as git compares them.
+    """
+    found = _git(root, "rev-parse", "--show-object-format")
+    header = SIGNATURE_HEADER.get((found.stdout or "").strip(), SIGNATURE_HEADER["sha1"])
+    commit = _git(root, "cat-file", "commit", sha, text=False)
+    for line in commit.stdout.split(b"\n"):
+        if not line:
+            break  # the end of the headers
+        if line.startswith(header):
+            value = line[len(header):]
+            return next((name for start, name in SIGNATURE_FORMATS if value.startswith(start)),
+                        "unknown")
+    return "none"
+
+
+def _ssh_keygen(root) -> str:
+    """The ssh-keygen that PATH names, from the absolute PATH entries outside the repository.
+
+    An empty or a relative entry names the working directory, which can be the repository under
+    check, and an entry inside the repository, such as an activated `.venv/bin`, holds files
+    that the repository supplies. Either could hold a file named ssh-keygen.
+    Does NOT protect the lookup of git itself, which uses the whole of PATH.
+    """
+    inside = pathlib.Path(root).resolve()
+    entries = [entry for entry in os.environ.get("PATH", os.defpath).split(os.pathsep)
+               if os.path.isabs(entry)
+               and inside not in (path := pathlib.Path(entry).resolve(), *path.parents)]
+    found = shutil.which("ssh-keygen", path=os.pathsep.join(entries))
+    if found is None:
+        raise GitUnavailable("ssh-keygen is not in an absolute PATH entry outside the repository, "
+                             "and an approval declares an SSH-signed commit to verify")
+    return found
 
 
 def _cells(line: str) -> list[str] | None:
@@ -217,6 +363,49 @@ def approvals_in_scope(graph) -> list[dict[str, Any]]:
     return found
 
 
+def _verify(root, entries, resolved, accepted: list[str]) -> tuple[list[str], dict[str, bool]]:
+    """Verify each resolved commit against the accepted key lines: (findings, verified by sha).
+
+    ssh-keygen reads a private copy that holds only the accepted lines, so a line that failed the
+    check can witness nothing. The settings that `.git/config` could use to change the answer
+    are given here: the program, the trust level and the revocation file.
+    """
+    findings: list[str] = []
+    verified: dict[str, bool] = {}
+    with tempfile.TemporaryDirectory() as private:
+        copy = pathlib.Path(private) / "allowed-signers"
+        atomic_write_text(copy, "".join(f"{line}\n" for line in accepted))
+        for entry in entries:
+            sha = entry["approval"]["commit"]
+            if not resolved.get(sha):
+                continue  # APV-001 already reported it; one defect, one finding.
+            kind = signature_format(root, sha)
+            if kind != "SSH":
+                findings.append(
+                    f"{entry['subject']}: commit {sha} "
+                    + ("is not signed" if kind == "none"
+                       else f"is signed in the {kind} format, and only SSH signatures count, "
+                            f"because git checks the others against the machine's keyring")
+                )
+                continue
+            result = _git(
+                root,
+                "-c", f"gpg.ssh.allowedSignersFile={copy}",
+                "-c", f"gpg.ssh.program={_ssh_keygen(root)}",
+                "-c", "gpg.minTrustLevel=fully",
+                "-c", f"gpg.ssh.revocationFile={os.devnull}",
+                "verify-commit", "--raw", sha,
+            )
+            verified[sha] = result.returncode == 0
+            if not verified[sha]:
+                detail = (result.stderr or "").strip().splitlines()
+                findings.append(
+                    f"{entry['subject']}: commit {sha} has no signature this project trusts"
+                    + (f" — {detail[-1]}" if detail else "")
+                )
+    return findings, verified
+
+
 def _at_or_above(state: str, floor: str) -> bool:
     """True when `state` is at or beyond `floor` in the governance state machine."""
     if floor not in STATE_ORDER:
@@ -227,7 +416,7 @@ def _at_or_above(state: str, floor: str) -> bool:
 
 
 def validate(args: Any) -> Verdict:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-approvals")
     root = graph.root
 
@@ -259,6 +448,11 @@ def validate(args: Any) -> Verdict:
 
     declared_commits = [entry for entry in scope if entry["approval"].get("commit")]
 
+    # The trust root is read here, once, before this check's first git call. Nothing that runs
+    # during the check can then change the file that is checked or the file that ssh-keygen reads.
+    signers = root / signers_path
+    trust_root = signers.read_bytes() if signers.is_file() else None
+
     # APV-001 — a declared commit resolves to a real commit in this repository.
     resolved: dict[str, bool] = {}
     unresolvable: list[str] = []
@@ -282,40 +476,29 @@ def validate(args: Any) -> Verdict:
         f"every declared approval commit resolves ({len(declared_commits)} checked)",
     )
 
-    # APV-002 — that commit carries a signature that verifies against the project's signers.
+    # APV-002 — that commit carries an SSH signature that verifies against the project's signers.
     #
     # `-c gpg.ssh.allowedSignersFile` is what makes the trust root the committed file rather
     # than whatever the operator happens to have configured. Without it the same repository
-    # would verify differently on two machines, and the check would be about the machine.
-    signers = root / signers_path
-    unwitnessed: list[str] = []
-    witnessed = 0
-    if declared_commits and not signers.is_file():
+    # would verify differently on two machines, and the check would be about the machine. For
+    # the same reason, no other signature format is given to git, and `_verify` sets what
+    # `.git/config` could set. The file that git reads is a private copy of the accepted lines.
+    accepted, unwitnessed = (signer_lines(trust_root, signers_path) if trust_root is not None
+                             else ([], []))
+    verified: dict[str, bool] = {}
+    if declared_commits and trust_root is None:
         unwitnessed.append(
             f"{signers_path} does not exist, so no signature can be verified — this file is "
             f"the project's trust root and belongs in version control"
         )
     elif declared_commits:
-        for entry in declared_commits:
-            sha = entry["approval"]["commit"]
-            if not resolved.get(sha):
-                continue  # APV-001 already reported it; one defect, one finding.
-            result = _git(
-                root,
-                "-c", f"gpg.ssh.allowedSignersFile={signers}",
-                "verify-commit", "--raw", sha,
-            )
-            if result.returncode == 0:
-                witnessed += 1
-            else:
-                detail = (result.stderr or "").strip().splitlines()
-                unwitnessed.append(
-                    f"{entry['subject']}: commit {sha} has no signature this project trusts"
-                    + (f" — {detail[-1]}" if detail else "")
-                )
+        failures, verified = _verify(root, declared_commits, resolved, accepted)
+        unwitnessed.extend(failures)
+    witnessed = sum(1 for entry in declared_commits if verified.get(entry["approval"]["commit"]))
     record(
         verdict, "APV-002", unwitnessed,
-        f"{witnessed} approval(s) are witnessed by a verified signature",
+        f"{witnessed} approval(s) are witnessed by a verified signature, against "
+        f"{len(accepted)} key line(s) in {signers_path}",
     )
 
     # APV-003 — the name on an approval is one the matrix records.
@@ -346,7 +529,9 @@ def validate(args: Any) -> Verdict:
     )
 
     # The ratchet. Unlike APV-004 this one fails, and only for the states the project has
-    # decided must be witnessed.
+    # decided must be witnessed. Witnessed means that APV-002 verified the signature: a commit
+    # that only resolves is still a claim.
+    # A floor that is not a state would check no approval and pass, so it fails here.
     must_witness = [
         entry for entry in scope
         if witness_floor and _at_or_above(entry["state"], witness_floor)
@@ -355,8 +540,11 @@ def validate(args: Any) -> Verdict:
         f"{entry['subject']} is {entry['state']}, at or above the '{witness_floor}' floor, and "
         f"its approval is claimed rather than witnessed"
         for entry in must_witness
-        if not (entry["approval"].get("commit") and resolved.get(entry["approval"]["commit"]))
-    ]
+        if not (entry["approval"].get("commit") and verified.get(entry["approval"]["commit"]))
+    ] + ([
+        f"approvals.require_witness_at_or_above is '{witness_floor}', which is not one of "
+        f"{', '.join(STATE_ORDER)}, so no approval would be checked"
+    ] if witness_floor and witness_floor not in STATE_ORDER else [])
     record(
         verdict, "APV-005", unwitnessed_at_floor,
         f"every approval at or above '{witness_floor}' is witnessed "

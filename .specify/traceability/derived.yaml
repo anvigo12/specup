@@ -1,18 +1,68 @@
 # GENERATED — do not edit. Regenerate with:
-#   python derive_edges.py --write
+#   sh .specify/extensions/openup/run.sh derive_edges.py --write
 #
 # Every edge here was recomputed from the filesystem by the rule named in `derived_by`.
 # validate_trace.py TRC-010 re-runs those rules and fails any edge they do not reproduce,
 # so hand-editing this file does not make a claim true — it only makes the graph fail.
 
 schema_version: "1.0"
-generated_at: "2026-09-18T06:01:05Z"
+generated_at: "2026-12-13T07:25:59Z"
 
 edges:
   # test-file-naming-convention
+  - from: UNIT-CORE-0004
+    relation: tests
+    to: extensions/openup/scripts/python/openup_model.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-CORE-0007
+    relation: tests
+    to: extensions/openup/scripts/python/bootstrap.py
+    provenance: derived
+    derived_by: test-file-naming-convention
   - from: UNIT-DRV-0001
     relation: tests
     to: extensions/openup/scripts/python/derivers.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0001
+    relation: tests
+    to: extensions/openup/scripts/python/record_override.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0002
+    relation: tests
+    to: extensions/openup/scripts/python/validate_workflows.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0003
+    relation: tests
+    to: extensions/openup/scripts/python/evaluate_gate.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0004
+    relation: tests
+    to: extensions/openup/scripts/python/validate_evidence.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0005
+    relation: tests
+    to: extensions/openup/scripts/python/evaluator_surface.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0006
+    relation: tests
+    to: extensions/openup/scripts/python/evaluation_tree.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-GATE-0007
+    relation: tests
+    to: extensions/openup/scripts/python/validate_change.py
+    provenance: derived
+    derived_by: test-file-naming-convention
+  - from: UNIT-TRACE-0001
+    relation: tests
+    to: extensions/openup/scripts/python/validate_trace.py
     provenance: derived
     derived_by: test-file-naming-convention
   # wbs-iteration-field
@@ -74,5 +124,90 @@ edges:
   - from: WBS-1.1.3.1
     relation: belongs-to
     to: ITER-C-03
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.1
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.2
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.3
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.4
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.5
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.6
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.4.7
+    relation: belongs-to
+    to: ITER-C-04
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.1
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.2
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.3
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.4
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.5
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.6
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.7
+    relation: belongs-to
+    to: ITER-C-05
+    provenance: derived
+    derived_by: wbs-iteration-field
+  - from: WBS-1.1.5.8
+    relation: belongs-to
+    to: ITER-C-05
     provenance: derived
     derived_by: wbs-iteration-field

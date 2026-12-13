@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["PyYAML>=6.0"]
+# ///
 """Install the SpecUP bundle into a Spec Kit project from *this working tree*.
 
 WHICH INSTALLER TO USE
@@ -6,7 +10,7 @@ WHICH INSTALLER TO USE
 This one installs the working tree. `specify bundle install specup` installs a
 release. They are not alternatives -- they answer different questions:
 
-    this script              the code in front of you, unreleased, offline
+    this script              the code in front of you, unreleased, without GitHub
     specify bundle install   a published version, digest-verified, networked
 
 Use the published route for real projects. Use this one when you are developing
@@ -233,12 +237,9 @@ def main() -> int:
             "and `specify workflow remove openup-<phase>`."
         )
 
-    say("\nOne step remains, and the validators do not work without it:")
-    say(f"  python3 -m pip install -r {project}/.specify/extensions/openup/requirements.txt")
-    say(
-        "\nWithout those packages every validator exits 2, so a workflow halts on its\n"
-        "setup-fault branch rather than passing a gate it could not evaluate."
-    )
+    say("\nThe validators need uv on the PATH, and nothing else. Check it in the project:")
+    say("  sh .specify/extensions/openup/run.sh audit.py")
+    say("Exit 1 is correct for a new project. Exit 2 means that the audit could not run.")
     return 0
 
 

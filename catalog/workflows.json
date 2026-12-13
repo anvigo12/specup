@@ -4,61 +4,61 @@
   "workflows": {
     "openup-inception": {
       "id": "openup-inception",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "OpenUP Inception",
       "description": "Establish intent, ownership, scope and initial risk, then hold the Lifecycle Objectives milestone against evidence.",
       "author": "Aniket Gore",
       "license": "BUSL-1.1",
       "repository": "https://github.com/anvigo12/specup",
-      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.2/openup-inception-0.1.2.zip",
-      "sha256": "1ca894dd31c069daefa19f868b35988b87adb38c8970d33be0f71e80707de65e",
+      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/openup-inception-0.1.3.zip",
+      "sha256": "dec62305ad00e8063b5d46f8261a6b7f06365659a2b301bdc1dadc7fb3200800",
       "requires": {
-        "speckit_version": ">=1.0.0,<2.0.0"
+        "speckit_version": ">=1.0.6,<2.0.0"
       },
       "verified": false
     },
     "openup-elaboration": {
       "id": "openup-elaboration",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "OpenUP Elaboration",
       "description": "Establish an executable architecture and retire the highest-exposure risks, then hold the Lifecycle Architecture milestone against evidence.",
       "author": "Aniket Gore",
       "license": "BUSL-1.1",
       "repository": "https://github.com/anvigo12/specup",
-      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.2/openup-elaboration-0.1.2.zip",
-      "sha256": "59d51ee47f61eb0e510dc9338fc79f858fd5c73f2cc8ade9abbb0643cd88472f",
+      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/openup-elaboration-0.1.3.zip",
+      "sha256": "642ecb50591d5d794d17960de2996eff967514a2bb60d18794d0a65ddcc541e7",
       "requires": {
-        "speckit_version": ">=1.0.0,<2.0.0"
+        "speckit_version": ">=1.0.6,<2.0.0"
       },
       "verified": false
     },
     "openup-construction": {
       "id": "openup-construction",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "OpenUP Construction Iteration",
       "description": "Run one Construction iteration: select ready work risk-first, implement it task by task, verify, re-trace, then hold the iteration gate.",
       "author": "Aniket Gore",
       "license": "BUSL-1.1",
       "repository": "https://github.com/anvigo12/specup",
-      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.2/openup-construction-0.1.2.zip",
-      "sha256": "f3677e94a40870b0d8a6d3982c2a7b5772af25759cb47e4c75976bdb4e33ec50",
+      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/openup-construction-0.1.3.zip",
+      "sha256": "a217328526c7a24c2d536914640f60f5ae87e1bc5f135a268a0f6faac3bd46a3",
       "requires": {
-        "speckit_version": ">=1.0.0,<2.0.0"
+        "speckit_version": ">=1.0.6,<2.0.0"
       },
       "verified": false
     },
     "openup-transition": {
       "id": "openup-transition",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "name": "OpenUP Transition",
       "description": "Validate deployment, operations, security and acceptance, then hold the Product Release milestone against evidence.",
       "author": "Aniket Gore",
       "license": "BUSL-1.1",
       "repository": "https://github.com/anvigo12/specup",
-      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.2/openup-transition-0.1.2.zip",
-      "sha256": "3cdaaac6b5a234ac7b5722c0e13614743356f5a5e9781d76f2802b5f78d55c6c",
+      "url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/openup-transition-0.1.3.zip",
+      "sha256": "6c2d00034280cad5a2cfdeca75ca594d5377626e953de72cc98d80b95703d3de",
       "requires": {
-        "speckit_version": ">=1.0.0,<2.0.0"
+        "speckit_version": ">=1.0.6,<2.0.0"
       },
       "verified": false
     }

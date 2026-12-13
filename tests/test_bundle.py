@@ -16,6 +16,7 @@ still validates, still builds, still installs, and documents a combination nobod
 
 from __future__ import annotations
 
+import importlib.util
 import pathlib
 import re
 
@@ -43,16 +44,20 @@ KIND_LAYOUT = {
 
 # The version this bundle was actually exercised against. requires.speckit_version
 # must admit it, or the bundle refuses to install on the only setup known to work.
-VERIFIED_SPECKIT_VERSION = "1.0.6"
+VERIFIED_SPECKIT_VERSION = "1.0.6"  # the floor of the range. CI also runs the highest.
 
-try:
-    from specify_cli.bundler.models.manifest import BundleManifest
-    from specify_cli.bundler.services.validator import validate_manifest
-    from specify_cli.bundler.lib.versioning import satisfies
-
-    ENGINE_AVAILABLE = True
-except ImportError:
-    ENGINE_AVAILABLE = False
+# Spec Kit moved its bundle package, so there are two places to import it from. Only a Spec Kit that
+# is not installed skips the engine tests. One with a third layout is an error here, and not a skip.
+ENGINE_AVAILABLE = importlib.util.find_spec("specify_cli") is not None
+if ENGINE_AVAILABLE:
+    try:
+        from specify_cli.bundles.manifest import BundleManifest
+        from specify_cli.bundles.validator import validate_manifest
+        from specify_cli.bundles.versioning import satisfies
+    except ImportError:
+        from specify_cli.bundler.models.manifest import BundleManifest
+        from specify_cli.bundler.services.validator import validate_manifest
+        from specify_cli.bundler.lib.versioning import satisfies
 
 
 @pytest.fixture(scope="module")

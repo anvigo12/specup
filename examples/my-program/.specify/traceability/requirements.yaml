@@ -47,8 +47,8 @@ artifacts:
     # a clause inside REQ-GREET-0001, because a risk, a spike and an ADR all need to point
     # at it, and a clause inside another requirement has no id to point at.
     #
-    # `cites:` is a convention rather than a field — nothing reads it, and this registry is
-    # never schema-validated. It is here because a reviewer checking where 500 came from
+    # `cites:` is a convention rather than a field — nothing reads it, and the artifact schema
+    # accepts it as an extra key. It is here because a reviewer checking where 500 came from
     # should not have to ask.
     cites:
       - document: "My Program capacity study"

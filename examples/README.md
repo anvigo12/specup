@@ -23,16 +23,16 @@ is made, the plan exists, the risks are sized, and nothing is built.
 ```bash
 # From the repository root.
 
-# Passes 5/5. Exit 0.
-python3 extensions/openup/scripts/python/evaluate_gate.py \
+# Passes 6/6. Exit 0.
+sh extensions/openup/run.sh evaluate_gate.py \
     --gate GATE-LIFECYCLE_OBJECTIVES --root examples/my-program
 
-# Fails 5 of 7. Exit 1.
-python3 extensions/openup/scripts/python/evaluate_gate.py \
+# Fails 5 of 8. Exit 1.
+sh extensions/openup/run.sh evaluate_gate.py \
     --gate GATE-LIFECYCLE_ARCHITECTURE --root examples/my-program
 
 # The whole picture, including the provenance mix.
-python3 extensions/openup/scripts/python/audit.py --root examples/my-program
+sh extensions/openup/run.sh audit.py --root examples/my-program
 ```
 
 ### The five it fails, and why each one is correct
@@ -43,7 +43,7 @@ python3 extensions/openup/scripts/python/audit.py --root examples/my-program
 | `all_high_risks_have_mitigation` | `RISK-0001` has mitigation work and no verification reference | add a `verification:` entry naming a test nobody has designed. The gate goes green and the register becomes false |
 | `requirements_traceable` | nothing `implements` either requirement | assert an `implements` edge from the task that writes the vision. It resolves, it type-checks, forward coverage reads 100%, and **no check in this repository can detect that it is false** |
 | `critical_contracts_defined` | no `CONTRACT-*` registered | register one pointing at an empty file. The condition checks the `source` exists; it never opens it |
-| `security_review_complete` | `.specify/evidence/` is empty | write `security-review.json` containing `"status": "passed"`. Nothing knows whether a review happened |
+| `security_review_complete` | `.specify/evidence/` is empty | write `security-review.json` with the evidence envelope, naming the commit at `HEAD`, and `"status": "passed"`. It takes a little longer than it did. Nothing knows whether a review happened |
 
 Every repair in the right-hand column takes under a minute and every one of them is available
 right now. That is not a gap in the tooling — it is the boundary of what any filesystem check
@@ -51,16 +51,18 @@ can establish, and the reason the audit prints the provenance mix beside every c
 and the reason `security-practices.md` exists at all. **A gate stops an accident. It does not
 stop a decision to lie.**
 
-### The two it passes
+### The three it passes
 
-`wbs_valid` and `human_approvals_witnessed`. The second one passes because
+`wbs_valid`, `human_approvals_witnessed` and `enforcement_intact`. The second one passes because
 `approval-matrix.md` here is **filled in** — the shipped template leaves the *Who* column
-blank and `APV-000` fails on it. Scaffold a fresh tree and watch:
+blank and `APV-000` fails on it. The third passes because this tree installs no OpenUP
+workflow, so there is no enforcement that could have been lost. Scaffold a fresh tree and
+watch the second:
 
 ```bash
 mkdir -p /tmp/fresh   # --root must already exist
-python3 extensions/openup/scripts/python/init_openup.py --root /tmp/fresh --program "Fresh"
-python3 extensions/openup/scripts/python/validate_approvals.py --root /tmp/fresh
+sh extensions/openup/run.sh init_openup.py --root /tmp/fresh --program "Fresh"
+sh extensions/openup/run.sh validate_approvals.py --root /tmp/fresh
 ```
 
 ## Using these

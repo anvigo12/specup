@@ -41,5 +41,5 @@ Record architecture decisions so they are reachable from the requirements they a
 ## Validation
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate GATE-LIFECYCLE_ARCHITECTURE --json
+sh .specify/extensions/openup/run.sh evaluate_gate.py --gate GATE-LIFECYCLE_ARCHITECTURE --json
 ```

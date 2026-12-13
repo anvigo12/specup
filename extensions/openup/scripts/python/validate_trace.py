@@ -19,7 +19,7 @@ from typing import Any
 
 import derivers
 from openup_model import (
-    ACYCLIC, SKIP, Verdict, approval_hash, base_parser, load_graph, record, run,
+    ACYCLIC, SKIP, Verdict, approval_hash, base_parser, resolve_graph, record, run,
     schema_errors,
 )
 
@@ -54,7 +54,7 @@ SIGNATURES: dict[str, tuple[set[str] | None, set[str] | None]] = {
 
 
 def validate(args: Any) -> Verdict:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-trace")
     grammar = graph.grammar
     thresholds = config["traceability"]["coverage_thresholds"]
@@ -79,6 +79,19 @@ def validate(args: Any) -> Verdict:
         schema_failures += [f"{rel}: {err}" for err in schema_errors(doc, "traceability.schema.json")]
     record(verdict, "TRC-000", schema_failures,
             f"all {len(graph.raw_stores)} traceability store(s) conform to traceability.schema.json")
+
+    # ART-000 — every artifact entry conforms to artifact.schema.json (REQ-TRACE-0004).
+    #
+    # The registry was never schema-checked. `additionalProperties` is true on an artifact, so a
+    # note or a `cites` list is fine. What fails is an entry with no title, a type that is not in
+    # the closed set, a status that is not a governance state, or an id no pattern admits.
+    # Reported for every entry at once, as TRC-000 does for every store.
+    registry_failures: list[str] = []
+    for artifact_id, artifact in sorted(graph.artifacts.items()):
+        registry_failures += [f"{artifact_id}: {err}"
+                              for err in schema_errors(artifact, "artifact.schema.json")]
+    record(verdict, "ART-000", registry_failures,
+           f"all {len(graph.artifacts)} artifact entries conform to artifact.schema.json")
 
     # TRC-001 — duplicate triples across merged stores
     if graph.duplicate_edges:
@@ -189,14 +202,18 @@ def validate(args: Any) -> Verdict:
         if art.get("status") in {"BASELINED", "IMPLEMENTED", "VERIFIED", "ACCEPTED"}
         and grammar.is_requirement(aid)
     }
-    weak = [
-        f"{edge}: touches baselined {edge.to_id if edge.to_id in baselined else edge.from_id} "
-        f"with provenance '{edge.provenance}' (minimum '{minimum}')"
-        for edge in graph.edges
-        if (edge.from_id in baselined or edge.to_id in baselined)
-        and edge.provenance != "derived"
-        and rank[edge.provenance] < rank[minimum]
-    ]
+    weak = []
+    for edge in graph.edges:
+        if edge.provenance == "derived" or not {edge.from_id, edge.to_id} & baselined:
+            continue
+        # An approval of other content is the claim of one person (ID-GRAMMAR.md s3, rule 2).
+        void = (edge.provenance == "approved"
+                and edge.approved_endpoints_hash != approval_hash(graph, edge))
+        if rank["asserted" if void else edge.provenance] < rank[minimum]:
+            weak.append(
+                f"{edge}: touches baselined {edge.to_id if edge.to_id in baselined else edge.from_id} "
+                f"with provenance '{edge.provenance}'{' for other content' if void else ''} "
+                f"(minimum '{minimum}')")
     record(verdict, "TRC-009", weak, f"edges on baselined artifacts meet provenance '{minimum}'")
 
     # TRC-010 / TRC-011 / TRC-012 — is 'derived' true, or only claimed?

@@ -31,31 +31,52 @@ task            # list everything
 
 | Task | What it runs |
 |---|---|
-| `task test` | `python3 -m pytest tests/ -q` — 399 passed, 8 skipped |
-| `task test:engine` | the same suite under `.venv`, with spec-kit importable — 407 passed |
+| `task test` | the suite under `.venv-core`, with no spec-kit; the engine tests are skipped |
+| `task test:engine` | the same suite under `.venv`, with spec-kit importable; nothing is skipped |
 | `task test:both` | both, in order |
 
-The two suites are not redundant, and `test:both` is the one to run before pushing. Eight
-tests exercise Spec Kit's real engine and validators; without spec-kit installed they
-**skip rather than fake**, because a green test that never ran the engine is worse than an
-honest skip. Running only `task test` therefore proves less than it appears to, and running
-only `task test:engine` never checks that the skip guards work. The pair is the check.
+The two suites are not redundant, and `test:both` is the one to run before pushing. The engine
+tests exercise Spec Kit's real engine, its validators and the gate scenarios; without spec-kit
+installed they **skip rather than fake**, because a green test that never ran the engine is
+worse than an honest skip. Running only `task test` therefore proves less than it appears to,
+and running only `task test:engine` never checks that the skip guards work. The pair is the
+check.
 
-`task venv` builds the engine environment (spec-kit 1.0.6, pytest, and the validator
-dependencies). Every task that needs it depends on it, so you rarely call it directly. It is
-idempotent — a `status:` guard skips the rebuild when `.venv/bin/python` already exists. To
-force a rebuild:
+Neither suite runs in the system interpreter. A current distribution refuses `pip install`
+into it ([PEP 668](https://peps.python.org/pep-0668/)), and a result that depends on what the
+host happens to have installed proves less than it appears to. Both suites run in uv virtual
+environments, and Hypothesis is a required dependency of both. It is not optional: a property
+test that skipped when Hypothesis was missing would look like a property that held.
+
+`task venv` builds the engine environment, `.venv` (spec-kit 1.0.6, pytest, Hypothesis, and the
+validator dependencies). `task venv:core` builds `.venv-core`, which has the same packages and no
+spec-kit. Every task that needs one depends on it, so you rarely call either directly. Each is
+idempotent: a `status:` guard skips the rebuild when the environment exists **and** can import
+what the suite needs, so an environment built before a dependency was added is replaced and not
+trusted. To force a rebuild:
 
 ```bash
 task venv --force
+task venv:core --force
 ```
+
+`task lock` locks the packages of the validators again, after an edit of
+`extensions/openup/pyproject.toml`. It writes `extensions/openup/uv.lock`, which a project gets, and
+`.github/requirements-governance.lock`, which CI uses. `task lock -- --upgrade` takes newer packages.
+
+CI runs the suite with `--strict-skips`. A test that skips there fails the run, unless it needs
+Spec Kit and the job has none.
+
+The release tooling (`tools/build_archives.py`, `tools/build_catalog.py`) runs in `.venv` too.
+`task install` is the exception, on purpose: it installs into somebody else's project with the
+`specify` on your `PATH`, which is the one that project uses.
 
 ### The bundle
 
 | Task | What it runs |
 |---|---|
 | `task bundle:validate` | `specify bundle validate --path bundles/specup --offline` |
-| `task bundle:build` | `specify bundle build` → `dist/specup-0.1.1.zip` |
+| `task bundle:build` | `specify bundle build` → `dist/specup-<version>.zip` |
 
 `bundle:validate` uses Spec Kit's own validator rather than ours, so it catches manifest rules
 we have not transcribed into `tests/test_bundle.py`. Offline, the reference checks downgrade
@@ -106,11 +127,11 @@ downloaded bytes against it; without reproducibility you cannot distinguish a re
 tampered artifact. Confirm it any time:
 
 ```bash
-cp dist/SHA256SUMS /tmp/s1 && task release:archives && diff /tmp/s1 dist/SHA256SUMS
+cp dist/SHA256SUMS /tmp/s1 && task --force release:archives && diff /tmp/s1 dist/SHA256SUMS
 ```
 
-The task declares `sources:` and `generates:`, so re-running it with nothing changed is a
-no-op.
+The task declares `sources:` and `generates:`, so without `--force` it does nothing when nothing
+changed, and the comparison proves nothing.
 
 From here, follow [the publishing runbook](../runbooks/publishing-to-spec-kit.md).
 
@@ -119,7 +140,7 @@ From here, follow [the publishing runbook](../runbooks/publishing-to-spec-kit.md
 | Task | Effect |
 |---|---|
 | `task clean` | removes `dist/`, `.pytest_cache`, `__pycache__` |
-| `task clean:all` | the above plus `.venv` |
+| `task clean:all` | the above plus `.venv` and `.venv-core` |
 
 `dist/` and `.venv/` are gitignored.
 
@@ -150,6 +171,9 @@ a clean, reviewable-looking way to turn a failing gate green. That is precisely 
 and unlike editing a validator, the bypass would be indistinguishable from ordinary project
 maintenance.
 
+The installed workflows are project files too, and an overlay can change one. That is why every
+gate runs `enforcement_intact`: see [the operating manual](../guide/using-specup.md#the-workflow-layer-cannot-protect-itself).
+
 Two supporting reasons:
 
 - **It would break a property the README states plainly:** the path an agent runs and the path
@@ -178,9 +202,8 @@ Two supporting reasons:
 
 ### One thing not verified
 
-The README lists `python3` in shell steps as a portability limitation (Windows hosts normally
-have `python`). Taskfile's embedded `mvdan/sh` interpreter is the documented fix for that class
-of problem, but it has not been tested here and it trades a portability problem for a
-distribution one — every Windows user would then need `task` as well. A `python3` shim, or
-resolving the interpreter in the workflow, is the cheaper fix and stays inside the boundary
-above.
+The README lists the POSIX `sh` in shell steps as a limitation on Windows. Taskfile's embedded
+`mvdan/sh` interpreter is the documented fix for that class of problem, but it has not been tested
+here and it trades a portability problem for a distribution one — every Windows user would then need
+`task` as well. The `sh` of WSL or of Git for Windows is the cheaper fix and stays inside the
+boundary above.

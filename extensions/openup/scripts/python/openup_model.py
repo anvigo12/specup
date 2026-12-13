@@ -8,31 +8,109 @@ single source of truth (specup.md s4: the filesystem is the authority).
 Every validator built on this module obeys the same CLI contract:
 
     stdout   a JSON verdict (with --json) or a human-readable report
+    --out    the same verdict, written to a file, whatever the exit code is
     exit 0   PASS
     exit 1   FAIL - a governance invariant was violated
-    exit 2   ERROR - the graph could not be loaded or parsed
+    exit 2   ERROR - the run could not be evaluated
 
 The dual contract is what lets one script serve both an AI agent (which reads the
 JSON) and a workflow ``shell`` step (which branches on the exit code).
+
+A run that ends with exit 2 replaces the `--out` file with an ERROR record, so a file read
+after the run never describes an earlier run (NON-FR-CORE-0003).
+
+Every verdict carries an envelope that says which commit, which configuration and which version
+of SpecUP produced it, and when (NON-FR-CORE-0005 to NON-FR-CORE-0009). Two records are written
+before a project root or a YAML reader exists, and they carry none.
+
+Every command accepts `--version`, which prints the SpecUP version and exits 0
+(NON-FR-CORE-0012). Every file a command writes is written whole or not at all
+(NON-FR-CORE-0011). `bootstrap` does both, because neither may need PyYAML.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import datetime
 import fnmatch
+import functools
 import glob
 import hashlib
 import json
+import os
 import pathlib
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator, NoReturn
+
+from bootstrap import add_version_argument, atomic_write_text, specup_version, version_line
+
+# --------------------------------------------------------------------------
+# Reporting that needs nothing but the standard library
+# --------------------------------------------------------------------------
+#
+# These sit above the PyYAML import on purpose. A missing PyYAML is the commonest reason a run
+# cannot be evaluated, and it ends the run at import time, before anything below this block
+# exists. A run that ends that way must still replace the file named by `--out`.
+
+
+def write_out(path: str | None, payload: dict[str, Any]) -> None:
+    """Persist a verdict to disk as durable evidence.
+
+    A workflow cannot capture stdout with `tee` without destroying the exit code the
+    pipeline depends on, so writing the file is the validator's job, not the shell's.
+    The file is written whole or not at all (NON-FR-CORE-0011): an interrupt leaves the file
+    that was there before, and never half of the new one.
+    """
+    if not path:
+        return
+    atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
+
+
+def write_error_record(path: str | None, payload: dict[str, Any]) -> None:
+    """Replace the `--out` file with an ERROR record. Report a failed write, and never raise.
+
+    Implements NON-FR-CORE-0003. A reporter that can crash would turn the one path that must
+    exit 2 into an uncaught exception, which exits 1. Does NOT retry or choose another path:
+    when the file cannot be written, the operator is told on stderr and the exit code stands.
+    """
+    try:
+        write_out(path, payload)
+    except OSError as exc:
+        print(f"ERROR: could not write the verdict to --out: {exc}", file=sys.stderr)
+
+
+def _out_argument(argv: list[str]) -> str | None:
+    """Find the `--out` value in an argument list, without argparse.
+
+    Used when argparse itself has failed, so its own result is not there to read. Matches
+    `--out PATH` and `--out=PATH` only, and returns None for anything else.
+    """
+    for index, item in enumerate(argv):
+        if item == "--out" and index + 1 < len(argv):
+            return argv[index + 1]
+        if item.startswith("--out="):
+            return item[len("--out="):]
+    return None
+
 
 try:
     import yaml
-except ImportError:  # pragma: no cover
-    print("ERROR: PyYAML is required (pip install pyyaml)", file=sys.stderr)
+except ImportError:
+    # `--version` is answered even here: a person with a broken install asks which version it
+    # is, and a command that cannot say has not met NON-FR-CORE-0012.
+    if "--version" in sys.argv[1:]:
+        print(version_line(pathlib.Path(sys.argv[0]).name or "openup"))
+        raise SystemExit(0)
+    _MISSING = "PyYAML is required. Start this script with run.sh, which gives it the packages"
+    print(f"ERROR: {_MISSING}", file=sys.stderr)
+    write_error_record(_out_argument(sys.argv[1:]), {
+        "validator": pathlib.Path(sys.argv[0]).name or "openup", "status": "ERROR",
+        "error": _MISSING,
+    })
     raise SystemExit(2)
 
 SCHEMA_DIR = pathlib.Path(__file__).resolve().parent.parent.parent / "schemas"
@@ -152,50 +230,131 @@ def record_warning(verdict: Verdict, check_id: str, problems: list[str], ok_mess
         verdict.ok(check_id, ok_message)
 
 
-def write_out(path: str | None, payload: dict[str, Any]) -> None:
-    """Persist a verdict to disk as durable evidence.
+def emit(verdict: Verdict, as_json: bool, out: str | None = None, root: str | None = None) -> int:
+    """Print a verdict in the requested form and return the process exit code.
 
-    A workflow cannot capture stdout with `tee` without destroying the exit code the
-    pipeline depends on, so writing the file is the validator's job, not the shell's.
+    With a `root`, the JSON verdict carries the envelope of that project. The text report does
+    not: it is for a person at a terminal, and the file named by `--out` is the evidence.
     """
-    if not path:
-        return
-    target = pathlib.Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(payload, indent=2) + "\n")
-
-
-def emit(verdict: Verdict, as_json: bool, out: str | None = None) -> int:
-    """Print a verdict in the requested form and return the process exit code."""
     payload = verdict.to_dict()
+    if root is not None:
+        payload.update(envelope(root))
     write_out(out, payload)
     print(json.dumps(payload, indent=2) if as_json else verdict.render())
     return verdict.exit_code
 
 
+class _Parser(argparse.ArgumentParser):
+    """An argument parser that records its own failure in the `--out` file before it exits.
+
+    argparse ends a run it cannot parse with exit 2, which is a run that could not be
+    evaluated, so the rule that covers every other exit 2 covers this one (NON-FR-CORE-0003).
+    Does NOT change what argparse prints or the exit code.
+    """
+
+    def error(self, message: str) -> NoReturn:
+        write_error_record(_out_argument(sys.argv[1:]), {
+            "validator": self.prog, "status": "ERROR", "error": message,
+        })
+        super().error(message)
+
+
 def base_parser(description: str) -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=description)
+    """The parser every validator starts from: `--root`, `--json`, `--out` and `--version`."""
+    parser = _Parser(description=description)
     parser.add_argument("--root", default=".", help="project root (default: cwd)")
     parser.add_argument("--json", action="store_true", help="emit a JSON verdict on stdout")
     parser.add_argument("--out", default=None, metavar="PATH",
                         help="also write the JSON verdict here, as durable evidence")
+    add_version_argument(parser)
     return parser
 
 
-def run(main_fn, parser: argparse.ArgumentParser) -> int:
-    """Wrap a validator main so load failures become exit 2, not a misleading FAIL."""
-    args = parser.parse_args()
+def _fail_to_evaluate(args: Any, validator: str, message: str, *, internal: bool,
+                      where: str | None, stdout_on_error: str | None) -> int:
+    """Report that a run could not be evaluated, and return exit code 2.
+
+    The ERROR record goes to `--out` first, so the file a workflow step reads afterwards
+    describes THIS run and not an earlier one (NON-FR-CORE-0003).
+    """
+    payload: dict[str, Any] = {"validator": validator, "status": "ERROR", "error": message}
+    if getattr(args, "root", None) is not None:
+        payload.update(envelope(args.root))
+    if internal:
+        payload["internal"] = True
+        if where:
+            payload["where"] = where
+    write_error_record(getattr(args, "out", None), payload)
+    if stdout_on_error is not None:
+        print(stdout_on_error)
+        print(f"ERROR: {message}", file=sys.stderr)
+    elif getattr(args, "json", False):
+        print(json.dumps(payload, indent=2))
+    else:
+        print(f"ERROR: {message}", file=sys.stderr)
+    return 2
+
+
+def guarded(work: Callable[[], int], args: Any, validator: str, *,
+            stdout_on_error: str | None = None) -> int:
+    """Run `work` and return its exit code. Turn every failure to evaluate into exit code 2.
+
+    Implements NON-FR-CORE-0002 and NON-FR-CORE-0003. Exit 1 means a governance FAIL and
+    nothing else, so this function never lets a crash leave the process as an uncaught
+    exception, which Python reports as exit 1. A `GraphError` is a deliberate refusal and keeps
+    its own message. Any other exception is a defect or an input nobody anticipated, and is
+    reported as `internal: true`, with the exception type and the one line that raised it.
+    Every one of them ends by replacing the `--out` file with an ERROR record.
+
+    Does NOT print a traceback: a stack trace in a verdict that is committed as evidence leaks
+    local paths and says nothing a person can act on. Does NOT catch `SystemExit` or
+    `KeyboardInterrupt`, so an argument error and an interrupt keep their normal meaning.
+
+    `stdout_on_error` replaces the JSON on stdout for a caller whose stdout must stay
+    parseable as something else, such as the bare array `select_work.py --ids-only` prints.
+    """
     try:
-        verdict = main_fn(args)
+        return work()
     except GraphError as exc:
-        payload = {"validator": parser.prog, "status": "ERROR", "error": str(exc)}
-        write_out(getattr(args, "out", None), payload)
-        if args.json:
-            print(json.dumps(payload, indent=2))
-        else:
-            print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
-    return emit(verdict, args.json, getattr(args, "out", None))
+        return _fail_to_evaluate(args, validator, str(exc), internal=False, where=None,
+                                 stdout_on_error=stdout_on_error)
+    # openup: escape — exit 1 must mean a governance FAIL (NON-FR-CORE-0002). An uncaught
+    # exception exits 1, so the catch is as wide as the contract; the exception type and the
+    # raising line reach the verdict, and nothing is discarded.
+    except Exception as exc:
+        raised = exc.__traceback__
+        while raised is not None and raised.tb_next is not None:
+            raised = raised.tb_next
+        where = (f"{pathlib.Path(raised.tb_frame.f_code.co_filename).name}:{raised.tb_lineno}"
+                 if raised is not None else None)
+        return _fail_to_evaluate(args, validator, f"{type(exc).__name__}: {exc}", internal=True,
+                                 where=where, stdout_on_error=stdout_on_error)
+
+
+def run(main_fn, parser: argparse.ArgumentParser) -> int:
+    """Run a validator main so any failure to evaluate becomes exit 2, never a misleading FAIL."""
+    args = parser.parse_args()
+    return guarded(
+        lambda: emit(main_fn(args), args.json, getattr(args, "out", None),
+                     getattr(args, "root", None)),
+        args, parser.prog)
+
+
+def write_then_report(write: Callable[[Any], int], report: Callable[[Any], Verdict],
+                      parser: argparse.ArgumentParser) -> int:
+    """Write the files, then give a verdict on them when `--json` or `--out` asks for one.
+
+    What `write` prints goes to stderr with `--json`, so stdout holds the verdict and nothing else.
+    With neither flag the exit code is the write's, and nothing is judged.
+    """
+    args = parser.parse_args()
+
+    def work() -> int:
+        with contextlib.redirect_stdout(sys.stderr if args.json else sys.stdout):
+            return write(args)
+
+    code = guarded(work, args, parser.prog)
+    return code if code or not (args.json or args.out) else run(report, parser)
 
 
 # --------------------------------------------------------------------------
@@ -332,19 +491,207 @@ def _deep_merge(base: dict, overlay: dict) -> dict:
     return out
 
 
+def config_file(root: pathlib.Path) -> pathlib.Path | None:
+    """The one configuration file a project is read with, or None when it has none.
+
+    The project copy under `.specify/extensions/openup/` wins over the product copy under
+    `extensions/openup/`. Does NOT look for any other file. `load_config` and the envelope of
+    a verdict both ask here, so the file that decided a verdict is the file the verdict names.
+    """
+    for candidate in (
+        root / ".specify" / "extensions" / "openup" / "openup-config.yml",
+        root / "extensions" / "openup" / "openup-config.yml",
+    ):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _config_schema() -> dict[str, Any]:
+    """The configuration schema, read with the standard library. Raise GraphError if it cannot be."""
+    try:
+        return json.loads((SCHEMA_DIR / "config.schema.json").read_text())
+    except (OSError, ValueError) as exc:
+        raise GraphError(f"cannot read config.schema.json: {exc}") from exc
+
+
+def unknown_keys(document: Any, schema: dict[str, Any],
+                 path: str = "") -> list[tuple[str, list[str]]]:
+    """Every key of `document` that `schema` does not name, with the keys that are allowed there.
+
+    Implements NON-FR-CORE-0010. It reads `properties` and `additionalProperties` of a JSON
+    Schema and nothing else, so it needs no library beyond the standard one. A key is unknown
+    when its mapping forbids extras and does not name it. Does NOT check a value's type, and
+    does NOT descend into a value that is not a mapping: the code that reads the value finds
+    that, and a schema that names only keys is the one the maintainer approved.
+    """
+    if not isinstance(document, dict) or not isinstance(schema, dict):
+        return []
+    named = schema.get("properties", {})
+    extra = schema.get("additionalProperties", True)
+    found: list[tuple[str, list[str]]] = []
+    for key, value in document.items():
+        dotted = f"{path}.{key}" if path else str(key)
+        if key in named:
+            child = named[key]
+        elif isinstance(extra, dict):
+            child = extra
+        elif extra is False:
+            found.append((dotted, sorted(str(name) for name in named)))
+            continue
+        else:
+            continue
+        found += unknown_keys(value, child, dotted)
+    return found
+
+
 def load_config(root: pathlib.Path) -> dict[str, Any]:
-    """Merge defaults < openup-config.yml < openup-config.local.yml."""
-    config = DEFAULT_CONFIG
-    for name in ("openup-config.yml", "openup-config.local.yml"):
-        for candidate in (
-            root / ".specify" / "extensions" / "openup" / name,
-            root / "extensions" / "openup" / name,
-        ):
-            if candidate.is_file():
-                loaded = yaml.safe_load(candidate.read_text()) or {}
-                config = _deep_merge(config, loaded)
-                break
-    return config
+    """Merge the defaults with ONE configuration file. Read no other layer.
+
+    Implements NON-FR-CORE-0004 and NON-FR-CORE-0010. The file is the one `config_file` names. A
+    machine-local file such as `openup-config.local.yml` is not read, whatever it holds. Before
+    this, such a file could replace the conditions of a gate with an empty list, and the gate
+    passed. Nobody reviewed the file, because it was not tracked, and a continuous-integration
+    run never saw it.
+
+    A key that `config.schema.json` does not name ends the run with a GraphError, exit 2, and the
+    id CFG-001. Before this, `high_exposure_treshold: 0.99` was ignored in silence and the
+    threshold stayed at 0.4. Does NOT warn about a stray local file, because nothing reads it,
+    and does NOT check the type of a value.
+    """
+    found = config_file(root)
+    if found is None:
+        return DEFAULT_CONFIG
+    document = load_yaml(found)
+    unknown = unknown_keys(document, _config_schema())
+    if unknown:
+        raise GraphError(f"{found}: CFG-001: " + "; ".join(
+            f"unknown configuration key `{dotted}` (the keys allowed there are: "
+            f"{', '.join(allowed) or 'none'})" for dotted, allowed in unknown))
+    return _deep_merge(DEFAULT_CONFIG, document)
+
+
+# --------------------------------------------------------------------------
+# git, and the envelope every verdict carries
+# --------------------------------------------------------------------------
+
+VERDICT_SCHEMA_VERSION = "1.0"
+
+
+class GitUnavailable(GraphError):
+    """git is needed to answer a question and is not usable here.
+
+    A GraphError subclass on purpose: `guarded()` turns it into exit 2. A run that needs git and
+    cannot have it has produced no verdict, and saying so is different from saying that the
+    project failed. A gate lets this one end the run, where it fails the one condition for any
+    other GraphError.
+    """
+
+
+# Settings that git takes from a file in the user's home with no key naming it, switched off.
+_NO_USER_FILES = ("-c", f"core.excludesFile={os.devnull}", "-c", f"core.attributesFile={os.devnull}")
+
+
+def git_environment() -> dict[str, str]:
+    """The environment for a git call: this one, with no setting of the user or the machine.
+
+    Implements NON-FR-CORE-0014. Every `GIT_*` variable is dropped, because a hook sets `GIT_DIR`
+    and a shell may set settings of its own. The global and the system configuration are switched
+    off. A `safe.directory` that the caller passed in `GIT_CONFIG_KEY_n` is kept, because a
+    container needs it and it changes no answer. Does NOT switch off `.git/config`, and needs git
+    2.32 or later to switch off the global file.
+    """
+    kept = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    kept.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    allowed = [os.environ.get(f"GIT_CONFIG_VALUE_{index}", "")
+               for index in range(int(os.environ.get("GIT_CONFIG_COUNT") or 0))
+               if os.environ.get(f"GIT_CONFIG_KEY_{index}", "").lower() == "safe.directory"]
+    for index, value in enumerate(allowed):
+        kept[f"GIT_CONFIG_KEY_{index}"] = "safe.directory"
+        kept[f"GIT_CONFIG_VALUE_{index}"] = value
+    if allowed:
+        kept["GIT_CONFIG_COUNT"] = str(len(allowed))
+    return kept
+
+
+def git(root: pathlib.Path | str, *args: str, needed_for: str,
+        text: bool = True, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    """Run git in `root`. Raise GitUnavailable when the binary is missing or does not answer.
+
+    `needed_for` ends the message, as in "git is not on PATH, and an approval declares a commit".
+    Replacement refs are not followed: `git replace` is a local ref that changes which object a
+    commit id names, so a stale record read as current and an unsigned commit read as signed.
+    Pass `text=False` to read bytes, which a caller that reads file names must do: text mode
+    rewrites a carriage return in a name. `env` adds variables to `git_environment()`, for one
+    caller that needs more than it does.
+    Does NOT judge the return code: a caller decides what a failing command means, because "this
+    is not a repository" is an answer for one caller and a fault for another.
+    """
+    try:
+        return subprocess.run(["git", "--no-replace-objects", *_NO_USER_FILES, "-C", str(root), *args],
+                              capture_output=True, text=text, timeout=30,
+                              env={**git_environment(), **(env or {})})
+    except FileNotFoundError as exc:
+        raise GitUnavailable(f"git is not on PATH, and {needed_for}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise GitUnavailable(f"git did not answer within 30s: {' '.join(args)}") from exc
+    except OSError as exc:
+        raise GitUnavailable(f"git could not run: {exc}") from exc
+
+
+def git_state(root: pathlib.Path | str) -> tuple[str | None, bool | None]:
+    """The commit at HEAD, and whether `root` holds changes that were not committed.
+
+    Returns (None, None) when git cannot say: no binary, not a repository, or no commit yet.
+    A change counts when it is staged, unstaged or untracked, because an overlay that was never
+    committed changes a run while no tracked file changes. Ignored files do not count.
+    Does NOT raise: a verdict states what it could not learn, and the run goes on.
+    """
+    try:
+        head = git(root, "rev-parse", "HEAD", needed_for="a verdict names a commit")
+        if head.returncode != 0:
+            return None, None
+        status = git(root, "status", "--porcelain", "--", ".", needed_for="a verdict names a commit")
+    except GitUnavailable:
+        return None, None
+    if status.returncode != 0:
+        return None, None
+    return head.stdout.strip(), bool(status.stdout.strip())
+
+
+def envelope(root: pathlib.Path | str) -> dict[str, Any]:
+    """What every verdict states about the run that produced it.
+
+    Implements NON-FR-CORE-0005 to NON-FR-CORE-0009: the commit, whether the working tree held
+    uncommitted changes, the configuration files that were read, one digest of them, the
+    SpecUP version, the schema version of this envelope, and the time of the run. The digest is
+    the SHA-256 of the bytes of those files joined in the order listed, so with one file it is the
+    digest `sha256sum` prints for it. With none, it is the digest of no bytes.
+
+    Does NOT raise, and does NOT run anything but git. A field it cannot learn is `None`.
+    """
+    base = pathlib.Path(root).resolve()
+    commit, dirty = git_state(base)
+    found = config_file(base)
+    files: list[str] = []
+    content = b""
+    digest: str | None = None
+    try:
+        if found is not None:
+            content = found.read_bytes()
+            files = [found.relative_to(base).as_posix()]
+        digest = hashlib.sha256(content).hexdigest()
+    except OSError:
+        digest = None
+    return {
+        "schema_version": VERDICT_SCHEMA_VERSION,
+        "specup_version": specup_version(),
+        "git_commit": commit,
+        "git_dirty": dirty,
+        "config_files": files,
+        "config_sha256": digest,
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
 
 
 # --------------------------------------------------------------------------
@@ -383,11 +730,18 @@ class Edge:
         return f"{self.from_id} --{self.relation}--> {self.to_id}"
 
 
-def _load_yaml(path: pathlib.Path) -> dict[str, Any]:
+def load_yaml(path: pathlib.Path) -> dict[str, Any]:
+    """Read one YAML file as a mapping, or raise a GraphError that names the file.
+
+    Used for every store and for the configuration, so an unreadable file, invalid YAML and a
+    document that is not a mapping all end as exit 2 with the same kind of message.
+    """
     try:
         data = yaml.safe_load(path.read_text())
     except yaml.YAMLError as exc:
         raise GraphError(f"{path}: invalid YAML: {exc}") from exc
+    except (OSError, UnicodeDecodeError) as exc:
+        raise GraphError(f"{path}: cannot read: {exc}") from exc
     if data is None:
         return {}
     if not isinstance(data, dict):
@@ -395,8 +749,44 @@ def _load_yaml(path: pathlib.Path) -> dict[str, Any]:
     return data
 
 
+def _records(document: dict[str, Any], key: str, rel: str, kind: str) -> list[dict[str, Any]]:
+    """Return the list of mappings under `key`, or raise a GraphError that names the offender.
+
+    A missing or empty key is an empty list. Anything else that is not a list of mappings is
+    refused here, with the file, the key and the index, because every loader below calls
+    `.get()` on each entry and a string or a number would crash with no useful message.
+    """
+    items = document.get(key)
+    if items is None:
+        return []
+    if not isinstance(items, list):
+        raise GraphError(
+            f"{rel}: `{key}` must be a list of {kind} mappings, found {type(items).__name__}"
+        )
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise GraphError(
+                f"{rel}: `{key}[{index}]` must be a {kind} mapping, found {type(item).__name__}"
+            )
+    return items
+
+
+def inside(root: pathlib.Path, named: str) -> pathlib.Path:
+    """The path that the configuration names, or a GraphError when it leaves the project.
+
+    A store outside the project is in no commit, so nobody reviews an edit to it. Does NOT follow
+    a symbolic link.
+    """
+    path = pathlib.PurePath(named)
+    if path.is_absolute() or ".." in path.parts:
+        raise GraphError(f"the configuration names {named!r}, which is absolute or holds `..`, so it can be "
+                         f"outside the project")
+    return root / path
+
+
 def expand_paths(root: pathlib.Path, patterns: Iterable[str]) -> Iterator[pathlib.Path]:
     for pattern in patterns:
+        inside(root, pattern)
         if any(ch in pattern for ch in "*?["):
             for match in sorted(glob.glob(str(root / pattern), recursive=True)):
                 path = pathlib.Path(match)
@@ -473,24 +863,24 @@ class Graph:
         store[identifier] = item
 
     def _load_wbs(self) -> None:
-        path = self.root / self.config["wbs"].get("store", ".specify/wbs/wbs.yaml")
+        path = inside(self.root, self.config["wbs"].get("store", ".specify/wbs/wbs.yaml"))
         if not path.is_file():
             return
-        self.wbs_doc = _load_yaml(path)
+        self.wbs_doc = load_yaml(path)
         rel = self._rel(path)
         self.loaded_files.append(rel)
         declared_in: dict[str, str] = {}
-        for node in self.wbs_doc.get("nodes", []) or []:
+        for node in _records(self.wbs_doc, "nodes", rel, "WBS node"):
             self._register(self.wbs, declared_in, node.get("id"), node, "WBS node", rel)
 
     def _load_risks(self) -> None:
-        path = self.root / self.config["risk"].get("store", ".specify/risks/risk-register.yaml")
+        path = inside(self.root, self.config["risk"].get("store", ".specify/risks/risk-register.yaml"))
         if not path.is_file():
             return
         rel = self._rel(path)
         self.loaded_files.append(rel)
         declared_in: dict[str, str] = {}
-        for risk in _load_yaml(path).get("risks", []) or []:
+        for risk in _records(load_yaml(path), "risks", rel, "risk"):
             self._register(self.risks, declared_in, risk.get("id"), risk, "risk", rel)
 
     def _load_artifacts(self) -> None:
@@ -503,8 +893,8 @@ class Graph:
         for path in expand_paths(self.root, self.config["artifacts"]["stores"]):
             rel = self._rel(path)
             self.loaded_files.append(rel)
-            doc = _load_yaml(path)
-            for artifact in doc.get("artifacts", []) or []:
+            doc = load_yaml(path)
+            for artifact in _records(doc, "artifacts", rel, "artifact"):
                 artifact.setdefault("source", rel)
                 self._register(self.artifacts, declared_in, artifact.get("id"), artifact,
                                "artifact", rel)
@@ -514,9 +904,9 @@ class Graph:
         for path in expand_paths(self.root, self.config["traceability"]["stores"]):
             rel = self._rel(path)
             self.loaded_files.append(rel)
-            doc = _load_yaml(path)
+            doc = load_yaml(path)
             self.raw_stores[rel] = doc
-            for raw in doc.get("edges", []) or []:
+            for raw in _records(doc, "edges", rel, "edge"):
                 edge = Edge(
                     from_id=raw.get("from", ""),
                     relation=raw.get("relation", ""),
@@ -603,17 +993,56 @@ class Graph:
         return included and not excluded
 
     def perimeter_files(self) -> list[str]:
-        """Every tracked file inside the traceability perimeter (s54, scoped by config)."""
-        found: list[str] = []
-        for path in self.root.rglob("*"):
-            if not path.is_file():
-                continue
-            rel = self._rel(path).replace("\\", "/")
-            if rel.startswith(".git/"):
-                continue
-            if self.in_perimeter(rel):
-                found.append(rel)
-        return sorted(found)
+        """Every file inside the traceability perimeter (s54, scoped by config).
+
+        When the root is the top of a git repository, git lists the files: those in the index and
+        every other file on disk (NON-FR-CORE-0013). Walking a tree that holds a virtual
+        environment takes several times longer. Otherwise the tree is walked. A submodule or a
+        nested repository is one entry to git, so it is walked too. No ignore rule is applied: an
+        ignore file can be local to one machine, and a local file must not change the perimeter
+        (NON-FR-CORE-0004). Only the config's `exclude` patterns narrow it. Does NOT list anything
+        under a directory named `.git`, because git cannot commit it, and does NOT see a file that
+        appears after the first call: one graph is one snapshot (NON-FR-CORE-0001).
+        """
+        return list(self._perimeter)
+
+    @functools.cached_property
+    def _perimeter(self) -> list[str]:
+        listed = self._git_listing()
+        if listed is None:
+            files = self._walk(self.root)
+        else:
+            files = []
+            for name in listed:
+                path = self.root / name
+                if path.is_dir() and not path.is_symlink():
+                    files.extend(self._walk(path))
+                elif path.is_file():
+                    files.append(name)
+        return sorted({
+            rel for rel in files if ".git" not in rel.split("/") and self.in_perimeter(rel)
+        })
+
+    def _walk(self, base: pathlib.Path) -> list[str]:
+        """Every file under `base`, as a path relative to the root."""
+        return [self._rel(path).replace("\\", "/") for path in base.rglob("*") if path.is_file()]
+
+    def _git_listing(self) -> list[str] | None:
+        """The paths git lists under the root, or None when the tree has to be walked instead."""
+        needed_for = "the perimeter is listed"
+        try:
+            top = git(self.root, "rev-parse", "--show-toplevel", needed_for=needed_for)
+            if top.returncode != 0 or pathlib.Path(top.stdout.strip()).resolve() != self.root:
+                return None
+            # core.ignorecase is a setting of one machine. With it, a new `A.py` beside a
+            # tracked `a.py` is not listed.
+            listing = git(self.root, "-c", "core.ignorecase=false", "ls-files", "-z", "--cached",
+                          "--others", needed_for=needed_for, text=False)
+        except GitUnavailable:
+            return None
+        if listing.returncode != 0:
+            return None
+        return [os.fsdecode(name) for name in listing.stdout.split(b"\0") if name]
 
     def find_cycle(self, relation: str) -> list[str] | None:
         """Return one cycle over `relation`, or None. Iterative, so deep graphs are safe."""
@@ -649,6 +1078,10 @@ class Graph:
 # APPROVED -> BASELINED must not void a signature, but editing the requirement must.
 LIFECYCLE_KEYS = {"status", "approvals", "baseline"}
 
+# DOD-001 needs evidence on a node that is done. If that record voided the approvals of the node,
+# the last step of each task would fail TRC-009, and CHG-003 would refuse the repair beside it.
+NODE_LIFECYCLE_KEYS = LIFECYCLE_KEYS | {"evidence"}
+
 
 def endpoint_fingerprint(graph: "Graph", identifier: str) -> str:
     """Canonical text for one endpoint of an approved edge.
@@ -660,10 +1093,14 @@ def endpoint_fingerprint(graph: "Graph", identifier: str) -> str:
     tests and TRC-010 derivation are for. (ID-GRAMMAR.md s3 states this externally, because
     the two behaviours are indistinguishable from outside.)
     """
-    for store in (graph.artifacts, graph.wbs, graph.risks):
+    # The registry comes last. It takes an entry with any id, and one with the id of a risk would
+    # otherwise stand in front of the risk, so an edit to the risk would void no approval.
+    for store in (graph.wbs, graph.risks, graph.artifacts):
         if identifier in store:
-            body = {k: v for k, v in store[identifier].items() if k not in LIFECYCLE_KEYS}
-            return json.dumps(body, sort_keys=True, separators=(",", ":"))
+            lifecycle = NODE_LIFECYCLE_KEYS if store is graph.wbs else LIFECYCLE_KEYS
+            body = {k: v for k, v in store[identifier].items() if k not in lifecycle}
+            # An unquoted date in YAML is a date, which JSON cannot hold.
+            return json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
     return identifier
 
 
@@ -681,12 +1118,16 @@ def approval_hash(graph: "Graph", edge: Edge) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SCHEMA_DIR) -> list[str]:
-    """Validate an instance against one of the SpecUP schemas.
+# A validator is built once per (directory, schema, definition) and reused. Building one reads
+# every schema in the directory and builds a registry, and the artifact check asks for one
+# validator once per artifact.
+_VALIDATORS: dict[tuple[str, str, str | None], Any] = {}
 
-    Cross-file ``$ref``s are resolved by registering every schema in the directory under
-    both its ``$id`` and its bare filename, which is the form the relative refs use.
-    """
+
+def _schema_validator(schema_name: str, schema_dir: pathlib.Path, definition: str | None) -> Any:
+    key = (str(schema_dir), schema_name, definition)
+    if key in _VALIDATORS:
+        return _VALIDATORS[key]
     try:
         from jsonschema import Draft202012Validator
         from referencing import Registry, Resource
@@ -702,7 +1143,22 @@ def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SC
 
     registry = Registry().with_resources(resources.items())
     schema = json.loads((schema_dir / schema_name).read_text())
-    validator = Draft202012Validator(schema, registry=registry)
+    if definition is not None:
+        schema = {"$ref": f"{schema['$id']}#/$defs/{definition}"}
+    _VALIDATORS[key] = Draft202012Validator(schema, registry=registry)
+    return _VALIDATORS[key]
+
+
+def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SCHEMA_DIR,
+                  definition: str | None = None) -> list[str]:
+    """Validate an instance against one of the SpecUP schemas.
+
+    Cross-file ``$ref``s are resolved by registering every schema in the directory under
+    both its ``$id`` and its bare filename, which is the form the relative refs use. With a
+    `definition`, the instance is checked against that entry of the schema's `$defs`, which is
+    how one file holds several record shapes.
+    """
+    validator = _schema_validator(schema_name, schema_dir, definition)
 
     messages = []
     for error in sorted(validator.iter_errors(instance), key=lambda e: list(e.path)):
@@ -711,10 +1167,23 @@ def schema_errors(instance: Any, schema_name: str, schema_dir: pathlib.Path = SC
     return messages
 
 
-def load_graph(root_arg: str) -> tuple[Graph, dict[str, Any]]:
+def load_graph(root_arg: str, config: dict[str, Any] | None = None) -> tuple[Graph, dict[str, Any]]:
+    """Load the graph with the project's own configuration, or with the one the caller gives."""
     root = pathlib.Path(root_arg).resolve()
     if not root.is_dir():
         raise GraphError(f"project root does not exist: {root}")
-    config = load_config(root)
+    config = load_config(root) if config is None else config
     graph = Graph(root, config, Grammar())
     return graph, config
+
+
+def resolve_graph(args: Any) -> tuple[Graph, dict[str, Any]]:
+    """Return the graph a validator reads: the caller's, when it passed one, and a fresh load if not.
+
+    A gate and the audit call several validators over the same tree. `args.loaded` carries the
+    one `(graph, config)` pair they loaded, so every validator reads that snapshot and not a
+    new one (NON-FR-CORE-0001). A command-line run has no `loaded` attribute and loads its own.
+    Does NOT copy the graph, so a validator must not mutate it.
+    """
+    loaded = getattr(args, "loaded", None)
+    return loaded if loaded is not None else load_graph(args.root)

@@ -106,7 +106,7 @@ evidence at a gate. The rules live in
 machine-owned store:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
+sh .specify/extensions/openup/run.sh derive_edges.py --write
 ```
 
 ---
@@ -119,14 +119,16 @@ python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
 │  command steps  ─→  the agent does the work (specify, plan, tasks,    │
 │                     implement, and the /speckit.openup.* commands)    │
 │                                                                       │
-│  shell steps    ─→  python3 …/evaluate_gate.py --gate GATE-X --json   │
+│  shell steps    ─→  sh …/run.sh evaluate_gate.py --gate GATE-X --json │
 │                     exit 0 = PASS   1 = FAIL   2 = CANNOT EVALUATE    │
 │                                                                       │
 │  if steps       ─→  branch on the real exit code                      │
 │                                                                       │
 │  gate step      ─→  a human decides: reject (abort) or override       │
-│                     an override writes the failing verdict to         │
+│                     an override records the verdict they were shown,  │
+│                     the run and the time, in                          │
 │                     .specify/evidence/overrides/<run_id>.json         │
+│                     and the run stops if it cannot record it          │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -135,12 +137,12 @@ Each phase workflow ends with the same block:
 ```yaml
 - id: evaluate-gate
   type: shell
-  run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <GATE> --json --out <evidence>"
+  run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE> --json --out <evidence>"
   continue_on_error: true          # so the branches below are reachable
 
-- id: halt-if-unevaluable          # exit 2 -> setup fault, halt hard
+- id: halt-if-unevaluable          # no verdict -> setup fault, halt hard
   type: if
-  condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+  condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
 
 - id: enforce-gate                 # exit 1 -> governance failure, human decides
   type: if
@@ -163,7 +165,7 @@ keeps the failure consequential **and** legible.
 |---|---|
 | `0` | PASS |
 | `1` | FAIL — a governance failure. The project does not meet the gate. |
-| `2` | ERROR — could not evaluate. Malformed YAML, missing dependency, unreadable graph. |
+| `2` | ERROR — could not evaluate. Malformed YAML, a store of the wrong shape, missing dependency, unreadable graph, or an unexpected failure inside the command (the verdict says `"internal": true`). |
 
 Collapsing `2` into `1` would tell someone their project failed its milestone when the truth
 is a broken file. A `2` halts the run on a separate branch that says so.
@@ -177,6 +179,10 @@ Run against spec-kit 1.0.6 with the real engine:
 | Healthy | `Status: completed` — runs to the final step |
 | High-exposure risk stripped of its mitigation | `Status: paused` at `[gate-failed]` — final step never reached |
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
+| The same failing gate, then `override` | `Status: completed`; the override record holds the verdict, the run id and the time |
+| The same, but the override cannot be written | `Status: failed`, `exited with code 2` — final step never reached |
+| A healthy graph, and an overlay that removes `halt-if-unevaluable` and `enforce-gate` | `Status: completed`. The verdict fails `enforcement_intact` and names the overlay file |
+| An overlay that adds a step after `advance-phase` | `Status: completed`; `WFL-004` warns and names the file |
 
 ---
 
@@ -310,8 +316,9 @@ scenario, `Rule:` tags reach the scenarios under that rule. `TRC-012` then enfor
 §24 directly: an acceptance criterion no scenario executes fails the graph.
 
 What Gherkin here does **not** do is run. `acceptance_scenarios_passing` reads
-`.specify/evidence/acceptance-results.json` and trusts whatever produced it; SpecUP binds
-scenarios into the graph, it does not execute them. Wire your own runner to write that file.
+`.specify/evidence/acceptance-results.json`. The record must have an envelope that names a
+current commit, and then the gate trusts whatever produced it; SpecUP binds scenarios into the
+graph, it does not execute them. Wire your own runner to write that file.
 
 The contract layer is a different story: **nothing validates a contract document at all.**
 `MICROCKS-TEST-*` ids and the `validates` relation are reserved in the grammar so nothing has
@@ -333,15 +340,20 @@ Four OpenUP phases, each ending at a milestone gate.
 | Construction | `GATE-INITIAL_OPERATIONAL_CAPABILITY` | Is it built, covered, and free of orphans? |
 | Transition | `GATE-PRODUCT_RELEASE` | Can it be released and operated? |
 
-Twenty-two condition declarations over twenty-one implementations, all defined in
+Twenty-nine condition declarations over twenty-four implementations, all defined in
 `openup-config.yml` and implemented in `evaluate_gate.py`.
 
-Two rules the implementation holds to:
+All four gates carry `enforcement_intact`. It fails when an installed workflow, or an overlay of
+one, no longer stops on a failed gate. It records the change and does not prevent it: see
+[the operating manual](using-specup.md#the-workflow-layer-cannot-protect-itself).
+
+Three rules the implementation holds to:
 
 - **Absence of evidence is not evidence.** A missing test report or review record *fails* its
   condition. A gate that passed because a file was never written would be worse than no gate.
 - **Conditions fail closed.** A condition declared in config with no implementation, or one
   that raises, fails. It is never skipped.
+- **A gate with no conditions fails.** A gate that checks nothing would otherwise pass.
 
 Construction is iterative: the workflow fans out over ready work, selected risk-first by
 `select_work.py`, which applies the Definition of Ready and returns both the ready set and
@@ -372,13 +384,17 @@ Every one is backed by a validator you can run yourself. Nothing is agent-only:
 |---|---|---|
 | `validate_wbs.py` | 12 | level/id agreement, parentage, single root, depth policy, reference resolution, dependency cycles |
 | `validate_risk.py` | 8 | exposure arithmetic, residual reduction, mitigation and verification for high risks |
-| `validate_trace.py` | 13 | endpoint resolution, relation legality, duplicates, cycles, coverage, orphans, provenance floor, derivation reproducibility, scenario coverage |
+| `validate_trace.py` | 15 | endpoint resolution, relation legality, duplicates, cycles, coverage, orphans, provenance floor, derivation reproducibility, scenario coverage, and the shape of each registry entry |
 | `derive_edges.py` | 4 | what the derivation rules recover; `--write` regenerates the derived store |
 | `select_work.py` | 3 | Definition of Ready, risk-first ordering |
-| `evaluate_gate.py` | 21 conditions | every condition name declared in config |
+| `validate_workflows.py` | 4 | an installed workflow still stops on a failed gate, and what its overlays change |
+| `validate_evidence.py` | 2 | each evidence record a gate scores conforms to its schema and is current for its commit |
+| `validate_change.py` | 7 | what a change does to the governance state, compared with its target; an approval of the change's own content fails |
+| `evaluate_gate.py` | 24 conditions | every condition name declared in config |
 | `audit.py` | — | the aggregate report |
 
-They live at `.specify/extensions/openup/scripts/python/` and take `--json` and `--out`.
+They live at `.specify/extensions/openup/scripts/python/`. `run.sh` starts them, and they take `--json` and `--out`. Every
+one also takes `--version`, and writes each file whole or not at all.
 Because extension commands get no `{SCRIPT}` substitution, **the path an agent runs and the
 path a workflow runs are the same string** — there is no second thing to keep in sync.
 
@@ -387,8 +403,12 @@ path a workflow runs are the same string** — there is no second thing to keep 
 ## Configuration
 
 `.specify/extensions/openup/openup-config.yml`. Every threshold there is referenced by a
-validator; nothing in it is decorative. Machine-local overrides go in
-`openup-config.local.yml`, which is gitignored.
+validator; nothing in it is decorative. It is the only configuration file read: there is no
+machine-local override, so a value that decides a verdict is always in a tracked file.
+
+A key that `config.schema.json` does not name ends the run at exit `2`, with the id `CFG-001`. A
+misspelt threshold is an error and not a setting that nothing reads. The schema names keys and
+does not check values.
 
 The settings you are most likely to change on adoption:
 

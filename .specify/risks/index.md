@@ -31,10 +31,11 @@
   recorded it. Accepted, by an approval that is itself unwitnessed. Reopen when a second
   person has commit rights; nothing before that event changes it.
 - **`RISK-0002`** — nothing checks that the operating manual describes the code that shipped.
-  Below the threshold because the manual is currently small enough for one person to re-read
-  at release time. Raise the probability, not the threshold, when that stops being true.
+  Since 0.1.3 a test compares the names, the counts and the defaults (`UNIT-DOC-0002`), and no
+  test reads a sentence. Below the threshold because the manual is currently small enough for one
+  person to re-read at release time. Raise the probability, not the threshold, when that stops being true.
 - **`RISK-0003`** — an error in SpecUP's own traceability graph would not be detectable by
-  SpecUP, because 84% of it is `asserted` and its own test-naming rule reproduces one edge.
+  SpecUP, because most of it is `asserted` and its own test-naming rule matches few of its test files.
   Mitigated by `WBS-1.1.3.1`; verified by `EVID-0006`, the regenerated coverage view, whose
   derived counts cannot be moved by relabelling.
 - **`RISK-0004`** — the scaffold seeds an operating contract into `src/`, which not every
@@ -65,5 +66,5 @@ happened. Lower one as a decision; never as a repair.
 |---|---|
 | The register | `.specify/risks/risk-register.yaml` |
 | Rendered | `.specify/risks/risk-register.md` — generated, never edit |
-| Are the rules met | `python3 extensions/openup/scripts/python/validate_risk.py` |
-| What does changing one reach | `python3 extensions/openup/scripts/python/impact.py --of RISK-0003` |
+| Are the rules met | `sh extensions/openup/run.sh validate_risk.py` |
+| What does changing one reach | `sh extensions/openup/run.sh impact.py --of RISK-0003` |

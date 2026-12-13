@@ -14,14 +14,14 @@ than an edit. Below `BASELINED`, edit freely — that is what `DRAFT` and `REVIE
 Never assess impact from memory or by reading around the code. Ask the graph:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of REQ-AUTH-0014
+sh .specify/extensions/openup/run.sh impact.py --of REQ-AUTH-0014
 ```
 
 It reports what the change reaches: user stories, WBS nodes, risks, ADRs, contracts, scenarios,
 tests and source files. The reverse direction answers "what does this file affect?":
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of src/auth/authentication_service.ts
+sh .specify/extensions/openup/run.sh impact.py --of src/auth/authentication_service.ts
 ```
 
 An impact set the graph cannot see is an impact set nobody will remember. If the fan-out looks
@@ -45,7 +45,7 @@ until someone approves it again. That is the mechanism working, not a problem to
 re-approve deliberately, with:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/approve_edge.py --from … --relation … --to … --by …
+sh .specify/extensions/openup/run.sh approve_edge.py --from … --relation … --to … --by …
 ```
 
 ## 4. Re-baseline
@@ -58,7 +58,7 @@ previous version is not deleted: use `supersedes` so the history stays in the gr
 The change is absorbed when the gate that covered the artifact passes again:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py --json
+sh .specify/extensions/openup/run.sh audit.py --json
 ```
 
 ## What this does not do

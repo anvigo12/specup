@@ -5,15 +5,15 @@
     "specup": {
       "id": "specup",
       "name": "SpecUP — OpenUP Governed Lifecycle",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "role": "governance",
       "description": "Installs the full OpenUP governance stack: the openup extension (validators, schemas, commands), the openup-governance preset, and the four phase workflows whose gates halt a run on a failing verdict.",
       "author": "Aniket Gore",
       "license": "BUSL-1.1",
-      "download_url": "https://github.com/anvigo12/specup/releases/download/v0.1.2/specup-0.1.2.zip",
-      "sha256": "a5ef298738491f3b86733eb59a42e8d230d1bdb77e84e1e2fd980370a495a367",
+      "download_url": "https://github.com/anvigo12/specup/releases/download/v0.1.3/specup-0.1.3.zip",
+      "sha256": "567875342d7370612a79ff720aab8d0fe756a50dd4aea97c0d2009278edcc3e4",
       "requires": {
-        "speckit_version": ">=1.0.0,<2.0.0"
+        "speckit_version": ">=1.0.6,<2.0.0"
       },
       "provides": {
         "extensions": 1,

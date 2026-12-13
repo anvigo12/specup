@@ -14,8 +14,9 @@ import argparse
 import contextlib
 import json
 import pathlib
-import shutil
 import sys
+
+from bootstrap import add_version_argument, atomic_write_text
 
 EXTENSION_DIR = pathlib.Path(__file__).resolve().parent.parent.parent
 TEMPLATE_DIR = EXTENSION_DIR / "templates"
@@ -77,7 +78,7 @@ INDEX_TEMPLATE = "index-template.md"
 
 GENERATED_NEXT = (
     "Generated governance and view documents are not seeded. Produce them with:\n"
-    "  python3 .specify/extensions/openup/scripts/python/render_views.py --write"
+    "  sh .specify/extensions/openup/run.sh render_views.py --write"
 )
 
 
@@ -121,6 +122,21 @@ def _render(root: pathlib.Path, json_mode: bool) -> tuple[str, str]:
     return "PASS", "generated governance and view documents written"
 
 
+def _envelope(root: pathlib.Path) -> dict:
+    """The envelope every verdict carries (NON-FR-CORE-0005 to NON-FR-CORE-0009), or nothing.
+
+    Returns an empty dict on a machine that has no PyYAML, because the scaffold has to run there
+    and `openup_model` needs it. Probes PyYAML first so that the import does not print its own
+    error. Does NOT raise.
+    """
+    try:
+        import yaml  # noqa: F401 - a probe only
+        from openup_model import envelope
+    except ImportError:
+        return {}
+    return envelope(root)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Scaffold the OpenUP governance tree")
     parser.add_argument("--root", default=".", help="project root (default: cwd)")
@@ -130,12 +146,32 @@ def main() -> int:
         "--no-render", action="store_true",
         help="scaffold only; do not generate the documents render_views.py produces",
     )
+    add_version_argument(parser)
     args = parser.parse_args()
 
+    # openup_model is imported here and not at module level, for the reason `_render` gives:
+    # it prints an error and raises SystemExit(2) at import time when PyYAML is missing, and
+    # `--no-render` has to work on a machine that has no PyYAML. So PyYAML is probed first.
+    # Without it there is no guard, and the scaffold runs bare. That is the one environment
+    # where a crash can still exit 1.
+    try:
+        import yaml  # noqa: F401 - a probe only; the scaffold itself does not use it
+    except ImportError:
+        return scaffold(args)
+    from openup_model import guarded
+    return guarded(lambda: scaffold(args), args, "openup-init")
+
+
+def scaffold(args: argparse.Namespace) -> int:
+    """Create the governance tree under `args.root`, render its documents, and return the exit code.
+
+    Does NOT overwrite a file that exists, and does NOT guard itself. `main` runs it under
+    `guarded`, except on a machine that has no PyYAML, where it runs bare.
+    """
     root = pathlib.Path(args.root).resolve()
     if not root.is_dir():
         payload = {"validator": "openup-init", "status": "ERROR",
-                   "error": f"project root does not exist: {root}"}
+                   "error": f"project root does not exist: {root}", **_envelope(root)}
         print(json.dumps(payload, indent=2) if args.json else f"ERROR: {payload['error']}",
               file=sys.stdout if args.json else sys.stderr)
         return 2
@@ -160,11 +196,10 @@ def main() -> int:
         if not source.is_file():
             skipped.append(f"{destination} (no template {template_name})")
             continue
-        target.parent.mkdir(parents=True, exist_ok=True)
         content = source.read_text()
         if args.program and template_name == "wbs-template.yaml":
             content = content.replace("REPLACE-WITH-PROGRAM-NAME", args.program)
-        target.write_text(content)
+        atomic_write_text(target, content)
         created.append(destination)
 
     # s8: capability contracts, one directory per activity. Shipped for the six activities
@@ -178,8 +213,7 @@ def main() -> int:
             if target.exists():
                 skipped.append(f"skills/{skill.name}/SKILL.md (authored content preserved)")
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text((skill / "SKILL.md").read_text())
+            atomic_write_text(target, (skill / "SKILL.md").read_text())
             created.append(f"skills/{skill.name}/SKILL.md")
 
     index_source = TEMPLATE_DIR / INDEX_TEMPLATE
@@ -189,15 +223,14 @@ def main() -> int:
             if target.exists():
                 skipped.append(f"{relative}/index.md (exists)")
                 continue
-            target.write_text(index_source.read_text())
+            atomic_write_text(target, index_source.read_text())
             created.append(f"{relative}/index.md")
 
     config_target = root / ".specify" / "extensions" / "openup" / "openup-config.yml"
     if not config_target.exists():
         source = EXTENSION_DIR / "openup-config.yml"
         if source.is_file():
-            config_target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, config_target)
+            atomic_write_text(config_target, source.read_text())
             created.append(str(config_target.relative_to(root)))
     else:
         skipped.append(".specify/extensions/openup/openup-config.yml (exists)")
@@ -229,6 +262,7 @@ def main() -> int:
             {"id": "INIT-003", "status": render_status, "message": render_message},
         ],
         "metrics": {"created": len(created), "skipped": len(skipped)},
+        **_envelope(root),
     }
 
     if args.json:

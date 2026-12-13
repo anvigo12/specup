@@ -1,0 +1,84 @@
+# Evaluates a change with the evaluator of the branch it targets (NON-FR-CI-0001, NON-FR-CI-0002).
+#
+# The change is data. No step runs a file that comes from it: the commands below are all under
+# base/ or outside the checkout, and the change is only parsed. That includes the engine's Python
+# source, which the tree takes from the change (REQ-GATE-0011).
+#
+# LIMIT. For a pull_request event, GitHub takes THIS FILE from the change. A change can therefore
+# edit the workflow itself, and this file cannot prevent that. A person must read each change to
+# .github/ before it merges. A code-owner review makes that a rule only when a second person can
+# give it, because GitHub does not let the author of a pull request approve it.
+name: governance
+
+on:
+  pull_request:
+    # `edited` is what retargeting a pull request sends. Without it, a result computed with
+    # another branch's evaluator stays green.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  governance:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ env.HEAD }}
+          path: change
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the branch it targets
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ env.BASE }}
+          path: base
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Stop when the target branch has no evaluator yet
+        run: |
+          test -f base/extensions/openup/scripts/python/evaluation_tree.py || {
+            echo "The target branch has no tree builder yet. A person decides this merge."
+            exit 2
+          }
+
+      - name: Install the locked packages outside the checkout
+        id: install
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes --only-binary=:all: \
+            -r base/.github/requirements-governance.lock
+
+      - name: Build the tree to evaluate
+        run: >
+          "$RUNNER_TEMP/venv/bin/python" -E -s
+          base/extensions/openup/scripts/python/evaluation_tree.py
+          --root change --base "$BASE" --head "$HEAD" --tree "$RUNNER_TEMP/tree"
+
+      - name: Audit the tree
+        run: >
+          "$RUNNER_TEMP/venv/bin/python" -E -s
+          base/.github/scripts/check_audit.py --root "$RUNNER_TEMP/tree" --with-change-list
+
+      # The audit reads one tree. This step reads what the change did to it, also when the audit is
+      # red, and puts each line on the summary page for a person (REQ-GATE-0012, REQ-APV-0002). With
+      # no installed packages it has nothing to start, and a second error would hide the first.
+      - name: Report what the change does
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: >
+          "$RUNNER_TEMP/venv/bin/python" -E -s
+          base/extensions/openup/scripts/python/validate_change.py
+          --root change --base "$BASE" --head "$HEAD" --summary "$GITHUB_STEP_SUMMARY"

@@ -3,7 +3,7 @@ schema_version: "1.0"
 workflow:
   id: "openup-elaboration"
   name: "OpenUP Elaboration"
-  version: "0.1.2"
+  version: "0.1.3"
   author: "Aniket Gore"
   license: "BUSL-1.1"
   repository: "https://github.com/anvigo12/specup"
@@ -11,7 +11,7 @@ workflow:
 
 requires:
   # See the note in openup-inception/workflow.yml.
-  speckit_version: ">=1.0.0,<2.0.0"
+  speckit_version: ">=1.0.6,<2.0.0"
 
 # SECURITY: no `{{ inputs.* }}` value appears inside any `run:` field. See the note in
 # openup-inception/workflow.yml.
@@ -77,13 +77,13 @@ steps:
   # the gate below is what actually decides.
   - id: check-wbs
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/validate_wbs.py --json --out .specify/evidence/checks/wbs.json"
+    run: "sh .specify/extensions/openup/run.sh validate_wbs.py --json --out .specify/evidence/checks/wbs.json"
     continue_on_error: true
     timeout: 600
 
   - id: check-risk
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/validate_risk.py --json --out .specify/evidence/checks/risk.json"
+    run: "sh .specify/extensions/openup/run.sh validate_risk.py --json --out .specify/evidence/checks/risk.json"
     continue_on_error: true
     timeout: 600
 
@@ -92,13 +92,13 @@ steps:
   # it only rewrites the machine-owned derived store — so it cannot manufacture a pass.
   - id: derive-edges
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/derive_edges.py --write"
+    run: "sh .specify/extensions/openup/run.sh derive_edges.py --write"
     continue_on_error: true
     timeout: 600
 
   - id: check-trace
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/validate_trace.py --json --out .specify/evidence/checks/trace.json"
+    run: "sh .specify/extensions/openup/run.sh validate_trace.py --json --out .specify/evidence/checks/trace.json"
     continue_on_error: true
     timeout: 600
 
@@ -106,7 +106,7 @@ steps:
   # at the gate because the fix is cheap while the feature is still being elaborated.
   - id: check-context
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/validate_context.py --json --out .specify/evidence/checks/context.json"
+    run: "sh .specify/extensions/openup/run.sh validate_context.py --json --out .specify/evidence/checks/context.json"
     continue_on_error: true
     timeout: 600
 
@@ -114,7 +114,7 @@ steps:
   # true in practice: a view is never a second copy of the data that can drift from it.
   - id: render-views
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/render_views.py --write"
+    run: "sh .specify/extensions/openup/run.sh render_views.py --write"
     continue_on_error: true
     timeout: 600
 
@@ -131,17 +131,19 @@ steps:
   # -- the milestone -------------------------------------------------------
   - id: evaluate-gate
     type: shell
-    run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate GATE-LIFECYCLE_ARCHITECTURE --json --out .specify/evidence/gates/lifecycle-architecture.json"
+    run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate GATE-LIFECYCLE_ARCHITECTURE --json --out .specify/evidence/gates/lifecycle-architecture.json"
     continue_on_error: true
     timeout: 900
 
+  # Every exit code that is not a verdict stops the run: 2, and also a timeout, a command that was
+  # not found and a killed process. With `== 2` those went on to advance-phase.
   - id: halt-if-unevaluable
     type: if
-    condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+    condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
     then:
       - id: cannot-evaluate
         type: shell
-        run: "echo 'GATE-LIFECYCLE_ARCHITECTURE could not be evaluated - the governed graph failed to load. This is a setup fault, not a governance failure. Fix it and re-run.' >&2; exit 2"
+        run: "echo 'GATE-LIFECYCLE_ARCHITECTURE could not be evaluated. This is a setup fault, not a governance failure. The output of the step evaluate-gate says why. Fix it and run again.' >&2; exit 2"
 
   - id: enforce-gate
     type: if
@@ -165,11 +167,12 @@ steps:
         options: [reject, override]
         on_reject: abort
 
+      # See the note in openup-inception/workflow.yml: no `continue_on_error`, so an override
+      # that cannot be recorded stops the run.
       - id: record-override
         type: shell
-        run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate GATE-LIFECYCLE_ARCHITECTURE --json --out .specify/evidence/overrides/{{ context.run_id }}.json"
-        continue_on_error: true
-        timeout: 900
+        run: "sh .specify/extensions/openup/run.sh record_override.py --gate GATE-LIFECYCLE_ARCHITECTURE --verdict .specify/evidence/gates/lifecycle-architecture.json --run-id {{ context.run_id }} --out .specify/evidence/overrides/{{ context.run_id }}.json"
+        timeout: 60
 
   - id: architect-approval
     type: gate

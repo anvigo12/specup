@@ -35,13 +35,14 @@ To record an approval, run the tool; the required `approved_endpoints_hash` cann
 by hand, and a wrong one downgrades the edge on the next run:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/approve_edge.py \
+sh .specify/extensions/openup/run.sh approve_edge.py \
   --from REQ-AUTH-0014 --relation refines --to BUS-OBJ-0017 --by product-owner
 ```
 
 `TRC-013` recomputes that hash from the endpoints as they now stand. If either endpoint has been
 edited since, the edge is WARNed and drops out of `approved_verified` — the count
-`traceability_final` actually scores — until someone approves it again. An approval binds the
+`traceability_final` actually scores — until someone approves it again. On a baselined requirement
+`TRC-009` also fails, when `baseline_min_provenance` is `approved`. An approval binds the
 *content* it was given for; it does not prove a human ran the command.
 
 This exists because you are writing both the code and the proof that it was traced. Marking a
@@ -68,7 +69,7 @@ The passive forms the design document used in places — `implemented-by`, `exec
 which `derive_edges.py --write` rewrites in full from the rules below:
 
 ```bash
-python .specify/extensions/openup/scripts/python/derive_edges.py --write
+sh .specify/extensions/openup/run.sh derive_edges.py --write
 ```
 
 | Rule | Produces | |
@@ -89,7 +90,7 @@ Leave `asserted` and `approved` edges alone; those live in the hand-maintained s
 ## Execution
 
 ```bash
-python .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```
 
 | Check | Meaning |
@@ -116,7 +117,7 @@ If `TRC-007` fails for files that should not be governed, fix the **perimeter** 
 `traceability.md` and `coverage.md` are generated from the YAML. Do not write either by hand:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/render_views.py --write
+sh .specify/extensions/openup/run.sh render_views.py --write
 ```
 
 `coverage.md` carries the provenance mix alongside the coverage figures, because a coverage

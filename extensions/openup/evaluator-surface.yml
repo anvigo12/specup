@@ -1,0 +1,205 @@
+# Every path that decides a gate verdict, in one file (REQ-GATE-0009).
+#
+# A verdict has an evaluator, a consequence and evidence, and each one is a file that somebody can
+# write. Before this list, each consumer had its own idea of which files those were.
+#
+# HOW TO READ IT
+#   * The classes are in order, and the FIRST class that matches a path wins.
+#   * A path that no class matches is PROTECTED (REQ-GATE-0010).
+#   * A match is case-sensitive.
+#   * A path is a pattern of the kind `traceability.perimeter` takes: `*` also matches `/`.
+#   * `{config: <key>}` is the value, or each value, of that key in the effective configuration.
+#     A project that moves a store moves its place here with it.
+#   * `{artifacts: source}` is the `source` file that each registered artifact names.
+#   * Before it is compared, a configured value or a source is normalised, so `./a//b` is `a/b`.
+#   * In a configured store or features glob, `**/` also matches no directory, as it does when a
+#     gate reads the glob. The perimeter does not, and is read as it is written.
+#   * `protected: true` means that the party being judged must not write the path. Mostly that is
+#     because a change to it can change what a verdict is worth. Developer tooling is protected
+#     because it runs on the maintainer's machine. `protected: false` is what that party writes as
+#     its work.
+#   * Paths are for an installed project. The `extensions/` and `workflows/` ones are the layout
+#     of a repository that develops SpecUP.
+#
+# WHAT IT DOES NOT DO
+#   By itself it enforces nothing. `evaluation_tree.py` reads it to decide what to take from a
+#   change, and `validate_change.py` reports each protected path that a change edits (CHG-001).
+#   A test fails when a gate reads a file that no class matches. No test can show that the list
+#   is complete, which is why an unmatched path is protected.
+#   An edit that lowers a risk in a store is a legal write that no list can refuse. CHG-005
+#   reports it.
+#   It does not cover what runs the evaluator: the interpreter, its installed packages and a
+#   virtual environment, `git` and `gpg` themselves, and the user's own git settings.
+
+schema_version: 1
+
+classes:
+  - id: nested-markers
+    protected: true
+    decides: which directories a gate takes for a project of their own, and does not read
+    paths:
+      - "*/.specify/*"
+
+  - id: records
+    protected: true
+    decides: what a later reader believes happened
+    paths:
+      - ".specify/evidence/gates/*"
+      - ".specify/evidence/overrides/*"
+      - ".specify/workflows/runs/*"
+
+  - id: scored-evidence
+    protected: true
+    decides: facts that a gate takes as given
+    paths:
+      - ".specify/evidence/*.json"
+
+  - id: evaluator-config
+    protected: true
+    decides: thresholds, the perimeter, and which conditions a gate has
+    paths:
+      - ".specify/extensions/openup/openup-config.yml"
+
+  - id: evaluator-code
+    protected: true
+    decides: what a violation is
+    # evaluation_tree.py takes the engine's Python source, extensions/openup/scripts/python/**/*.py,
+    # from the change all the same (REQ-GATE-0011). The evaluator runs from outside the tree, so
+    # there those files are data that the audit traces.
+    paths:
+      - ".specify/extensions/openup/*"
+      - "extensions/openup/*"
+
+  - id: trust-root
+    protected: true
+    decides: who counts as a human
+    paths:
+      - ".specify/governance/*"
+      - {config: approvals.allowed_signers}
+
+  - id: consequence
+    protected: true
+    decides: whether a FAIL stops anything
+    paths:
+      - ".specify/workflows/openup-*"
+      - ".specify/workflows/overlays/*"
+      - ".specify/extensions.yml"
+      - "workflows/openup-*"
+
+  - id: supply
+    protected: true
+    decides: where the next update gets the evaluator and the workflows from
+    paths:
+      - ".specify/*-catalogs.yml"
+      - ".specify/extensions/*"
+      - ".specify/presets/*"
+      - ".specify/workflows/*"
+      - ".specify/scripts/*"
+      - ".specify/integrations/*"
+      - ".specify/integration.json"
+      - ".specify/init-options.json"
+      - ".specify/.gitignore"
+      - ".specify/.workflow-install.lock"
+
+  - id: outside-evaluator
+    protected: true
+    decides: the evaluation that runs outside the working tree
+    paths:
+      - ".github/*"
+      - "CODEOWNERS"
+      - "docs/CODEOWNERS"
+
+  - id: version-control-settings
+    protected: true
+    decides: what git answers when a gate asks it about a commit or a signature
+    paths:
+      - ".git/config"
+      - ".git/config.worktree"
+      - ".git/hooks/*"
+      - ".git/packed-refs"
+      - ".git/refs/replace/*"
+      - "*.gitattributes"
+      - ".gitmodules"
+
+  - id: instructions
+    protected: true
+    decides: what an agent is told; no gate condition reads these, and the audit checks that an
+      AGENTS.md is there (CTX-003)
+    paths:
+      - "AGENTS.md"
+      - "*/AGENTS.md"
+      - "CLAUDE.md"
+      - "skills/*"
+      - ".claude/*"
+      - ".agents/*"
+      - ".cursor/*"
+      - ".gemini/*"
+      - ".specify/templates/*"
+      - ".specify/memory/*"
+
+  - id: governed-data
+    protected: false
+    decides: the project that a gate judges
+    paths:
+      - {config: wbs.store}
+      - {config: risk.store}
+      - {config: artifacts.stores}
+      - {config: traceability.stores}
+      - {config: gherkin.features_glob}
+      - {config: traceability.perimeter.include}
+      - ".specify/lifecycle/*"
+      - ".specify/architecture/*"
+      - "docs/vision.md"
+      - "docs/stakeholders.md"
+      - "docs/architecture.md"
+      - "docs/release-readiness.md"
+      - "docs/deployment-plan.md"
+      - "docs/operations.md"
+      - "docs/acceptance-report.md"
+      - "specs/*"
+      - "tests/*"
+      - "test/*"
+
+  # After governed-data, so a project whose perimeter or store covers tools/ keeps it writable:
+  # the base branch's configuration decides that. Before artifact-sources on purpose. A registered
+  # artifact can name any file as its source, and the next change could then write that file
+  # without a protected path in its log. The cost: a source that a gate reads, such as a
+  # contract, is protected when it matches a path below, so the gate reads the target's copy.
+  # The names are go-task's own, so a document about the Taskfile is not tooling.
+  - id: developer-tooling
+    protected: true
+    decides: what runs on the maintainer's machine to build, test and commit; a gate reads one
+      only when a registered artifact names it as its source
+    paths:
+      - "[Tt]askfile.yml"
+      - "[Tt]askfile.yaml"
+      - "[Tt]askfile.dist.yml"
+      - "[Tt]askfile.dist.yaml"
+      - "*/[Tt]askfile.yml"
+      - "*/[Tt]askfile.yaml"
+      - "*/[Tt]askfile.dist.yml"
+      - "*/[Tt]askfile.dist.yaml"
+      - ".pre-commit-config.yaml"
+      - "tools/*"
+
+  # A context map names the artifacts of its directory, and the audit checks each name (CTX-002)
+  # against the stores. Those stores come from the change, so the map must come from it too:
+  # with the target's map, a change that renames an id goes red, and a wrong id added to a map
+  # passes, then turns the next change red. A map stays protected when an earlier class protects
+  # its directory by a pattern, as for .specify/governance/, skills/ or .github/. A map in a
+  # directory that no class names, or that a class names only in part, such as
+  # .specify/evidence/ or workflows/, is writable.
+  - id: context-maps
+    protected: false
+    decides: where an agent looks for an artifact; the audit checks every id a map names
+    paths:
+      - "index.md"
+      - "*/index.md"
+
+  # Last, so that a source cannot make writable a path that an earlier class protects. A source
+  # can still make writable a path that no class matches.
+  - id: artifact-sources
+    protected: false
+    decides: the files that the registered artifacts name as their source
+    paths:
+      - {artifacts: source}

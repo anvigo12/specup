@@ -81,7 +81,7 @@ different requirements, and only the second can be verified.
 ## Before This Spec Is Considered Complete
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```
 
 Every requirement should reach an implementing WBS node and a verifying acceptance criterion.

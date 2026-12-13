@@ -54,7 +54,7 @@ fails. A register whose entries point nowhere is the passive documentation s19 r
 ## Execution
 
 ```bash
-python .specify/extensions/openup/scripts/python/validate_risk.py --json
+sh .specify/extensions/openup/run.sh validate_risk.py --json
 ```
 
 ## Reporting
@@ -71,5 +71,5 @@ mitigation nodes, and whether verification exists. Call out separately:
 `risk-register.md` is a generated view of `risk-register.yaml`. Do not write it yourself:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/render_views.py --write
+sh .specify/extensions/openup/run.sh render_views.py --write
 ```

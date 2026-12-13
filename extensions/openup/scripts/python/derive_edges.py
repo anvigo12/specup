@@ -19,13 +19,14 @@ import pathlib
 import sys
 
 import derivers
-from openup_model import SKIP, GraphError, Verdict, base_parser, load_graph, run
+from bootstrap import atomic_write_text
+from openup_model import SKIP, Verdict, base_parser, load_graph, run, write_then_report
 
 DEFAULT_STORE = ".specify/traceability/derived.yaml"
 
 HEADER = """\
 # GENERATED — do not edit. Regenerate with:
-#   python derive_edges.py --write
+#   sh .specify/extensions/openup/run.sh derive_edges.py --write
 #
 # Every edge here was recomputed from the filesystem by the rule named in `derived_by`.
 # validate_trace.py TRC-010 re-runs those rules and fails any edge they do not reproduce,
@@ -64,11 +65,9 @@ def write_store(args) -> int:
     if total == 0:
         lines[-1] = "edges: []"
 
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join(lines) + "\n")
+    atomic_write_text(target, "\n".join(lines) + "\n")
 
-    relative = target.relative_to(pathlib.Path(args.root).resolve()) if target.is_absolute() else target
-    print(f"wrote {total} derived edge(s) to {relative}")
+    print(f"wrote {total} derived edge(s) to {target.relative_to(args.root)}")
     for rule in sorted(derivations):
         for note in derivations[rule].notes:
             print(f"  [{rule}] {note}")
@@ -128,12 +127,7 @@ def main() -> int:
     parser.add_argument("--write", action="store_true",
                         help="regenerate the machine-owned derived store instead of reporting")
     if "--write" in sys.argv[1:]:
-        args = parser.parse_args()
-        try:
-            return write_store(args)
-        except GraphError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 2
+        return write_then_report(write_store, validate, parser)
     return run(validate, parser)
 
 

@@ -11,8 +11,9 @@
 >
 > **Checked by** — `TRC-012` fails an acceptance criterion no scenario executes, and `TRC-011`
 > reports a rule-derivable tag edge that no store declares. **Nothing here runs a scenario** —
-> `acceptance_scenarios_passing` reads `.specify/evidence/acceptance-results.json` and trusts
-> the record, so a green gate is only as honest as whatever produced that file.
+> `acceptance_scenarios_passing` reads `.specify/evidence/acceptance-results.json`. The record
+> must conform to the evidence schema and name a current commit, and then the gate trusts it,
+> so a green gate is only as honest as whatever produced that file.
 
 ## Purpose
 
@@ -39,6 +40,6 @@ Write Gherkin scenarios bound by tag to acceptance criteria and requirements, so
 ## Validation
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh derive_edges.py --write
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```

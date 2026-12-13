@@ -16,7 +16,7 @@
 s29 asks for `status: done` to be *a computed governance state rather than a casual AI declaration*. These are the computations:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_done.py --json
+sh .specify/extensions/openup/run.sh validate_done.py --json
 ```
 
 Two of s29's clauses are missing on purpose. Contract tests and Microcks conformance have nothing behind them yet (see the project README's Limitations), and a check that cannot fail is worse than a missing one — it reports compliance it never established.

@@ -335,3 +335,14 @@ def test_every_unimplemented_rule_is_declared_not_silently_missing(rule):
     apart, and only the declared gap is tolerated."""
     assert rule in derivers.KNOWN_RULES
     assert rule not in derivers.RULES
+
+
+def test_write_gives_its_verdict_through_a_link_to_the_project(project, tmp_path, capsys, monkeypatch):
+    """The file was written, and then the line that names it ended the run with exit 2."""
+    import derive_edges
+
+    link = tmp_path / "a link"
+    link.symlink_to(project.root, target_is_directory=True)
+    monkeypatch.setattr("sys.argv", ["derive_edges.py", "--root", str(link), "--write"])
+    assert derive_edges.main() == 0
+    assert "to .specify/traceability/derived.yaml" in capsys.readouterr().out

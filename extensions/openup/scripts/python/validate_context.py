@@ -23,7 +23,7 @@ import re
 import sys
 from typing import Any
 
-from openup_model import Verdict, base_parser, load_graph, record, record_warning, run
+from openup_model import Verdict, base_parser, resolve_graph, record, record_warning, run
 
 # Directories that must carry an index.md: the governance tree, plus each feature spec.
 GOVERNED_DIRECTORIES = (
@@ -84,7 +84,7 @@ def _feature_directories(graph) -> list[str]:
 
 
 def validate(args: Any) -> Verdict:
-    graph, _ = load_graph(args.root)
+    graph, _ = resolve_graph(args)
     verdict = Verdict("validate-context")
 
     # CTX-001 — every governed directory has a context map

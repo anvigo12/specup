@@ -11,13 +11,20 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from openup_model import Verdict, base_parser, load_graph, record, run, schema_errors
+from openup_model import Graph, Verdict, base_parser, resolve_graph, record, run, schema_errors
 
 EPSILON = 1e-9
 
 
+def open_exposures(graph: Graph) -> dict[str, float]:
+    """The exposure of each risk that nobody has closed or accepted."""
+    return {identifier: risk["probability"] * risk["impact"]
+            for identifier, risk in graph.risks.items()
+            if risk.get("status") not in {"closed", "accepted"}}
+
+
 def validate(args: Any) -> Verdict:
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-risk")
 
     thresholds = config["risk"]
@@ -142,11 +149,7 @@ def validate(args: Any) -> Verdict:
             )
     record(verdict, "RISK-007", without_evidence, "every mitigated risk is backed by evidence")
 
-    open_risks = {
-        rid: exposures[rid]
-        for rid, risk in graph.risks.items()
-        if risk.get("status") not in {"closed", "accepted"}
-    }
+    open_risks = open_exposures(graph)
     # s53 asks for risk→mitigation and risk→evidence as coverage ratios, not only as the
     # boolean checks above. A boolean tells you whether you are compliant right now; a ratio
     # tells you whether you are getting better, which is what a trend is for. Both are over

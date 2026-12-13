@@ -16,7 +16,7 @@ anyway, now written somewhere a validator can read.
 
 | Need | Why |
 |---|---|
-| Python 3.10+ | The validators |
+| [`uv`](https://docs.astral.sh/uv/getting-started/installation/) ≥ 0.5.25 | It gives each validator its packages. It also gets a Python 3.11 or later when the machine has none |
 | `specify` CLI ≥ 1.0.6 | Spec Kit itself |
 | A git repo | Every governed artifact is a version-controlled file |
 
@@ -54,15 +54,14 @@ Then install the stack:
 
 ```bash
 specify bundle install specup
-python3 -m pip install -r .specify/extensions/openup/requirements.txt
 ```
 
-The second line is not optional. Without `PyYAML` every validator exits `2`; without the two
-schema libraries, five of the eleven do. Your workflows then halt on the setup-fault branch
-rather than passing gates they could not evaluate. Confirm:
+There is no `pip install` step. `run.sh` gets the packages through `uv`, and it does not change the
+system Python. Without `uv` every validator exits `2`, and your workflows then halt on the
+setup-fault branch rather than passing gates they could not evaluate. Confirm:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py; echo "exit=$?"
+sh .specify/extensions/openup/run.sh audit.py; echo "exit=$?"
 ```
 
 Exit `1` is correct here — an empty project fails its gate. Exit `2` means the dependencies
@@ -73,7 +72,7 @@ are missing.
 ## 2. Scaffold the governance tree
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/init_openup.py --program "My Product"
+sh .specify/extensions/openup/run.sh init_openup.py --program "My Product"
 ```
 
 Creates:
@@ -211,8 +210,8 @@ nobody scheduled is a wish.
 Check as you go rather than at the gate:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_risk.py --json
-python3 .specify/extensions/openup/scripts/python/validate_wbs.py --json
+sh .specify/extensions/openup/run.sh validate_risk.py --json
+sh .specify/extensions/openup/run.sh validate_wbs.py --json
 ```
 
 ---
@@ -252,8 +251,8 @@ The loop, per task:
 Never hand-write a `derived` edge. Generate them:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
-python3 .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh derive_edges.py --write
+sh .specify/extensions/openup/run.sh audit.py
 ```
 
 The first command rewrites `.specify/traceability/derived.yaml` from the rules. Everything you
@@ -288,17 +287,17 @@ Most days you will not run a whole workflow. You will:
 
 ```bash
 # what can I actually work on right now?
-python3 .specify/extensions/openup/scripts/python/select_work.py --json
+sh .specify/extensions/openup/run.sh select_work.py --json
 
 # pick up what the filesystem changed under you
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
+sh .specify/extensions/openup/run.sh derive_edges.py --write
 
 # is the graph still sound?
-python3 .specify/extensions/openup/scripts/python/validate_wbs.py
-python3 .specify/extensions/openup/scripts/python/validate_trace.py
+sh .specify/extensions/openup/run.sh validate_wbs.py
+sh .specify/extensions/openup/run.sh validate_trace.py
 
 # where do we stand overall?
-python3 .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh audit.py
 ```
 
 Or through the agent: `/speckit.openup.audit`, `/speckit.openup.gate`,
@@ -318,7 +317,8 @@ threshold. If you find yourself editing `openup-config.yml` to make a run pass, 
 the exact failure mode this project exists to prevent, and it is invisible six months later.
 
 **Override deliberately, not habitually.** An override is a legitimate, logged human decision
-and it writes the failing verdict to `.specify/evidence/overrides/<run_id>.json`. An
+and it records the verdict you were shown, the run and the time in
+`.specify/evidence/overrides/<run_id>.json`. If the record cannot be written, the run stops. An
 undocumented override is indistinguishable from a gate that never ran. Two overrides in a row
 on the same condition means the condition is wrong or the work is — decide which, and fix that.
 
@@ -331,7 +331,7 @@ stale snapshot that looks like risk management.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Every validator exits `2` | `jsonschema`/`PyYAML`/`referencing` missing | `pip install -r .specify/extensions/openup/requirements.txt` |
+| Every validator exits `2` | `uv` is not on the `PATH`, or it could not get the packages | Read the message on stderr. [Install `uv`](https://docs.astral.sh/uv/getting-started/installation/), and run one script with the network on. uv then has the packages in its cache |
 | `WBS-001` fails | Declared `level` disagrees with the dotted segment count | The id is the truth — fix the level |
 | Audit reports hundreds of orphans | Perimeter too wide | Narrow `traceability.perimeter.include` |
 | Gate fails on `security_review_complete` with nothing to see | Absence of evidence is not evidence — the record is missing | Create the review record |

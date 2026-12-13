@@ -73,7 +73,8 @@ risks:
       digests, and `tests/test_extension_manifest.py`, which compares declared files with the
       files on disk — neither reads a sentence. A check renamed in code and not in the manual
       leaves a reader running a command that does not exist, and the 0.1.2 sweep found four
-      such drifts by hand.
+      such drifts by hand. Since 0.1.3 `tests/test_manual.py` compares the names, the counts and
+      the defaults in both directions. It does not read a sentence either.
     category: operational
     probability: 0.6
     impact: 0.5
@@ -147,9 +148,9 @@ risks:
       "License: Open source license file (MIT, Apache 2.0, etc.)", and under community
       standards "Extensions should be free and open-source. Commercial support/services are
       allowed, but core functionality must be free." BUSL-1.1 is source-available and not
-      OSI-approved, so SpecUP fails that prerequisite as written. Three submissions filed on
-      2026-09-13 from the 0.1.0 release are still open and unlabelled, and they describe an
-      MIT release that no longer exists.
+      OSI-approved, so SpecUP fails that prerequisite as written. Three submissions were
+      filed on 2026-09-13 from the 0.1.0 release, which is MIT. Spec Kit listed the extension and
+      the preset on 2026-09-15, at 0.1.0. The bundle submission failed validation and is open.
     category: external
     probability: 0.8
     impact: 0.4

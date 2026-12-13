@@ -34,7 +34,7 @@
 ## Before you touch anything baselined
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of REQ-AUTH-0014
+sh .specify/extensions/openup/run.sh impact.py --of REQ-AUTH-0014
 ```
 
 Then follow `governance/change-control.md`.

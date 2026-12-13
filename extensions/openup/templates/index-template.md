@@ -46,7 +46,7 @@ One sentence on what this scope covers.
 Never edit a generated view. Regenerate them all:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/render_views.py --write
+sh .specify/extensions/openup/run.sh render_views.py --write
 ```
 
 ## Key identifiers in this scope
@@ -63,5 +63,5 @@ pointing at something that is not there sends an agent looking for it.
 ## Checking state
 
 ```bash
-python .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh audit.py
 ```

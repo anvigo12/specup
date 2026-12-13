@@ -37,7 +37,7 @@ against that fixture, not an illustration.
 
 ### Everything is a script you can run yourself
 
-There are **15 command-line entry points** under
+There are **20 command-line entry points** under
 `.specify/extensions/openup/scripts/python/`. Nothing is agent-only. Whatever an agent or a
 workflow tells you about the state of the project, you can reproduce by typing the same
 command.
@@ -50,11 +50,15 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `init_openup.py` | Scaffolds the governance tree | `0` `2` |
 | `validate_wbs.py` | 12 checks on the work breakdown structure | `0` `1` `2` |
 | `validate_risk.py` | 8 checks on the risk register | `0` `1` `2` |
-| `validate_trace.py` | 14 checks on the traceability graph | `0` `1` `2` |
+| `validate_trace.py` | 15 checks on the traceability graph and the artifact registry | `0` `1` `2` |
 | `validate_done.py` | 6 checks — the Definition of Done, computed | `0` `1` `2` |
 | `validate_context.py` | 4 checks on the `AGENTS.md` / `index.md` / `SKILL.md` hierarchy | `0` `1` `2` |
 | `validate_approvals.py` | 6 checks tying an approval to a person git can verify | `0` `1` `2` |
 | `validate_docs.py` | 7 checks on docstrings as the working context for one unit | `0` `1` `2` |
+| `validate_workflows.py` | 4 checks — an installed workflow still stops on a failed gate, and what its overlays change | `0` `1` `2` |
+| `validate_evidence.py` | 2 checks — each evidence record a gate scores conforms to its schema and is current for its commit | `0` `1` `2` |
+| `validate_change.py` | 7 checks — what a change does to the approvals, the configuration, the risks and the graph | `0` `1` `2` |
+| `evaluation_tree.py` | Builds the tree a change is evaluated on. It judges nothing | `0` `2` |
 | `derive_edges.py` | Reports (or with `--write`, regenerates) the mechanically-derivable edges | `0` `1` `2` |
 | `render_views.py` | Reports (or with `--write`, regenerates) the seven generated documents | `0` `1` `2` |
 | `select_work.py` | Applies the Definition of Ready; returns ready and blocked work | `0` `1` `2` |
@@ -62,10 +66,12 @@ assertion; a verdict you can re-run is evidence. The whole design leans on the s
 | `audit.py` | Aggregates every validator plus the current phase's gate | `0` `1` `2` |
 | `impact.py` | What a change to one artifact reaches, in both directions | `0` `2` |
 | `approve_edge.py` | Records a human approval on one edge | `0` `1` `2` |
+| `record_override.py` | Records a human override of a failed gate, from the verdict the gate step wrote | `0` `2` |
 
-Twelve of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
-`audit.py`, `impact.py` and `approve_edge.py` emit their own, because they answer different
-questions: an aggregate report, a traversal, and a write confirmation.
+Fifteen of them emit the same verdict shape — `validator`, `status`, `checks[]`, `metrics`. Only
+`audit.py`, `impact.py`, `approve_edge.py`, `record_override.py` and `evaluation_tree.py` emit
+their own, because they answer different questions: an aggregate report, a traversal, a write
+confirmation, an override record, and a list of paths.
 
 ### Three exit codes, not two
 
@@ -73,16 +79,26 @@ questions: an aggregate report, a traversal, and a write confirmation.
 |---|---|---|
 | `0` | PASS | Nothing |
 | `1` | FAIL | A governance invariant is violated. Fix the graph. |
-| `2` | ERROR | The graph could not be loaded or parsed. Fix the setup. |
+| `2` | ERROR | The run could not be evaluated. Fix the setup. When the verdict says `internal: true`, report a defect. |
 
 Keeping `2` separate from `1` is deliberate and worth understanding, because it changes what
 a failing workflow means. A missing Python package, a malformed YAML file, an unreadable
-schema, or a store declaring one id twice is an **operator error**, not a governance failure.
-Collapsing the two would tell someone their project failed its architecture milestone when the
-truth is that `risk-register.yaml` has a tab character in it. Every phase workflow branches on
-`2` separately and says so.
+schema, a store of the wrong shape, or a store declaring one id twice is an **operator error**,
+not a governance failure. Collapsing the two would tell someone their project failed its
+architecture milestone when the truth is that `risk-register.yaml` has a tab character in it.
+Every phase workflow branches on `2` separately and says so.
 
-In code this is one rule: a `GraphError` never becomes a `FAIL` verdict.
+No command ends with an uncaught exception, because Python reports one as exit `1`, and exit
+`1` would look like a failed gate. Two kinds of failure end as exit `2`:
+
+| Kind | The verdict says | Whose problem |
+|---|---|---|
+| A refusal the command has a message for — invalid YAML, a store of the wrong shape, a duplicate id, an unknown configuration key | `error`, naming the file, and the key and index where there are any | Yours. Fix the file |
+| Anything else | `error` with the exception type, `where` with the file and line that raised it, and `"internal": true`. There is no traceback | SpecUP's. Report it |
+
+In code this is one function, `guarded()` in `openup_model.py`: a `GraphError` or any other
+exception becomes exit `2` and never a `FAIL` verdict. It does not catch `SystemExit` or
+`KeyboardInterrupt`, so a wrong argument and Ctrl-C keep their usual meaning.
 
 ### Flags every script accepts
 
@@ -90,23 +106,87 @@ In code this is one rule: a `GraphError` never becomes a `FAIL` verdict.
 |---|---|---|
 | `--root PATH` | `.` | Run against a project other than the working directory |
 | `--json` | off | Machine-readable verdict on stdout, for agents and pipelines |
-| `--out PATH` | none | *Also* write the JSON verdict to a file |
+| `--out PATH` | none | *Also* write the JSON verdict to a file. `init_openup.py` does not have this flag |
+| `--version` | — | Print `<command> (SpecUP <version>)` and exit `0`. It is answered before any other argument is checked, so a command with required arguments prints it without them. Nothing is run and nothing is written. It is answered when PyYAML is missing, too |
 
 `--out` looks redundant next to `--json` and is not. A workflow shell step cannot pipe
 stdout through `tee` without destroying the exit code the branch below depends on, so
 persisting the verdict has to be the validator's job. It is also how a gate verdict becomes
 durable evidence rather than terminal scrollback.
 
-Script-specific flags: `--write` (`derive_edges`, `render_views`), `--gate`
+The file always describes the run that wrote it. A run that ends with exit `2` replaces the
+file with an ERROR record, whatever the cause was, so a stale `PASS` from an earlier run never
+survives a run that could not be evaluated. That includes a wrong argument, a missing PyYAML and a
+launcher that finds no `uv`. If the file cannot be written, the command says so on stderr and still
+exits `2`.
+
+The launcher writes an ERROR record in the file before the script starts, and the script replaces it
+with its verdict. So a script that does not finish leaves that ERROR record and no old verdict. A
+timeout and `kill -9` give an exit code that is not `0` or `1`, and a workflow stops on it. After a
+timeout, or after `kill -9` of the launcher, the script can go on and write its verdict later. So
+before you use a file from such a run, evaluate again.
+
+One case gives exit `1` with that ERROR record: `uv` loses a package from its cache in the short time
+after the launcher checks the cache. A workflow then offers *override*, and `record_override.py`
+refuses the record, so the run stops.
+
+**A file that a command writes is written whole.** The text goes to a temporary file beside the
+target, and a rename puts it in place. An interrupt, or any error before the rename, leaves the
+file that was there, and a new file stays absent. This covers the verdict in `--out`, the derived
+store, the generated views, an approved edge and every file the scaffold creates. The scaffold
+matters most: it never overwrites an authored file, so a template that an interrupt had cut
+short used to be kept on the next run. A command that is killed outright (`kill -9`) cannot clean
+up, and can leave a file named `.<name>.<pid>.<hex>.tmp` beside the target. The target is still
+whole. Delete the stray file.
+
+Script-specific flags: `--write` (`derive_edges`, `render_views`), which with `--json` or `--out`
+also gives the verdict on what it wrote, `--gate`
 (`evaluate_gate`), `--of` (`impact`), `--iteration` and `--ids-only` (`select_work`),
-`--program` (`init_openup`), and the `--from/--relation/--to/--by` set on `approve_edge`.
+`--program` (`init_openup`), the `--from/--relation/--to/--by` set on `approve_edge`, and the
+`--gate/--verdict/--run-id` set on `record_override`, which also requires `--out`.
+
+### What every verdict states
+
+A JSON verdict, on stdout and in the `--out` file, ends with seven fields that say which run
+produced it. Compare two verdicts by these fields before you compare their checks.
+
+| Field | Holds |
+|---|---|
+| `git_commit` | The commit at `HEAD`. `null` when git cannot say |
+| `git_dirty` | `true` when the working tree held changes that were not committed: staged, unstaged or untracked. An ignored file does not count. `null` when git cannot say |
+| `config_files` | The configuration files the run read, relative to the project root. One file, or none |
+| `config_sha256` | One digest of those files: the SHA-256 of their bytes, joined in the order listed. With one file it is the digest `sha256sum` prints for it |
+| `specup_version` | The version in the extension manifest |
+| `schema_version` | The version of this envelope, `1.0` |
+| `generated_at` | The time of the run, in UTC, to the second |
+
+A project that is not a git repository still runs: both git fields are `null`, and the verdict
+says so by stating nothing. The ERROR record of a run that could not be evaluated carries the
+fields as well. Three records do not: the one for an argument error, the one for a missing PyYAML,
+and the one that `run.sh` writes when it cannot start the script. Each is written before the project
+root, or a YAML reader, exists. The text report does
+not print the fields.
 
 ### One path, not two
 
 Spec Kit substitutes `{SCRIPT}` into *core* command templates, but not into extension
 commands. So every `/speckit.openup.*` command references
-`.specify/extensions/openup/scripts/python/<name>.py` **literally** — exactly the string a
+`sh .specify/extensions/openup/run.sh <name>.py` **literally** — exactly the string a
 workflow `shell` step runs, and exactly the string you type.
+
+The validators run on a supported Python without a change to the system interpreter.
+`run.sh` starts one script of `.specify/extensions/openup/scripts/python/` with the packages that
+`uv.lock` names, through [`uv`](https://docs.astral.sh/uv/). It makes no virtual environment in the
+project, and it does not change the system Python. It ignores `PYTHONPATH` and the packages of the
+user, so a `yaml.py` in the directory you start from cannot replace the package. The exit code is
+the script's. When `uv` is missing, is older than 0.5.25, or cannot get a package, the exit code is
+`2`. The older versions exit `1` when a signal ends the script, and `1` means a failed gate.
+
+Only the first run needs the network. After that `uv` has the packages in its cache, so the launcher
+ignores `UV_NO_CACHE`, and also `UV_NO_SYNC`, `UV_NO_PROJECT` and `UV_LOCKED`. With `no-cache = true` in
+a `uv.toml` it cannot start, and it says so. `uv` gets each package from the address in `uv.lock`, on
+`files.pythonhosted.org`. It does not use the index of a `uv.toml` or of `UV_DEFAULT_INDEX`. The script
+needs a POSIX `sh`: on Windows, use WSL or the `sh` that Git for Windows installs.
 
 There is no second path to keep in sync, and nothing that could drift between what the agent
 runs and what the gate runs.
@@ -125,6 +205,10 @@ is governance the model may simply not follow, and you would never know. So ever
 lives in a workflow shell step, and the preset and extension exist to make those checks
 reachable and legible — not to *be* the checks.
 
+The workflow is also a file in your project, and a project can change it. Every gate checks that
+it has not been changed in a way that removes the stop, and records the change when it has.
+[§8](#the-workflow-layer-cannot-protect-itself) says what that does and does not give you.
+
 ---
 
 ## 2. Install and scaffold
@@ -133,7 +217,7 @@ reachable and legible — not to *be* the checks.
 
 | Need | Why |
 |---|---|
-| Python 3.10+ | The validators |
+| [`uv`](https://docs.astral.sh/uv/getting-started/installation/) ≥ 0.5.25 | It gives each validator its packages. It also gets a Python 3.11 or later when the machine has none |
 | `specify` CLI ≥ 1.0.6 | Spec Kit itself |
 | A git repository | Every governed artifact is a version-controlled file |
 
@@ -167,7 +251,6 @@ four primitives, so the file route does once what the command route does per pro
 ```bash
 specify init --here --integration claude          # if not already a Spec Kit project
 specify bundle install specup
-python3 -m pip install -r .specify/extensions/openup/requirements.txt
 ```
 
 The bundle installs the extension, then the preset, then the four workflows. **The order is
@@ -178,10 +261,11 @@ refuses nothing. Installed alone, the preset reads as fully authoritative while 
 it names silently does not run.
 
 To install a working tree instead of a release — developing SpecUP, needing an unreleased
-change, or with no network — use the repository's own installer:
+change, or with no access to GitHub — use the repository's own installer. Its first run needs the
+Python package index, or a `uv` cache that has the PyYAML that `install.py.lock` names:
 
 ```bash
-python3 /path/to/specup/bundles/specup/install.py --project .
+uv run --frozen /path/to/specup/bundles/specup/install.py --project .
 ```
 
 Useful flags: `--dry-run` prints what would happen and checks the version pins without
@@ -189,28 +273,16 @@ touching anything; `--skip-record` omits the final provenance-recording call. Af
 route `specify bundle list` shows 0 components, which is correct and explained in
 [`bundles/specup/README.md`](../../bundles/specup/README.md#why-the-two-cannot-be-collapsed).
 
-**The `pip install` line is not optional.** `bundle install` says so itself — it prints
-`! Requires external tools: python3 >=3.10, pip: PyYAML>=6.0, jsonschema>=4.18,
-referencing>=0.30` from the bundle manifest — but a warning you scrolled past and an exit
-code you can see are different things, so check:
+**`uv` is not optional.** `bundle install` says so itself — it prints
+`! Requires external tools: uv >=0.5.25` from the bundle manifest — but a warning you scrolled
+past and an exit code you can see are different things, so check:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py; echo "exit=$?"
+sh .specify/extensions/openup/run.sh audit.py; echo "exit=$?"
 ```
 
 Exit `1` is the correct result on a fresh project — an empty plan is not a valid plan. Exit
-`2` means the dependencies are missing.
-
-`audit.py` is the right probe because it is one of the validators that needs all three.
-Missing `PyYAML` takes every validator to `2`; missing only the schema libraries is narrower,
-and the split is worth knowing when you are diagnosing a partial install:
-
-| Needs `jsonschema` + `referencing` | Runs on `PyYAML` alone |
-|---|---|
-| `validate_wbs`, `validate_risk`, `validate_trace`, `render_views`, `audit` | `validate_done`, `validate_context`, `select_work`, `derive_edges` |
-
-Either way the failure is an honest `2` rather than a gate that passes without evaluating,
-which is the property that matters.
+`2` means that the audit could not run, and the message on stderr says why.
 
 ### If you would rather scope the catalogs to one project
 
@@ -245,7 +317,7 @@ project, so `bundle-catalogs.yml` never needs the built-ins restated.
 ### Scaffold
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/init_openup.py --program "My Product"
+sh .specify/extensions/openup/run.sh init_openup.py --program "My Product"
 ```
 
 This creates seven directories and seeds seventeen authored files plus six capability
@@ -367,27 +439,27 @@ Most days you do not run a whole workflow. You run five commands.
 
 ```bash
 cd <project root>
-P=.specify/extensions/openup/scripts/python
+R=.specify/extensions/openup/run.sh
 
 # 1. What am I allowed to work on?
-python3 $P/select_work.py
+sh $R select_work.py
 
 # ... do the work ...
 
 # 2. Pick up what the filesystem changed under you
-python3 $P/derive_edges.py --write
+sh $R derive_edges.py --write
 
 # 3. Is the graph still sound?
-python3 $P/validate_wbs.py
-python3 $P/validate_risk.py
-python3 $P/validate_trace.py
-python3 $P/validate_done.py
+sh $R validate_wbs.py
+sh $R validate_risk.py
+sh $R validate_trace.py
+sh $R validate_done.py
 
 # 4. Keep the generated documents in step
-python3 $P/render_views.py --write
+sh $R render_views.py --write
 
 # 5. Where do we stand overall?
-python3 $P/audit.py
+sh $R audit.py
 ```
 
 Why in that order:
@@ -413,7 +485,10 @@ Or, through the agent: `/speckit.openup.audit`, `/speckit.openup.gate`,
 ## 4. The data model, store by store
 
 Everything is a version-controlled file under `.specify/`. There is no database and no hidden
-state. Four JSON Schemas in `.specify/extensions/openup/schemas/` enforce the shapes;
+state. Four JSON Schemas in `.specify/extensions/openup/schemas/` enforce the shapes of the
+stores. A fifth, `evidence.schema.json`, enforces the shape of an evidence record
+([§7](#the-evidence-records)). A sixth, `config.schema.json`, names the keys of the
+configuration file ([§11](#11-configuration-reference)).
 [`ID-GRAMMAR.md`](../../extensions/openup/schemas/ID-GRAMMAR.md) beside them is the normative
 statement of identifiers, relations and provenance.
 
@@ -561,6 +636,11 @@ creates enters at `DRAFT`.
 file `critical_contracts_defined` checks the existence of. An artifact with no `source` of its
 own inherits the registry file it was declared in.
 
+**Every entry is checked against the schema.** `validate_trace.py` runs `ART-000` over each entry
+and reports every entry that does not conform, with its id, all at once. The schema takes a
+source path as an id, so an id with a misspelt prefix, such as `RQ-AUTH-0001`, passes. The check
+does not compare an id with the `type` of its entry.
+
 ### 4.2 `.specify/wbs/wbs.yaml` — the work breakdown structure
 
 ```yaml
@@ -703,6 +783,9 @@ Accepting a live risk requires a named human:
     note: "Rewrite scheduled Q2; interim manual verification in place."
 ```
 
+Where CI runs `validate_change.py`, register the risk in one change and accept it in the next
+([§7](#what-a-change-does)).
+
 ### 4.4 `.specify/traceability/*.yaml` — the edges
 
 ```yaml
@@ -785,6 +868,13 @@ traceability:
     exclude: ["**/*.generated.*", "**/node_modules/**", "**/*.test.*", …]
 ```
 
+**Where the list of files comes from.** When the project root is the top of a git repository, the perimeter is listed from the git index.
+The files on disk that the index does not hold are listed too, so a new file counts before you
+commit it. No ignore rule applies: a file that `.gitignore` names is judged if an `include` pattern
+matches it, and only `exclude` takes it out. An ignore file can be local to one machine, and a local
+file must not change the perimeter. In any other root the tree is walked, and it gives the same
+files more slowly.
+
 Two things about it that bite in practice.
 
 **Keep the test exclusions in step with `testing.stem_suffixes`.** A test file that a
@@ -848,7 +938,7 @@ recorded as `derived` would be worse than no edge at all.
 Regenerate, never hand-write:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
+sh .specify/extensions/openup/run.sh derive_edges.py --write
 ```
 
 Real output from the fixture, in report mode:
@@ -885,7 +975,8 @@ Two decisions inside that are worth knowing before you rely on it.
 **`status`, `approvals` and `baseline` are excluded from the fingerprint.** An approval is
 about *what* was approved, not where the artifact sits in the state machine. Advancing
 `APPROVED → BASELINED` must not void a signature; editing the requirement's title or owner
-must.
+must. The `evidence` of a WBS node is excluded too, because the Definition of Done needs it on a node
+that is done: the last step of a task must not void the approvals that the task worked under.
 
 **A source path fingerprints as the path, not the file's bytes.** An approved edge to a file
 records *which file was approved for this role*. Source churn is continuous and expected, and
@@ -903,7 +994,7 @@ Nobody can compute that hash by hand, so there is a tool. Shipping the check wit
 have recreated the defect it closes — a required field nobody can write correctly.
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/approve_edge.py \
+sh .specify/extensions/openup/run.sh approve_edge.py \
   --from REQ-AUTH-0014 --relation refines --to BUS-OBJ-0017 \
   --by product-owner --note "Scope confirmed at the Elaboration review"
 ```
@@ -922,14 +1013,15 @@ It refuses three things, each with a reason:
 
 **The honest limit.** This binds an approval to content. It does **not** prove a human was
 involved — an agent can run the command and pass `--by product-owner` exactly as a person can.
-The only real anchor available is `--commit` pointing at a signed commit, and verifying that
-against git is not implemented. Read `approved` as *"someone took accountability under this
+The only real anchor available is `--commit` pointing at a signed commit. `APV-002` verifies that
+signature against the project's `allowed-signers`; with no key listed there, nothing verifies.
+Only SSH signatures count. Read `approved` as *"someone took accountability under this
 name"*, never as *"a human checked this"*.
 
 ### What the numbers actually say
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json \
+sh .specify/extensions/openup/run.sh validate_trace.py --json \
   | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['metrics'], indent=2))"
 ```
 
@@ -977,8 +1069,9 @@ computing coverage over nothing.
 
 ## 6. Check reference
 
-69 named checks across eleven validators, plus `GATE-000`. Every one is listed here with what
-it checks, why it exists, and what to do when it fires.
+83 named checks across 14 scripts, plus `GATE-000`. Every one is listed here with what
+it checks, why it exists, and what to do when it fires. One more id, `CFG-001`, is not a check in
+a verdict. It ends a run before any check runs, and it is described at the end of this section.
 
 Severity is not uniform, and where it varies it is deliberate. The governing principle:
 **a missing thing warns; a misleading thing fails.** An absent context map is a gap in
@@ -1028,11 +1121,12 @@ over *open* risks only — a closed or accepted risk with no mitigation is a dec
 Booleans tell you whether you are compliant now; ratios tell you whether you are getting
 better.
 
-### `validate_trace.py` — 14 checks
+### `validate_trace.py` — 15 checks
 
 | Id | Sev | Checks | Why, and what to do |
 |---|---|---|---|
 | `TRC-000` | FAIL | Every store, **as written**, conforms to `traceability.schema.json` | Validates the parsed documents, not a reconstruction of them. Every store is reported at once, so one fix-validate cycle does not become five |
+| `ART-000` | FAIL | Every artifact entry in the registry stores conforms to `artifact.schema.json` | The registry was the one store that nothing read against its schema. Every entry is reported at once, and the evidence starts with its id. Fix the field the evidence names. The check does not run on a graph with no edges: the command stops at `TRC-000` |
 | `TRC-001` | FAIL | No duplicate `(from, relation, to)` across merged stores | Two copies of an edge are two things that can diverge |
 | `TRC-002` | FAIL | Both endpoints resolve (unless `status: broken`) | A dangling id or a deleted file. This is the check that catches a rename |
 | `TRC-003` | FAIL | The relation is legal for its endpoint types | `implements` from a Risk to a Contract fails rather than landing quietly |
@@ -1041,11 +1135,11 @@ better.
 | `TRC-006` | FAIL | Requirement→verification coverage meets the same threshold | A requirement nothing verifies is a hope |
 | `TRC-007` | FAIL | Backward coverage over the perimeter meets `coverage_thresholds.backward` | Reachability is **undirected** and capped at 6 hops — a file is traced if it is *connected* to intent, whichever way the arrows point |
 | `TRC-008` | FAIL | No orphans, in six categories (below) | |
-| `TRC-009` | FAIL | Edges touching a `BASELINED`+ **requirement** meet `baseline_min_provenance` | Scoped to requirements on purpose: a verified test case does not need an approved edge to exist. `derived` edges are exempt — reproducible evidence outranks a signature |
+| `TRC-009` | FAIL | Edges touching a `BASELINED`+ **requirement** meet `baseline_min_provenance` | Scoped to requirements on purpose: a verified test case does not need an approved edge to exist. `derived` edges are exempt — reproducible evidence outranks a signature. An approval of content that has since changed counts as `asserted`: read the content again, and approve it again |
 | `TRC-010` | FAIL | Every `derived` edge is reproduced by the rule it names | **Never fixable by relabelling.** Either the claim is wrong or the filesystem is. Edges naming an unimplemented rule are counted, not failed |
 | `TRC-011` | FAIL | Every edge an implemented rule produces is present in some store | The one check here with a mechanical fix: `derive_edges.py --write` |
 | `TRC-012` | FAIL / SKIP | Every acceptance criterion has ≥1 scenario executing it. **SKIP** if `require_scenario_per_ac: false` | A criterion nobody wrote a scenario for has not been specified, only asserted |
-| `TRC-013` | **WARN** | Every `approved` edge still matches its `approved_endpoints_hash` | Warns rather than fails, and demotes the edge out of `approved_verified`. A stale hash after a legitimate edit is a normal event, and failing the whole validator would make people avoid `approved` entirely — which is how the feature dies a second time |
+| `TRC-013` | **WARN** | Every `approved` edge still matches its `approved_endpoints_hash` | Warns rather than fails, and demotes the edge out of `approved_verified`. On a baselined requirement `TRC-009` also fails, when `baseline_min_provenance` is `approved`. A stale hash after a legitimate edit is a normal event, and failing the whole validator would make people avoid `approved` entirely — which is how the feature dies a second time |
 
 `TRC-008` orphan categories:
 
@@ -1119,17 +1213,17 @@ An approval carries a provenance level, mirroring the one an edge carries:
 
 | Level | Meaning |
 |---|---|
-| `witnessed` | `approval.commit` resolves **and** carries a signature that verifies against `approvals.allowed_signers` |
+| `witnessed` | `approval.commit` resolves **and** carries an SSH signature that verifies against `approvals.allowed_signers` |
 | `claimed` | a name and a date, and nothing tying them to a person |
 
 | Id | Sev | Checks | Why, and what to do |
 |---|---|---|---|
 | `APV-000` | FAIL | `.specify/governance/approval-matrix.md` names at least one approver | Every other check is weaker without it. With the "who" column blank, anyone can approve anything and the matrix is decorative. **Fill in the column** |
 | `APV-001` | FAIL | A declared `approval.commit` resolves to a real commit here | A sha that is not in this repository is a citation to nothing |
-| `APV-002` | FAIL | That commit's signature verifies against the project's allowed signers | The trust root decides, not the presence of a signature — otherwise anyone who can commit can approve. A missing `allowed-signers` file fails here too, rather than passing silently |
+| `APV-002` | FAIL | That commit's SSH signature verifies against the project's allowed signers, and each line of that file reads the same on every machine | The trust root decides, not the presence of a signature — otherwise anyone who can commit can approve. A missing `allowed-signers` file fails here too, rather than passing silently. An OpenPGP or X.509 signature fails and is named, because git checks it against the keyring of the machine and not against the file. Each line of the file is checked whenever the file exists, also when no approval declares a commit. A line fails when its key type is one that some OpenSSH versions do not read, when a `valid-after` or `valid-before` time has no `Z`, when it holds a character that is not printable ASCII, or when an option value is not in double quotes. A line that fails verifies no signature |
 | `APV-003` | FAIL | `approval.by` is a name the matrix records | An approval under a name nobody agreed to is not an approval |
 | `APV-004` | **WARN** | Every approval declares a commit | A migration, not a defect: `commit` is optional in the schema and existing approvals predate the check. The warning makes the gap visible from day one |
-| `APV-005` | FAIL | Every approval at or above `approvals.require_witness_at_or_above` is witnessed | The ratchet. `null` by default, so an upgrading project is told without being broken. Set it to `BASELINED` once your approvals carry commits, and **raise it as a decision — never lower it to make a run go green** |
+| `APV-005` | FAIL | Every approval at or above `approvals.require_witness_at_or_above` is witnessed: its signature verifies. A commit that only exists is not enough. A floor that is not a governance state fails, because it would check no approval | The ratchet. `null` by default, so an upgrading project is told without being broken. Set it to `BASELINED` once your approvals carry commits, and **raise it as a decision — never lower it to make a run go green** |
 
 Metrics: `approvals`, `witnessed`, `claimed`, `named_approvers[]`, `witness_floor`.
 
@@ -1209,6 +1303,78 @@ otherwise read a green docs line as a statement about code nothing opened.
 readings of one page, which is how the `cits-crypto` truth table went wrong. What the check
 buys is that a claim of corroboration has to say what corroborated what; whether those two
 things are genuinely independent is a human judgement, and an ADR is where it gets recorded.
+
+### `validate_workflows.py` — 4 checks
+
+The workflow is where a failed gate becomes a consequence, and a project can change an installed
+workflow without leaving a trace in any verdict. This reads the installed workflows at
+`.specify/workflows/openup-*/workflow.yml` and the overlays under
+`.specify/workflows/overlays/openup-*/`. Every gate runs it as the condition
+`enforcement_intact` ([§7](#7-gates)). It does not import Spec Kit, and it does not read a
+workflow whose id does not start with `openup-`.
+
+Eight steps are **protected**. Six are in every phase workflow: `evaluate-gate`,
+`halt-if-unevaluable`, `cannot-evaluate`, `enforce-gate`, `gate-failed` and `record-override`.
+Two are in `openup-construction` only: `select-work` and `check-done`.
+
+| Id | Sev | Checks | Why, and what to do |
+|---|---|---|---|
+| `WFL-001` | FAIL | No overlay removes or replaces a protected step, or a step that holds one | Removing `enforce-gate` lets a run complete over a FAIL. Remove the edit from the overlay |
+| `WFL-002` | FAIL | No overlay inserts a step between `evaluate-gate` and the branches on its exit code | A step there can change what the branches read. Insert it somewhere else |
+| `WFL-003` | FAIL | Every installed OpenUP workflow still holds its gate block: the steps are present and in order, `evaluate-gate` sets `continue_on_error`, the first `if` step stops on every exit code except `0` and `1`, the second branches on `1`, `cannot-evaluate` ends with exit `2`, `gate-failed` offers `reject` with `on_reject: abort`, and `record-override` runs `record_override.py` with no `continue_on_error` | The rules `tests/test_workflows.py` holds the shipped source to, run on the copy you installed. Restore the step from the shipped workflow file |
+| `WFL-004` | **WARN** | Every other overlay of an OpenUP workflow is named, and so is a disabled one | An overlay is legal, and it must be visible. A disabled overlay changes no run, so it warns and says what enabling it would do |
+
+**An overlay the check cannot read is exit `2`.** Invalid YAML, a document that is not a mapping,
+`edits` missing or empty, an `extends` that does not match the folder, an `id` that is not
+lowercase letters, digits and hyphens, an unknown or doubled operation, an edit with no anchor,
+an `enabled` that is not `true` or `false`, and a symlinked overlay all end the run with a
+message that names the file. Inside a gate the same failure ends only the one condition: see
+[§8](#the-workflow-layer-cannot-protect-itself).
+
+This records a change. It does not prevent one.
+
+Metrics: `workflows` (the installed ids) and `overlays` (how many were read).
+
+### `validate_evidence.py` — 2 checks
+
+Reads the three records a gate scores, in `.specify/evidence/`, against
+`evidence.schema.json`, and compares the commit each one names with `HEAD` and with the
+traceability perimeter. Three gate conditions go through it ([§7](#the-evidence-records)). A
+record that is absent is not judged here: the condition that reads it fails for the absence.
+
+| Id | Sev | Checks | Why, and what to do |
+|---|---|---|---|
+| `EVD-000` | FAIL | Every record that is present conforms to the schema: the envelope, and the fields its condition reads | A record with no commit cannot be tied to anything. Write the record in the shape the schema holds |
+| `EVD-001` | FAIL | Every record names `HEAD`, or a commit with no change to the perimeter since | A test result for other code says nothing about this code. Run the work again at `HEAD` |
+
+Exit `2` when git is needed and cannot answer. A record that fails `EVD-000` is rejected before
+git is asked. This does not check that a record is true. `EVD-002` has no approved wording and is
+not built.
+
+Metrics: `present` and `absent`, the names of the records.
+
+### `validate_change.py` — 7 checks
+
+Reads three commits and not one tree: the target (`--base`), the commit of the change (`--head`,
+`HEAD` by default), and what a merge of the two holds. `--summary FILE` also adds the report to
+that file as Markdown. It reads commits, so commit before you run it. The audit and the gates do
+not call it, because they have no target to compare with.
+
+| Id | Sev | Reports a change that… | Why, and what to do |
+|---|---|---|---|
+| `CHG-001` | WARN | edits a protected path, with its class from `evaluator-surface.yml` | The change is judged without these edits, and the next one is judged with them. Read each one |
+| `CHG-002` | WARN | edits a configuration key, and says whether the new value is weaker, stricter, or of no known direction. Weaker is a higher exposure threshold, a lower coverage threshold, a smaller perimeter, one more exclusion, one condition fewer | A gate that passes after a weaker value can pass because of it. A stricter value judges the next change. It compares the configuration in force; an edit to the defaults that an extension ships is a `CHG-001` line |
+| `CHG-003` | FAIL | adds or edits an approval **and** writes the content that the approval is for; edits an artifact, a risk or what an approved edge itself says, and keeps the approval it had; or approves a text that the target no longer has. The `approved_endpoints_hash` of an edge is part of its approval | Take the approval out, merge the content, and approve it in the next change. Four things are a WARN: an approval of content that the target already has, an approval that is withdrawn, an edit of an endpoint of an approved edge, which makes the approval void (`TRC-009` and `TRC-013` do not count it), and an edited file that an approved record names as its source |
+| `CHG-004` | WARN | moves an artifact to a state past `REVIEW`, and says so when it has no approval | With no approval there is nothing for `CHG-003` to refuse |
+| `CHG-005` | WARN | lowers the probability or the impact of a risk, or accepts, closes or removes it | It names the threshold that the exposure falls below |
+| `CHG-006` | WARN | removes a requirement or an edge, gives an edge a label that claims more, or sets an edge to or from `broken` or `superseded` | Coverage is a ratio, and a removed requirement raises it |
+| `CHG-007` | WARN | removes a test or a scenario that verified a requirement: its record, its file, or the scenario's tag | A test that is removed from a file that stays is not seen |
+
+A WARN says that a class of edit is there. It does not say that the edit is wrong. When a change
+also edits the configuration, `CHG-003` reads the change a second time with the target's, so a
+store path that the change moves hides no approval.
+
+Metrics: `base`, `head` and `evaluated`, the three commits, and `changed_paths`.
 
 ### `select_work.py` — 3 checks and 9 readiness rules
 
@@ -1303,23 +1469,46 @@ the exit code and gives the caller something to parse.
 
 ### `evaluate_gate.py` — `GATE-000` plus one check per condition
 
-`GATE-000` fires only when the gate name is not in config, and lists the configured gates.
+`GATE-000` fires when the gate name is not in config, and lists the configured gates. It also
+fires when the gate has no conditions, because a gate that checks nothing is not a gate.
 Otherwise each condition becomes a check named after itself. See [§7](#7-gates).
+
+### `CFG-001` — an unknown configuration key
+
+`CFG-001` is not a check in a verdict. It ends the run. Every command that loads
+`openup-config.yml` reads the file against `config.schema.json`. A key that the schema does not
+name stops the run at exit `2`, before any check runs. The message names the file, every unknown
+key with its dotted path, and the keys that are allowed at that place. This is the output of
+`validate_risk.py` on a copy of the fixture with `high_exposure_threshold` misspelt, with the
+project path shortened:
+
+```
+ERROR: <root>/.specify/extensions/openup/openup-config.yml: CFG-001: unknown configuration key `risk.high_exposure_treshold` (the keys allowed there are: critical_exposure_threshold, high_exposure_threshold, require_mitigation_at_or_above, require_residual_reduction, require_verification_at_or_above, store)
+```
+
+The exit code is `2` and not `1`, because a run that cannot say what its configuration is has
+not been evaluated. Before this check, that misspelt key left `validate_risk.py` at exit `0`, and
+it reported the threshold as `0.4`.
+
+The schema names keys and never values. A value of the wrong type is a known key, so `CFG-001`
+does not find it. A gate id is open, because a project may define its own gates, and each gate
+may hold `phase` and `conditions` only. The keys under `contracts` are named so that a project can
+declare them. Nothing reads them ([§13](#13-what-specup-does-not-do)).
 
 ---
 
 ## 7. Gates
 
-Four milestone gates. **23 condition declarations over 22 implementations** (`wbs_valid`
-appears in two gates), all declared in `openup-config.yml` and implemented in
-`evaluate_gate.py`.
+Four milestone gates. **29 condition declarations over 24 implementations** (`wbs_valid` and
+`human_approvals_witnessed` appear in two gates, `enforcement_intact` in all four), all declared
+in `openup-config.yml` and implemented in `evaluate_gate.py`.
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/evaluate_gate.py \
+sh .specify/extensions/openup/run.sh evaluate_gate.py \
   --gate GATE-LIFECYCLE_ARCHITECTURE --json
 ```
 
-### Two rules the implementation holds to
+### Three rules the implementation holds to
 
 **Absence of evidence is not evidence.** A missing test report, review record or architecture
 baseline *fails* its condition. A gate that passed because a file was never written would be
@@ -1328,6 +1517,152 @@ worse than no gate at all.
 **Conditions fail closed.** A condition declared in config with no implementation fails, and
 says so. A condition that raises an exception fails, naming the exception. Neither is ever
 skipped — a check that silently disappears is the one you will never notice is gone.
+
+**A gate with no conditions fails.** A verdict is `FAIL` only when a check fails, so a gate with
+no checks would pass. `GATE-000` fails it and names the gate.
+
+### Which files decide a verdict
+
+The extension lists, in `evaluator-surface.yml`, each path that decides a gate verdict. The list puts each path in a class, says what the class decides, and
+says whether it is `protected`: whether the party that a gate judges must not write it. The
+validators, the configuration, the trust root, the workflows and the evidence records are protected.
+Your stores, specifications and source are not, because writing them is the work.
+
+Three classes need a word, because the reason for each is not in its name:
+
+- A context map (`index.md`) is writable, because the audit checks each id that it names against
+  your stores (`CTX-002`). A map stays protected when an earlier class protects its directory by
+  a pattern, as for `.specify/governance/`, `skills/` or `.github/`.
+- The developer tooling (go-task's `Taskfile.yml` and its other names, `.pre-commit-config.yaml`
+  and `tools/`) is protected. A gate reads one only when a registered artifact names it as its
+  source, and then the gate reads the target's copy. The class comes after the class of your
+  stores and your perimeter, so a project whose perimeter covers `tools/` keeps it writable.
+- The source files that registered artifacts name are writable, and their class comes last. So a
+  source cannot make a protected path writable. It can still make writable a path that no class
+  matches.
+
+A change to a protected path that no gate reads, such as the Taskfile, changes no verdict. The
+tree keeps the target's copy, and `CHG-001` reports the path.
+
+A path that no class matches is protected. The list can miss a file, and this makes the omission one that a person looks
+at. The list does not cover the interpreter and its packages, or `git` itself.
+
+### Evaluating a change
+
+A gate reads its thresholds, its validators and its evidence from the tree that it judges, so a
+change could write what judges it. `evaluation_tree.py` builds the tree to judge instead:
+
+```bash
+sh <base>/.specify/extensions/openup/run.sh evaluation_tree.py \
+  --root <change> --base <target commit> --head <change commit> --tree <new directory>
+```
+
+The evaluation of a change takes from that change only the paths that are not protected and the engine's Python source files. Every
+other protected path comes from the target commit. The target commit's configuration and registry
+decide the classes. The command stops with exit `2` when a submodule or a symbolic link differs. It
+also stops when a change would replace a protected file or directory.
+
+Run the copy of the script that belongs to the target branch. Run the gate or the audit from that
+same copy, on the new tree. Do not run a file of the new tree.
+
+The engine's Python source files are `extensions/openup/scripts/python/**/*.py`, and only a
+repository that develops SpecUP has them. There the engine is the work under review, so the audit
+traces it as the change wrote it. The evaluator runs from outside the tree, so those files are
+only read. An installed engine under `.specify/` stays protected.
+
+Continuous integration evaluates each change to the main branch on a machine that the author does not control. The evaluator for a change comes from the branch that the change targets. In this repository
+`.github/workflows/governance.yml` does both, and it runs `validate_change.py` last.
+
+Continuous integration runs the lowest and the highest Spec Kit version in the declared range. In
+this repository `.github/workflows/ci.yml` reads the range from `extension.yml` when it runs, so a new
+Spec Kit release can fail a change that did not cause the failure.
+
+Two rules are yours, because a file cannot make them:
+
+- Require the `ci` and `governance` checks on the main branch.
+- Have a person read each change to `.github/` before it merges. GitHub runs the workflow file
+  that the change itself holds.
+
+A code-owner review for `.github/` makes the second rule, when a code owner is not the author of
+the pull request. GitHub does not let the author of a pull request approve it. So when one person
+writes every pull request and is the only code owner, nothing enforces the rule.
+
+The audit of this repository fails for documented reasons, so the workflow compares its
+violations with a list of known ones, `.github/known-audit-failures.txt`, line by line. The list
+of the target branch decides. The list of the evaluated commit, which is the change merged into
+its target, can remove lines from it. A removed line whose violation is gone is green, and one
+whose violation still happens is red. No check confirms that the repair is real, so the run names
+each such line on its summary page, for a person to read.
+
+A line that the change adds is red, with one exception. A high risk that is open and has no
+mitigation fails the audit, and `CHG-003` refuses its acceptance in the change that registers it.
+So a change can add the lines that a risk causes, when that change registers the risk as `open` or
+reopens it from `accepted`. The run audits the tree a second time as if those risks were accepted,
+allows only the lines that are then gone, and names them on the summary page.
+
+A line of the list shows `N` for the exposure of a risk and for the threshold beside it, so a risk
+that you assess again keeps its line. In the `CONSTRUCTION` and `TRANSITION` phases, a risk that grows
+past the critical threshold gets a new one, because the gate names each open critical risk. In
+`INCEPTION` and `ELABORATION` no line reports it.
+
+### What a change does
+
+The audit reads one tree, so a threshold that a change raises and one that was always there look
+the same to it. `validate_change.py` compares the change with its target
+([§6](#validate_changepy--7-checks)):
+
+```bash
+sh <base>/.specify/extensions/openup/run.sh validate_change.py \
+  --root <change> --base <target commit> --head <change commit>
+```
+
+A change that weakens a threshold, a perimeter, or a gate condition is reported before it merges.
+It is not refused. While one person writes and merges every change, a check that refused it would
+have nobody who could clear it. When a second person can approve, require that person to read the
+report.
+
+An approval that the author of a change adds does not approve that change. `CHG-003` fails on one.
+It never compares names, because the author writes every name that a change holds. It compares
+content: an approval counts only for content that the target already has. So a new risk needs two
+changes:
+
+1. Register the risk as `open`. A high risk with no mitigation fails the audit until it is
+   accepted, and a person decides that merge. In this repository, add the lines that it fails to
+   `.github/known-audit-failures.txt`. SpecUP does not install that list or its script.
+2. Accept it, with its `acceptance_approval`, and remove those lines.
+
+A requirement or an edge needs two changes also: write it in one, and approve it in the next. To
+reword an approved requirement, withdraw its approval and put its state back in the same change.
+With `baseline_min_provenance: approved`, a new edge to a `BASELINED` requirement fails `TRC-009`
+until it is approved. So put the requirement back to `APPROVED` in the change that adds the edge,
+and set `BASELINED` again in the change that approves it.
+
+The two changes must reach the main branch in two pushes, because a push is judged as one change.
+A revert that brings an approval back with its old text is one change also, so leave the approval
+out of it and approve again.
+
+The target's engine reads the change. So a new configuration key needs two changes: merge the
+engine that knows it, and set it in the next. The project must be at the top of its repository.
+
+Limits, so that nobody trusts this for more than it does:
+
+- It proves that the content was on the target before its approval was. It does not prove that a
+  second person read it.
+- After a change is updated from its target, an approval in it can stand on a text that its author
+  did not read. Only a hash of the content in the approval would show that, and only an edge has one.
+- An approval in a comment or in prose is not seen.
+- A record's approval is for the record. When the file that it names as its source changes, the
+  approval stays, and the report names the file and the record.
+- The check judges a change. The audit does not repeat it for what is already on the target.
+
+### Evidence in a pipeline
+
+Evidence records are protected, so a record that a change brings is not read. Until a CI job
+writes them, a change inside the perimeter fails the conditions that score evidence.
+
+Every git command of the evaluator ignores the user and system git settings. It drops every `GIT_*` variable, apart from a
+`safe.directory` that the caller passes, and it needs git 2.32 or later. The repository's own
+`.git/config` is still read; the tree that CI builds is a fresh clone and has none that anyone added.
 
 ### `GATE-LIFECYCLE_OBJECTIVES` — Inception
 
@@ -1340,6 +1675,7 @@ skipped — a check that silently disappears is the one you will never notice is
 | `initial_risks_registered` | The risk register is not empty |
 | `wbs_levels_1_to_3_valid` | L1, L2 and L3 nodes exist and `WBS-001..003` pass |
 | `requirements_have_owners` | Every registered requirement names an owner, and there is at least one requirement |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `GATE-LIFECYCLE_ARCHITECTURE` — Elaboration
 
@@ -1351,8 +1687,10 @@ skipped — a check that silently disappears is the one you will never notice is
 | `all_high_risks_have_mitigation` | `RISK-004` **and** `RISK-005` pass |
 | `requirements_traceable` | `TRC-005` **and** `TRC-006` pass |
 | `critical_contracts_defined` | ≥1 `CONTRACT-*` is registered and its declared `source` file exists. **The OpenAPI/AsyncAPI document itself is never parsed** |
-| `security_review_complete` | `.specify/evidence/security-review.json` exists and its `status` is `passed` |
+| `security_review_complete` | `.specify/evidence/security-review.json` exists, conforms to the evidence schema, is current for the perimeter, and its `status` is `passed` |
 | `wbs_valid` | `validate_wbs.py` reports no FAIL |
+| `human_approvals_witnessed` | `APV-000` **and** `APV-003` pass: the approval matrix names somebody, and nobody approved under a name that it does not record. It does not need a signature |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `GATE-INITIAL_OPERATIONAL_CAPABILITY` — Construction
 
@@ -1363,10 +1701,11 @@ skipped — a check that silently disappears is the one you will never notice is
 | `wbs_valid` | `validate_wbs.py` reports no FAIL |
 | `forward_coverage_met` | `TRC-005` passes |
 | `backward_coverage_met` | `TRC-007` passes |
-| `acceptance_scenarios_passing` | `.specify/evidence/acceptance-results.json` exists, has ≥1 scenario and zero failures |
+| `acceptance_scenarios_passing` | `.specify/evidence/acceptance-results.json` exists, conforms to the evidence schema, is current for the perimeter, has ≥1 scenario and zero failures |
 | `definition_of_done_met` | Every node claiming `done` survives `validate_done.py` |
 | `no_open_critical_risks` | No risk at or above `critical_exposure_threshold` is still open |
 | `no_orphans` | `TRC-008` passes |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `GATE-PRODUCT_RELEASE` — Transition
 
@@ -1378,7 +1717,9 @@ skipped — a check that silently disappears is the one you will never notice is
 | `release_evidence_complete` | All four of `release-readiness.md`, `deployment-plan.md`, `operations.md`, `acceptance-report.md` exist |
 | `no_open_high_risks` | No risk at or above the high threshold is still open |
 | `traceability_final` | `validate_trace.py` reports no FAIL **and** ≥50% of edges are independently verifiable |
-| `security_validation_passed` | `.specify/evidence/security-validation.json` exists, passed, with zero critical findings |
+| `security_validation_passed` | `.specify/evidence/security-validation.json` exists, conforms to the evidence schema, is current for the perimeter, passed, with zero critical findings |
+| `human_approvals_witnessed` | `APV-000` **and** `APV-003` pass: the approval matrix names somebody, and nobody approved under a name that it does not record. It does not need a signature |
+| `enforcement_intact` | `WFL-001` to `WFL-003` pass: no installed workflow has lost a step that stops a failed gate |
 
 ### `traceability_final` deserves its own paragraph
 
@@ -1394,6 +1735,63 @@ typing a different word. `derived_verified` counts only edges a rule actually re
 run; `approved_verified` counts only signatures that still match their endpoints. A graph
 cannot buy its way past this condition by renaming its own claims at either level.
 
+### `enforcement_intact` is on all four gates
+
+A workflow is a file in your project, so it can be changed in the project. The condition runs
+`validate_workflows.py` (see [§6](#6-check-reference)) and fails when `WFL-001`, `WFL-002` or
+`WFL-003` fails. Every phase workflow ends with the same gate block, so every gate carries it.
+`WFL-004` warnings do not fail it. [§8](#the-workflow-layer-cannot-protect-itself) says what it
+records and what it cannot do.
+
+A project that installs no OpenUP workflow passes. The worked example in `examples/` is such a
+project, so the condition passes there and says nothing about any workflow.
+
+**Add it by hand to an older config.** A gate's `conditions` list in a project config
+**replaces** the shipped list. It is not merged. A config written before this condition existed
+does not run it, and nothing reports that. Add `- enforcement_intact` to each of the four gates.
+
+### The evidence records
+
+Three conditions score a JSON record: `security_review_complete`, `security_validation_passed`
+and `acceptance_scenarios_passing`. A record is no longer any file with the right key. With
+`acceptance-results.json` set to `{"total": 1}`, the Construction gate used to pass. Every record
+carries an envelope that names the commit it describes, and
+`.specify/extensions/openup/schemas/evidence.schema.json` holds its shape:
+
+```json
+{
+  "schema_version": "1.0",
+  "producer": "pytest in the ci job",
+  "subject": { "git_commit": "the full commit id, 40 hexadecimal digits" },
+  "generated_at": "2026-12-09T10:00:00Z",
+  "total": 12, "passed": 12, "failed": 0, "failures": []
+}
+```
+
+`producer` is a name a reader can look up. Nothing proves that the named producer wrote the
+record. The three counts of the acceptance record are required, and so are `status` in the two
+security records and `critical_findings` in `security-validation.json`: a count that is missing
+used to read as zero. `.specify/governance/security-practices.md` shows the two security records
+in full.
+
+`validate_evidence.py` ([§6](#6-check-reference)) reads each record, and a condition fails the
+moment a record fails either check:
+
+- **A record that does not conform** fails its condition. The evidence names each field at fault.
+- **A record that is not current** fails its condition. A record is current when it names
+  `HEAD`, or when the diff from its commit to `HEAD` touches nothing in the traceability
+  perimeter. A commit that this repository does not hold is not current. So write the record,
+  then commit it: `HEAD` is then one commit past the one the record names, and the only change
+  between them is the record.
+
+**When git cannot answer, the gate does not run.** A missing git binary, a project that is not a
+repository, and a repository with no commit all end the run at exit `2`, and only when a record
+that conforms has to be compared. A record that is missing, or does not conform, never asks git.
+
+**This checks the shape and the commit. It does not check the truth.** The check reads committed
+files, so a change that is not yet committed does not make a record stale. The verdict states
+whether the tree was dirty (§1).
+
 ### A real gate result
 
 ```
@@ -1404,6 +1802,8 @@ Gate GATE-LIFECYCLE_ARCHITECTURE
   [PASS] critical_contracts_defined  1 contract(s) registered
   [PASS] security_review_complete  security review status: passed
   [PASS] wbs_valid  WBS validation PASS
+  [PASS] human_approvals_witnessed  3 approval(s), 7 named approver(s)
+  [PASS] enforcement_intact  0 installed OpenUP workflow(s) and 0 overlay(s) read
   Status: PASS
 ```
 
@@ -1412,7 +1812,7 @@ problems hides what was actually checked — and what was checked is half of wha
 
 ### `audit.py` puts it together
 
-`audit.py` runs all five validators plus the gate matching your current `lifecycle.phase`, and
+`audit.py` runs seven validators (WBS, risk, traceability, done, approvals, context and docstrings) plus the gate matching your current `lifecycle.phase`, and
 fails on the conditions listed under `audit.fail_on`. Real output from the fixture:
 
 ```
@@ -1474,6 +1874,20 @@ Context hierarchy
   Dangling refs:   0
   Status: PASS
 
+Approvals
+  witnessed:    0  (0%)  a signature git verified
+  claimed:      3  (100%)  a name, and nothing tying it to a person
+  Named approvers: architect, backend-lead, iteration-owner, product-owner, qa-lead, release-owner, security-team
+  Witness floor:   not set (approvals.require_witness_at_or_above)
+  Status: PASS
+
+Docstrings
+  Analysed:        0 of 2 perimeter file(s)  (2 not analysed)
+  Documented:      0/0 exported symbol(s)  (0%)
+  Anchored:        0/0 file(s) name a governing artifact
+  Enforced:        DOC-002, DOC-005  (the rest warn; docs.enforce is the ratchet)
+  Status: PASS
+
 Gate GATE-LIFECYCLE_ARCHITECTURE
   [PASS] architecture_baselined  1 ADR(s), 0 not yet approved
   ...
@@ -1518,12 +1932,12 @@ model exists to prevent.
 ```yaml
 - id: evaluate-gate
   type: shell
-  run: "python3 .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <GATE> --json --out <evidence path>"
+  run: "sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE> --json --out <evidence path>"
   continue_on_error: true          # so the branches below are reachable
 
-- id: halt-if-unevaluable          # exit 2 -> setup fault, halt hard
+- id: halt-if-unevaluable          # no verdict -> setup fault, halt hard
   type: if
-  condition: "{{ steps.evaluate-gate.output.exit_code == 2 }}"
+  condition: "{{ steps.evaluate-gate.output.exit_code != 0 and steps.evaluate-gate.output.exit_code != 1 }}"
   then:
     - id: cannot-evaluate
       type: shell
@@ -1538,9 +1952,9 @@ model exists to prevent.
       options: [reject, override]
       on_reject: abort
 
-    - id: record-override
+    - id: record-override          # no continue_on_error: a failure to record stops the run
       type: shell
-      run: "... --out .specify/evidence/overrides/{{ context.run_id }}.json"
+      run: "... record_override.py --gate <GATE> --verdict <evidence path> --run-id {{ context.run_id }} --out .specify/evidence/overrides/{{ context.run_id }}.json"
 ```
 
 **`continue_on_error: true` looks like a weakening and is the opposite.** A non-zero shell step
@@ -1548,10 +1962,72 @@ halts the whole run by default — which enforces, but makes the human branch un
 leaves the operator with no verdict to read. Recording the exit code and branching on it
 explicitly keeps the failure consequential *and* legible.
 
-An `override` is a legitimate, logged human act, not a bypass. It writes the failing verdict to
-`.specify/evidence/overrides/<run_id>.json`, because an undocumented override is
-indistinguishable from a gate that never ran. Two overrides in a row on the same condition
-means the condition is wrong or the work is — decide which.
+An `override` is a legitimate, logged human act, not a bypass. The `record-override` step runs
+`record_override.py`, which writes `.specify/evidence/overrides/<run_id>.json`, because an
+undocumented override is indistinguishable from a gate that never ran. The record holds three
+things: the verdict the gate step wrote, which is the one you were shown, the run id, and the
+time of the override. It does not evaluate the gate again, so it cannot describe a different
+moment from the one you decided at.
+
+The step has no `continue_on_error`. An override that cannot be recorded stops the run, because
+a step that hid its own failure would let the run go on with no record. The command refuses,
+with exit `2` and never `1`, when the verdict is missing, belongs to a different gate, or did
+not fail. The record has no top-level `status`, so nobody can read it as a verdict that passed.
+
+Two overrides in a row on the same condition means the condition is wrong or the work is —
+decide which.
+
+### The workflow layer cannot protect itself
+
+[§1](#which-layer-can-actually-stop-you) says the workflow is the layer that can stop you. A
+workflow is also a file in your project. Spec Kit lets a project change an installed workflow in
+two ways: edit the installed file, or add an overlay under
+`.specify/workflows/overlays/<workflow>/`. Five lines are enough:
+
+```yaml
+# .specify/workflows/overlays/openup-elaboration/tidy.yml
+id: tidy
+extends: openup-elaboration
+edits:
+  - remove: halt-if-unevaluable
+  - remove: enforce-gate
+```
+
+With that overlay the run completes over a failed gate. The verdict file still says `FAIL`, and
+nobody is asked. A change like this used to leave no trace in any verdict.
+
+Every gate now carries the condition `enforcement_intact`, which runs
+[`validate_workflows.py`](#6-check-reference). It reads the installed workflows and their
+overlays. It fails when an overlay removes or replaces one of the eight protected steps, when an
+overlay inserts a step between `evaluate-gate` and the branches on its exit code, or when an
+installed workflow no longer holds its gate block. The failure names the file.
+
+**What this gives you is a record. It does not stop anything.**
+
+- The run above still completes. Nothing in the workflow layer can stop an overlay from
+  removing the branches. What changes is the verdict that `evaluate-gate` wrote: it fails and
+  names the overlay, so a reviewer who reads it sees the change.
+- An overlay that removes `evaluate-gate` itself leaves the run with no step that evaluates the
+  gate. The next direct run of `evaluate_gate.py` fails on it.
+- A paused run keeps the workflow that it started with, in `.specify/workflows/runs/<run-id>/`, and
+  `specify workflow resume` uses that copy. The check does not read it. After you update SpecUP,
+  start a paused run again and do not resume it.
+- A project with no installed OpenUP workflow passes. Deleting the workflow leaves nothing to
+  check, and the condition cannot tell that from a project that never installed one.
+- A file in the working tree cannot anchor its own enforcement. The anchor has to be a check that
+  runs outside the tree it judges. SpecUP ships none.
+
+**You can still customise a workflow.** An overlay that adds a step is legal. It shows as a
+`WFL-004` warning that names the file, and the gate still passes. An insertion fails only when it
+puts a step between the evaluation and its branch: `insert_after` on `evaluate-gate` or on
+`halt-if-unevaluable`, or `insert_before` on `halt-if-unevaluable` or on `enforce-gate`. Put your
+step before `evaluate-gate`, after `enforce-gate`, or at the end of the workflow. The check reads
+which step an edit is anchored on. It does not judge what the added step does.
+
+An overlay that is turned off (`enabled: false`) changes no run, so it warns and does not fail.
+The warning says what enabling it would do. An overlay that the check cannot read ends the
+single condition and not the run: the gate names the file and the exception, and every other
+condition is still reported.
 
 ### One security rule these files obey
 
@@ -1573,6 +2049,11 @@ Run against spec-kit 1.0.6 with the real engine:
 | Healthy | `Status: completed` — runs to the final step |
 | High-exposure risk stripped of its mitigation | `Status: paused` at `[gate-failed]` — **final step never reached** |
 | `wbs.yaml` corrupted so the graph cannot load | `Status: failed`, `exited with code 2` |
+| The same failing gate, then `override` | `Status: completed`; `record-override` exit `0`; the record holds the verdict, the run id and the time |
+| The same, but the override cannot be written | `Status: failed`, `exited with code 2` — **final step never reached** |
+| A healthy graph, and an overlay that removes `halt-if-unevaluable` and `enforce-gate` | `Status: completed` — the overlay works. `evaluate-gate` still exits `1`, and its verdict fails `enforcement_intact` and names the overlay file |
+| The same overlay, checked with `evaluate_gate.py` alone | Exit `1`, with the same file named |
+| An overlay that adds a step after `advance-phase` | `Status: completed`; the step runs; `WFL-004` warns and names the file |
 
 ---
 
@@ -1649,7 +2130,7 @@ beyond, a change is a change-control event rather than an edit.
 Never assess impact from memory or by reading around the code. Ask the graph:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of REQ-AUTH-0014
+sh .specify/extensions/openup/run.sh impact.py --of REQ-AUTH-0014
 ```
 
 Real output from the fixture, abbreviated:
@@ -1692,7 +2173,7 @@ requirement's blast radius includes both what refines it and what implements it.
 command answers the reverse question from a file:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/impact.py --of src/auth/authentication_service.ts
+sh .specify/extensions/openup/run.sh impact.py --of src/auth/authentication_service.ts
 ```
 
 `impact.py` is a **report, not a gate**. It always exits 0 when the graph loads. A validator
@@ -1716,23 +2197,27 @@ Per `.specify/governance/change-control.md`:
 ### 3. Expect the approvals to withdraw themselves
 
 Editing the artifact voids the signatures on edges touching it. `TRC-013` recomputes the hash,
-warns, and moves the edge out of `approved_verified` — the count the release gate scores.
+warns, and moves the edge out of `approved_verified` — the count the release gate scores. With
+`baseline_min_provenance: approved`, which is the default, `TRC-009` also fails until each edge of the
+baselined requirement is approved again.
 
 That is the mechanism working, not a problem to route around. Re-approve deliberately:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/approve_edge.py \
+sh .specify/extensions/openup/run.sh approve_edge.py \
   --from REQ-AUTH-0014 --relation refines --to BUS-OBJ-0017 --by product-owner
 ```
 
 ### 4. Re-baseline, then re-gate
 
-Increment `baseline.version` and collect a fresh approval. Do not delete the previous version
+Increment `baseline.version` and collect a fresh approval. Where CI runs `validate_change.py`, that
+is a change of its own: `CHG-003` fails an approval in the change that rewrites what it approves,
+and it fails the rewrite when the old approval stays ([§7](#what-a-change-does)). Do not delete the previous version
 — use `supersedes` so the history stays in the graph. The change is absorbed when the gate that
 covered the artifact passes again:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py --json
+sh .specify/extensions/openup/run.sh audit.py --json
 ```
 
 ### What this does not do
@@ -1745,9 +2230,19 @@ afterwards if you did not.
 
 ## 11. Configuration reference
 
-`.specify/extensions/openup/openup-config.yml`. Machine-local overrides go in
-`openup-config.local.yml`, which is gitignored. Layering is
-defaults < `openup-config.yml` < `openup-config.local.yml`, merged deeply.
+`.specify/extensions/openup/openup-config.yml`. It is the only configuration file the
+validators read. They merge it deeply over built-in defaults and read no other layer.
+
+**There is no machine-local override file.** A file named `openup-config.local.yml` is not read,
+whatever it holds. Older versions read it. It could empty a gate or change a threshold while no
+tracked file changed, so a local verdict and a CI verdict could disagree with no sign of why. If
+you have one, move the values you still need into `openup-config.yml`, where a reviewer sees
+the change.
+
+**An unknown key ends the run.** `config.schema.json` names every key the file may hold. A key
+it does not name stops every command that loads the file, at exit `2`, with the id `CFG-001`
+([§6](#cfg-001--an-unknown-configuration-key)). A misspelt threshold is now an error. It used to
+be a threshold that nothing read.
 
 **List-valued keys replace rather than merge.** If you write your own
 `perimeter.exclude`, you replace the shipped list entirely — you do not add to it. This is
@@ -1787,6 +2282,20 @@ Every setting below is read by something. Nothing in this file is decorative.
 | Key | Default | Notes |
 |---|---|---|
 | `stores[]` | `.specify/traceability/requirements.yaml`, `specs/*/artifacts.yaml` | Per-feature registries merge into the same graph. An artifact defined in one feature is visible to all — the graph is one graph |
+
+### `approvals`
+
+| Key | Default | Read by | Change it when |
+|---|---|---|---|
+| `allowed_signers` | `.specify/governance/allowed-signers` | `APV-002` | You keep the trust root somewhere else. It must be a tracked file |
+| `require_witness_at_or_above` | `null` | `APV-005` | Your approvals carry signed commits. Set `BASELINED`, as a decision |
+
+### `docs`
+
+| Key | Default | Read by | Change it when |
+|---|---|---|---|
+| `enforce[]` | `[]` | `DOC-001`, `DOC-003`, `DOC-004` | A check that warns has nothing left to report, and must stay that way |
+| `max_docstring_lines` | `40` | `DOC-006` | Rarely — a longer docstring carries an argument that belongs in an ADR |
 
 ### `traceability`
 
@@ -1835,11 +2344,15 @@ OpenAPI or AsyncAPI document. Do not read it as "contracts are validated".
 A map of gate id → `{phase, conditions[]}`. Adding a condition name with no implementation in
 `evaluate_gate.py` makes the gate fail with an explanatory message — never skip.
 
+A gate's `conditions` list **replaces** the shipped list. It is not merged. A project config that
+lists its own conditions must list `enforcement_intact` in each of the four gates, or the gate does
+not run that check. See [§7](#enforcement_intact-is-on-all-four-gates).
+
 ### `audit`
 
 | Key | Default | Notes |
 |---|---|---|
-| `fail_on[]` | `broken_references`, `orphan_requirements`, `orphan_wbs_nodes`, `unmitigated_high_risk`, `coverage_below_threshold` | Each maps to a specific check (`TRC-002`, `TRC-008` ×2, `RISK-004`, `TRC-005`) |
+| `fail_on[]` | `broken_references`, `orphan_requirements`, `orphan_wbs_nodes`, `unmitigated_high_risk`, `coverage_below_threshold`, `dangling_docstring_anchor` | Each maps to a specific check (`TRC-002`, `TRC-008` ×2, `RISK-004`, `TRC-005`, `DOC-002`) |
 
 The provenance mix is always emitted and is deliberately **not** configurable.
 
@@ -1863,8 +2376,9 @@ next to it:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Every validator exits `2` | `PyYAML` / `jsonschema` / `referencing` missing | `pip install -r .specify/extensions/openup/requirements.txt` |
-| A workflow halts immediately at exit `2` | The graph will not load — malformed YAML, or a duplicated id | Run the validator directly; the error names the file |
+| Every validator exits `2` | `uv` is not on the `PATH`, or it could not get the packages | Read the message on stderr. [Install `uv`](https://docs.astral.sh/uv/getting-started/installation/), and run one script with the network on. uv then has the packages in its cache |
+| A workflow halts immediately at exit `2` | The graph will not load — malformed YAML, a store of the wrong shape, or a duplicated id | Run the validator directly; the error names the file |
+| A verdict at exit `2` carries `"internal": true` | A command failed in a way it has no message for. This is a defect in SpecUP, not in your files | Report it with the `error` and `where` values. They name the exception and the line |
 | `duplicate artifact/risk/WBS node <id>` at exit `2` | Two entries share an id — often two features reaching for the same number | Renumber one. Never reuse a retired id; the domain tag exists to keep teams out of each other's number space |
 | `<kind> with no id ('<title>')` at exit `2` | A typo'd `id:` key | Fix the key. The entry was being dropped from the graph entirely |
 | `WBS-000` fails with schema errors | A field is misspelled, missing, or of the wrong type | The error path points at the node and key |
@@ -1895,7 +2409,22 @@ next to it:
 | `DOD-001` fails | A node is `done` with no evidence | Record the evidence, or the node is not done |
 | `DOD-004` fails | A mitigation is done but the risk was never reassessed | Update `residual_probability`/`residual_impact` from what the evidence showed |
 | A condition is "declared but not implemented" | Config names a condition `evaluate_gate.py` does not define | Implement it, or remove it from config. It fails closed by design |
+| `GATE-000` fails with "has no conditions" | The gate lists no conditions, or the key is missing or empty | List at least one condition under `gates.<id>.conditions`. Do not delete a condition to make a gate pass |
+| A command exits `2` and names `CFG-001` | The configuration holds a key that `config.schema.json` does not name. The usual cause is a misspelt key | Correct the key. The message lists the keys that are allowed at that place. Do not delete a key that you meant to set |
+| `ART-000` fails | An artifact entry does not conform to `artifact.schema.json`: a missing `title`, a `type` or `status` outside its list, or a state from `BASELINED` on with no `approvals` or no `owner` | Fix the field that the evidence names. The evidence starts with the id of the entry |
+| A value in `openup-config.local.yml` has no effect | That file is not read | Move the value into `openup-config.yml`, as a change a reviewer sees |
+| `enforcement_intact` fails and names a file under `.specify/workflows/overlays/` | An overlay removes or replaces a step that stops a failed gate, or inserts a step between the evaluation and its branch | Remove that edit from the overlay. Do not change the check. [§8](#the-workflow-layer-cannot-protect-itself) lists the places an overlay may insert a step |
+| `enforcement_intact` fails and names a `workflow.yml` | The installed workflow lost a gate step, or a step no longer does what it did | Restore the step from the shipped workflow file |
+| `enforcement_intact` fails and names an overlay with an exception type | The overlay cannot be read: invalid YAML, a symlink, an `extends` that does not match its folder, or no edits | Fix or delete the overlay. `validate_workflows.py` run alone exits `2` with the same message |
+| `WFL-004` warns | An overlay changes an OpenUP workflow in a way the check allows | Read the file it names. Nothing else is needed if you meant the change |
+| `enforcement_intact` is missing from a gate's report | The project config lists its own `conditions`, and a list replaces the shipped one | Add `- enforcement_intact` to each gate. Nothing else reports the omission |
 | `security_review_complete` fails with nothing to see | Absence of evidence is not evidence — the record is missing | Do the review, then record it |
+| An evidence condition fails with "does not conform to evidence.schema.json" | The record has no envelope, or a field is missing or of the wrong type | Write the record in the shape [§7](#the-evidence-records) shows. The evidence of the check lists each field at fault |
+| An evidence condition fails with "is not current for the perimeter" | The record names a commit, and a file in the perimeter has changed since, or this repository does not hold the commit | Run the work again at `HEAD` and write a new record that names it. Do not edit the commit by hand |
+| A gate or `validate_evidence.py` exits `2` and names git | A record names a commit, and git is missing, or the project is not a repository, or it has no commit | Install git, or run in a repository. It is exit `2` because nothing could be evaluated |
+| A verdict states `git_commit: null` | git could not answer: no binary, no repository, or no commit yet | Nothing is wrong with the verdict. It states that git could not say, and the run went on |
+| A file named `.<name>.<pid>.<hex>.tmp` sits beside a store, a view or a verdict | A command was killed while it wrote that file | Delete it. The file it was meant to replace is whole |
+| `--version` prints `unknown` | `extension.yml` is missing, or it has no `version:` under `extension:` | Reinstall the extension. The command is still the one that you installed |
 | `traceability_final` fails on a clean graph | Fewer than 50% of edges are independently verifiable | Land derived edges and real approvals. Relabelling will not move it |
 | The audit is ~100% `asserted` | The graph was generated rather than recovered | Treat it as unverified; re-derive what is derivable |
 
@@ -1912,15 +2441,33 @@ thing it was built to prevent.
   `MICROCKS-TEST-*` ids and the `validates` relation are reserved in the grammar so nothing has
   to be renamed later. If you need API conformance today, that is a gap to fill yourself, not a
   feature to configure.
+- **The configuration schema names keys and does not check values.** A `high_exposure_threshold`
+  set to the text `high` is a known key with a value of the wrong type. `CFG-001` does not find
+  it. What happens next depends on the code that reads the value. `ART-000` has a similar edge:
+  it accepts any source path as an id, so a misspelt id prefix passes.
+- **Each file is whole, and a run is not.** An interrupt cannot leave a file half written. It can
+  leave a run half done: `render_views.py --write` writes seven files one at a time, and the
+  scaffold writes every file it seeds one at a time. Each file that exists is whole, and
+  `VIEW-001` or a second run reports and repairs the rest.
 - **Gherkin binds but does not run.** `.feature` files are parsed, tags are read, and
   `executes` edges are derived. `acceptance_scenarios_passing` reads
-  `.specify/evidence/acceptance-results.json` and trusts whatever produced it. Wire your own
+  `.specify/evidence/acceptance-results.json`. The record must conform to the evidence schema
+  and name a current commit, and then the gate trusts whatever produced it. Wire your own
   runner to write that file.
+- **An evidence record is checked for its shape and its commit, and not for its truth.** A person
+  can still write a record that conforms, names `HEAD` and says `passed`, and nothing can tell it
+  from a real one. `EVD-002`, that every registered scenario is among the passed ones, is not
+  built.
 - **Two of five derivation rules are unimplemented.** `openapi-operation-scan` and
   `evidence-manifest-scan` are declared and reported as `derived_unverified`, never counted as
   evidence.
 - **An approval binds content, not a human.** See [§5](#5-provenance-the-part-that-makes-the-rest-mean-anything).
-  The only real anchor is a signed commit, and verifying one is not implemented.
+  The only real anchor is a signed commit. `APV-002` verifies one, and it needs a key in `allowed-signers`
+  that this project does not yet hold.
+- **A workflow cannot protect itself.** An overlay, or an edit to an installed workflow, can remove
+  the steps that stop a failed gate. `enforcement_intact` fails the gate and names the file, and
+  that is all it does. Deleting the installed workflow leaves nothing to check, and the condition
+  passes. See [§8](#the-workflow-layer-cannot-protect-itself).
 - **The three binding standards are checked by people, not by code.** `language-rules.md`,
   `coding-rules.md` and `security-practices.md` bind an agent through the root `AGENTS.md` and
   Principle VIII of the constitution, and no validator reads a sentence or a source file.
@@ -1928,12 +2475,12 @@ thing it was built to prevent.
   word table, `application/problem+json` on every failure response, the RFC 9457 member set —
   and a checker over that subset is the obvious next increment. Until it exists, a green audit
   says nothing about conformance to any of them.
-- **No CI enforcement.** The validators are CI-ready by construction — JSON out, exit codes —
-  but no pipeline is authored.
+- **No pipeline for your project.** `evaluation_tree.py`, `validate_change.py` and the validators are ready for CI, and
+  the two workflows under `.github/` are this repository's own. You write yours.
 - **No commit-trailer validation and no pre-commit hook.** Nothing forces a change through
   change control.
-- **`python3` in shell steps.** Windows hosts normally have `python`; adjust the `run:` lines
-  or provide a shim.
+- **A POSIX `sh` in shell steps.** The launcher needs one. On Windows, use WSL or the `sh` that Git
+  for Windows installs. SpecUP is not tested on Windows.
 - **Governance overhead is unmeasured**, and it is the thing most likely to sink the approach.
   Track it from your first Construction iteration. If governed work is slower than ungoverned
   work without a corresponding drop in defects or audit effort, cut scope — reduce the

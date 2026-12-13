@@ -24,10 +24,42 @@
         implements `NON-FR-DOCS-0001`
       - **`WBS-1.1.2.7`** Relicense from MIT to BUSL-1.1 — *L4 Capability / Feature* · implementation · maintainer · ITER-C-02 · done<br>
         implements `NON-FR-DIST-0001`; evidenced by `EVID-0007`
-    - **`WBS-1.1.3`** ITER-C-03 — SpecUP 0.1.3 — *L3 Iteration* · structural · maintainer · ITER-C-03 · planned<br>
+    - **`WBS-1.1.3`** ITER-C-03 — The agent runtime — *L3 Iteration* · structural · maintainer · ITER-C-03 · planned<br>
       evidenced by `EVID-0008`, `EVID-0009`
       - **`WBS-1.1.3.1`** Make SpecUP's own test suite derivable — *L4 Capability / Feature* · risk-mitigation · maintainer · ITER-C-03 · planned<br>
         mitigates `RISK-0003`
+    - **`WBS-1.1.4`** ITER-C-04 — Verdicts you can trust — *L3 Iteration* · structural · maintainer · ITER-C-04 · in-progress
+      - **`WBS-1.1.4.1`** Make every run that cannot evaluate exit 2 — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `NON-FR-CORE-0002`, `NON-FR-CORE-0003`, `REQ-GATE-0002`, `REQ-GATE-0003`, `REQ-GATE-0004`
+      - **`WBS-1.1.4.2`** Fail a gate when a workflow no longer stops on it — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-GATE-0005`
+      - **`WBS-1.1.4.3`** Stop a file nobody reviews from emptying a gate — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-GATE-0006`, `NON-FR-CORE-0004`
+      - **`WBS-1.1.4.4`** Bind evidence and every verdict to the commit they describe — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-GATE-0007`, `REQ-GATE-0008`, `NON-FR-CORE-0005`, `NON-FR-CORE-0006`, `NON-FR-CORE-0007`, `NON-FR-CORE-0008`, `NON-FR-CORE-0009`
+      - **`WBS-1.1.4.5`** Refuse a configuration key and a registry entry that the schemas do not name — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `REQ-TRACE-0004`, `NON-FR-CORE-0010`
+      - **`WBS-1.1.4.6`** Write every file whole and print the version in every command — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `NON-FR-CORE-0011`, `NON-FR-CORE-0012`
+      - **`WBS-1.1.4.7`** Read one graph in a gate and in the audit — *L4 Capability / Feature* · implementation · maintainer · ITER-C-04 · in-progress<br>
+        implements `NON-FR-CORE-0001`
+    - **`WBS-1.1.5`** ITER-C-05 — An evaluator outside the author's reach — *L3 Iteration* · structural · maintainer · ITER-C-05 · in-progress
+      - **`WBS-1.1.5.1`** List the perimeter from git — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `NON-FR-CORE-0013`
+      - **`WBS-1.1.5.2`** List the paths that decide a verdict — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `REQ-GATE-0009`
+      - **`WBS-1.1.5.3`** Evaluate a change outside the author's machine — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `NON-FR-CI-0001`, `NON-FR-CI-0002`, `REQ-GATE-0010`, `REQ-GATE-0011`, `NON-FR-CORE-0014`
+      - **`WBS-1.1.5.4`** Count only SSH signatures as a witness — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `REQ-APV-0001`
+      - **`WBS-1.1.5.5`** Report what a change does to the governance state — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `REQ-GATE-0012`, `REQ-APV-0002`
+      - **`WBS-1.1.5.6`** Compare the operating manual with the code in a test — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `NON-FR-DOCS-0001`
+      - **`WBS-1.1.5.7`** Run the validators with locked packages, and stop a run that has no verdict — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `NON-FR-DIST-0002`, `REQ-GATE-0005`
+      - **`WBS-1.1.5.8`** Test the lowest and the highest Spec Kit version — *L4 Capability / Feature* · implementation · maintainer · ITER-C-05 · in-progress<br>
+        implements `NON-FR-CI-0003`
 
 ## Declared early termination (semantic policy)
 
@@ -40,3 +72,18 @@
 - `WBS-1.1.2.6` — The six steps are in docs/runbooks/publishing-to-spec-kit.md, which is executed rather than planned. A node per step would be a copy that goes stale.
 - `WBS-1.1.2.7` — One decision with one owner. Decomposing a licence change into steps would imply the steps could be taken separately, and a half-applied relicense is the failure mode.
 - `WBS-1.1.3.1` — One decision with two candidate implementations, neither chosen. Decomposing before the choice would bake in an answer that has not been argued.
+- `WBS-1.1.4.1` — The five steps are in .claude/plans/production-readiness.md under PR-01. A copy of them here would go stale.
+- `WBS-1.1.4.2` — The steps are in .claude/plans/production-readiness.md under PR-02. A copy of them here would go stale.
+- `WBS-1.1.4.3` — The steps are in .claude/plans/production-readiness.md under PR-17. A copy of them here would go stale.
+- `WBS-1.1.4.4` — The steps are in .claude/plans/production-readiness.md under PR-03. A copy of them here would go stale.
+- `WBS-1.1.4.5` — The steps are in .claude/plans/production-readiness.md under PR-08. A copy of them here would go stale.
+- `WBS-1.1.4.6` — The steps are in .claude/plans/production-readiness.md under PR-13. A copy of them here would go stale.
+- `WBS-1.1.4.7` — The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here would go stale.
+- `WBS-1.1.5.1` — The steps are in .claude/plans/production-readiness.md under PR-06. A copy of them here would go stale.
+- `WBS-1.1.5.2` — The steps are in .claude/plans/production-readiness.md under PR-19. A copy of them here would go stale.
+- `WBS-1.1.5.3` — The steps are in .claude/plans/production-readiness.md under PR-05. A copy of them here would go stale.
+- `WBS-1.1.5.4` — One module, validate_approvals.py, and its tests. The work has no smaller part that a person would schedule on its own.
+- `WBS-1.1.5.5` — The steps are in .claude/plans/production-readiness.md under PR-18. A copy of them here would go stale.
+- `WBS-1.1.5.6` — The steps are in .claude/plans/production-readiness.md under PR-16. A copy of them here would go stale.
+- `WBS-1.1.5.7` — The steps are in .claude/plans/production-readiness.md under PR-04. A copy of them here would go stale.
+- `WBS-1.1.5.8` — The steps are in .claude/plans/production-readiness.md under PR-07. A copy of them here would go stale.

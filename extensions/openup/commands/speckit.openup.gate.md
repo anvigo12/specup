@@ -31,7 +31,7 @@ implemented in `evaluate_gate.py`. A condition named in config with no implement
 ## Execution
 
 ```bash
-python .specify/extensions/openup/scripts/python/evaluate_gate.py --gate <GATE-ID> --json
+sh .specify/extensions/openup/run.sh evaluate_gate.py --gate <GATE-ID> --json
 ```
 
 Exit codes: `0` pass, `1` fail, `2` the graph could not be loaded.
@@ -57,8 +57,16 @@ Absence of evidence is not evidence. A failing gate is useful information; a gat
 ## Overriding
 
 A human may proceed past a failing gate — that is their authority, not yours. When it
-happens, record it: write the gate verdict JSON to `.specify/evidence/` alongside who
-decided and why. An undocumented override is indistinguishable from a gate that never ran.
+happens, record it with the command, from the verdict the gate wrote:
+
+```bash
+sh .specify/extensions/openup/run.sh record_override.py --gate <GATE-ID> --verdict <the file the gate wrote with --out> --run-id <a label that names this decision> --out .specify/evidence/overrides/<the same label>.json
+```
+
+The record holds that verdict, the run and the time. Do not write it by hand: a record that
+an agent typed is not evidence of anything. The command refuses when the verdict is missing,
+belongs to another gate, or did not fail, and then no override is recorded. An undocumented
+override is indistinguishable from a gate that never ran.
 
 ## After a pass
 

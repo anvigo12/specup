@@ -49,7 +49,7 @@ from openup_model import (
     GraphError,
     Verdict,
     base_parser,
-    load_graph,
+    resolve_graph,
     record,
     record_warning,
     run,
@@ -259,7 +259,7 @@ def validate(args: Any) -> Verdict:
     not define a second scope. A project that has not put its code in the perimeter gets an
     empty analysis and DOC-000 says so, rather than this module going looking.
     """
-    graph, config = load_graph(args.root)
+    graph, config = resolve_graph(args)
     verdict = Verdict("validate-docs")
     settings = config.get("docs") or {}
     enforced = _enforced(config)

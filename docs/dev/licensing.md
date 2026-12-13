@@ -131,8 +131,8 @@ and the two should not be confused.
 
 **Two constraints come with it, and neither is a licence question:**
 
-- **Python `>=3.12`.** SpecUP declares `>=3.10` in `bundle.yml` and `extension.yml`, and the
-  0.1.3 research had already raised that to `>=3.11` for `deepagents`. Aegra raises it again.
+- **Python `>=3.12`.** SpecUP declares `>=3.11` in `extension.yml`, which `deepagents` also
+  needs. Aegra raises it again.
 - **PostgreSQL and Redis become runtime dependencies**, and that is the one to argue about
   before adopting rather than after. `NON-FR-CORE-0001` is filesystem authority: state lives in
   files, because a file can be read by a reviewer, diffed, and version-controlled. A checkpoint

@@ -63,8 +63,7 @@ for f in extension preset workflow bundle; do
 done
 
 specify bundle install specup
-python3 -m pip install -r .specify/extensions/openup/requirements.txt
-python3 .specify/extensions/openup/scripts/python/init_openup.py --program "Existing System"
+sh .specify/extensions/openup/run.sh init_openup.py --program "Existing System"
 ```
 
 `specify init --here` on a populated repo is additive — it creates `.specify/` and agent
@@ -128,7 +127,7 @@ traceability:
 Then see the actual size of the problem:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json | \
+sh .specify/extensions/openup/run.sh validate_trace.py --json | \
   python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['metrics'], indent=2))"
 ```
 
@@ -213,11 +212,12 @@ artifacts:
     status: DRAFT
 ```
 
-The top-level key is `artifacts`, `type` is required, and the state field is `status`. This
-registry is **not** schema-validated, so every one of those is silent when wrong: a document
+The top-level key is `artifacts`, `type` is required, and the state field is `status`. Each
+entry is checked against `artifact.schema.json` (`ART-000`), so an entry with no `type`, or a
+`status` that is not a governance state, fails. The top-level key is not checked: a document
 under `requirements:` loads as an empty registry and the audit reports zero requirements
-rather than an error. Read a coverage figure of `{"edges": 0}` after recovery as a shape
-problem before assuming the edges are missing.
+rather than an error. `ART-000` does not run on a graph with no edges. Read a coverage figure
+of `{"edges": 0}` after recovery as a shape problem before assuming the edges are missing.
 
 **Note the state.** `REVIEW`, not `APPROVED`, even though the code has been in production for
 years. Two different objects are in play: the behaviour is shipped, and the sentence
@@ -241,8 +241,8 @@ implemented, and on a brownfield repo two of them usually pay immediately:
 | `gherkin-tag-scan` | `@SCEN-`/`@AC-` tags in `.feature` files | low at first — most brownfield repos have no tagged features |
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/derive_edges.py --write
-python3 .specify/extensions/openup/scripts/python/validate_trace.py --json
+sh .specify/extensions/openup/run.sh derive_edges.py --write
+sh .specify/extensions/openup/run.sh validate_trace.py --json
 ```
 
 Every edge a rule can recompute is one you never have to defend in a review.
@@ -353,7 +353,7 @@ forever:
     note: "Rewrite scheduled Q2; interim manual verification in place."
 ```
 
-Unlike the artifact registry, the risk register **is** schema-validated and refuses unknown
+The risk register is schema-validated and, unlike an artifact entry, refuses unknown
 keys, so `approved_by`, `date` or `rationale` here fails `RISK-000` outright. The three fields
 are `by`, `at` (RFC 3339) and the optional `note` and `commit` — the same `approval` shape
 used everywhere else, which is why `validate_approvals.py` can check a risk acceptance with
@@ -372,7 +372,7 @@ risk quietly set to `accepted` with no approval fails the schema, by design.
 Only now:
 
 ```bash
-python3 .specify/extensions/openup/scripts/python/audit.py
+sh .specify/extensions/openup/run.sh audit.py
 ```
 
 It will fail. Read *which* conditions fail and decide, one at a time:
@@ -443,7 +443,7 @@ impossible; install through it.
 | `wbs_levels_1_to_3_valid` fails | Skeleton is incomplete or a level disagrees with its id | The dotted id is the truth; fix the `level` field |
 | `architecture_baselined` fails, no ADRs exist | Nothing to baseline | Write the two or three ADRs that describe the system as it is |
 | Gate fails on a condition that cannot apply | Brownfield mismatch | Remove the condition from config with a comment — do not fake evidence |
-| Every validator exits `2` | Python dependencies missing | `pip install -r .specify/extensions/openup/requirements.txt` |
+| Every validator exits `2` | `uv` is not on the `PATH`, or it could not get the packages | Read the message on stderr. [Install `uv`](https://docs.astral.sh/uv/getting-started/installation/), and run one script with the network on. uv then has the packages in its cache |
 | `TRC-010` fails | An edge claims a rule that does not reproduce it | Fix the claim, not the label — usually the edge should be `asserted` |
-| `TRC-011` fails | The derived store is behind the filesystem | `python3 .specify/extensions/openup/scripts/python/derive_edges.py --write` |
+| `TRC-011` fails | The derived store is behind the filesystem | `sh .specify/extensions/openup/run.sh derive_edges.py --write` |
 | `TRC-012` fails on recovered criteria | Brownfield ACs rarely have scenarios yet | Write them, or set `gherkin.require_scenario_per_ac: false` with a target date beside it |

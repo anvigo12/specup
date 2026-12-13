@@ -67,7 +67,9 @@ def test_the_example_passes_the_inception_gate(gate):
     risks, a WBS skeleton, and requirements with owners."""
     verdict = gate("GATE-LIFECYCLE_OBJECTIVES")
     assert verdict.status == "PASS", statuses(verdict)
-    assert len(verdict.checks) == 5
+    # Five conditions about the program, and `enforcement_intact`, which every gate now carries.
+    assert len(verdict.checks) == 6
+    assert statuses(verdict)["enforcement_intact"] == "PASS"
 
 
 def test_the_example_fails_the_elaboration_gate_on_exactly_five_conditions(gate):
@@ -88,13 +90,18 @@ def test_the_example_fails_the_elaboration_gate_on_exactly_five_conditions(gate)
     }, by_id
 
 
-def test_the_two_conditions_it_passes_are_the_ones_it_has_earned(gate):
+def test_the_three_conditions_it_passes_are_the_ones_it_has_earned(gate):
     """`human_approvals_witnessed` passes only because this copy of the approval matrix is
     filled in. The shipped template leaves the "who" column blank and `APV-000` fails on it,
-    which is the difference between a template and an example."""
+    which is the difference between a template and an example.
+
+    `enforcement_intact` passes because this tree installs no OpenUP workflow, so there is no
+    enforcement that could have been lost. It is not evidence that a workflow was checked."""
     by_id = statuses(gate("GATE-LIFECYCLE_ARCHITECTURE"))
     assert by_id["wbs_valid"] == "PASS"
     assert by_id["human_approvals_witnessed"] == "PASS"
+    assert by_id["enforcement_intact"] == "PASS"
+    assert not (PROGRAM / ".specify" / "workflows").exists()
 
 
 # -- what the example does hold up ------------------------------------------------------
